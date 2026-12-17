@@ -20,6 +20,12 @@ Draft for review, 2026-12-16. P0 and P1 built 2026-12-16 (see README.md); script
 9. **Ask everything once, assume nothing.** Onboarding collects the full application question bank (§3a) up front, so form filling never has to guess. A new question met on a live form is asked once, then saved to the bank.
 10. **Status is one full table:** Builds, Setup/Logins, Small asks, Deadlines. Nothing is dropped.
 
+## 1a. Harness tiers (decided 2026-12-16, after the first live test)
+
+1. **File harness (primary).** The person links or opens their own private copy of the repo (GitHub template) in an agent that reads and writes files: Claude Code (desktop, CLI, web), Codex CLI or cloud, Gemini CLI or Antigravity, Cursor, Windsurf. The root CLAUDE.md / AGENTS.md / GEMINI.md bootstrap runs `scripts/init_me.py`, which makes the gitignored `me/` folder from `templates/`. Every block writes `me/record.md`, `answers.yaml`, `policy.yaml` and `progress.md`; every command re-reads them; /tailor writes `me/packs/<id>/` and runs `scripts/ats_check.py`. Drift is solved by files, not by prompt length.
+2. **Project tier.** Claude.ai, ChatGPT or Gemini with the repo linked (GitHub connector) or uploaded as knowledge, and the core rules as instructions. The repo is read-only there, so the person's files live in their own project files, artifact, canvas or Drive.
+3. **Paste fallback.** Plain chat with ONBOARDING.md pasted (CORE + blocks) and a printed state pack after every block. Last resort only.
+
 ## 2. Repo layout
 
 ```
@@ -37,7 +43,7 @@ callback/
   adapters/                  claude-code/ claude-ai/ chatgpt/ gemini/ plain-chat/ other (AGENTS.md)
   scripts/ (optional)        sources/ score select answers claims ledger/ tabs_cdp notify measure schedule/
   tests/personas/            synthetic fixture people
-  data/ (gitignored)         runs/ tracker evidence/
+  me/ (gitignored)         runs/ tracker evidence/
   examples/                  demo-persona-lab/ demo-persona-marketing/ (synthetic)
 ```
 
@@ -215,7 +221,7 @@ When the repo is dropped into a harness, the first thing it does is set itself u
 | Phase | Scope | Done when |
 |---|---|---|
 | P0 Skeleton | Layout, rules, templates, schema, 2 synthetic personas (lab assistant in Canada, marketing ops in the US). | Every playbook has its sections. A search for personal data finds nothing. |
-| P1 Prompt pack, L0–L2 | Self-install of slash commands + capability card, ONBOARDING + playbooks 01–07 and 09, plus the plain-chat adapter. | A new persona in ChatGPT, Gemini and Claude.ai finishes onboarding in 25 minutes or less, with a record, answer bank, policy, a live top-10, and one tailored resume and cover letter with no false claims. The resume passes the ATS gate (structure 85+ with no critical issue, parse test, keyword coverage with no added keywords) before it is offered. |
+| P1 Prompt pack, L0–L2 | Bootstrap + committed slash commands + capability card, CORE + block scripts, `me/` files, playbooks 01–07 and 09, plus the project and paste fallbacks. | **File harness first:** a new persona in a fresh copy of the repo in Claude Code (then Codex or Gemini CLI where installed) finishes onboarding in 25 minutes or less; `me/record.md`, `answers.yaml`, `policy.yaml` and `progress.md` are correct after every block; a second session resumes from the files; a live top-10; one tailored resume and cover letter in `me/packs/` with a claims table and no false claims. Then a smoke test of the project and paste tiers. The resume passes the ATS gate (structure 85+ with no critical issue, parse test, keyword coverage with no added keywords) before it is offered. |
 | P2 Harness adapters | Claude Code skill + background filler agent, ChatGPT Project/GPT, Gemini Gem + Sheets, Claude.ai Project + artifact tracker. | The same persona goes end to end in all 4, and tracker rows match across backends. |
 | P3 Scripts | Sources, scoring, answers, claims, ledger, PDF, all with tests. | Tests pass. A smoke run covers 5+ sources in 2 countries. The claims check catches planted fabrications. `ats_check.py` passes templates/resume.html, fails a planted table/image/no-email resume, and runs the PDF parse test. |
 | P4 Browser + email | Tab filling, playbook 08, inbox sync, secrets. | 5 tabs filled with Submit never clicked. CAPTCHA pages show as Blocked. A confirmation email marks the application verified. |
@@ -226,9 +232,9 @@ When the repo is dropped into a harness, the first thing it does is set itself u
 ## 10. Open decisions
 
 1. **Name:** Callback (decided 2026-12-16).
-2. **Public or private:** public repos ship templates and synthetic personas only.
+2. **Public or private:** private GitHub template repo for now (mdialden/callback); each person uses "Use this template" to get a private copy. Public repos ship templates and synthetic personas only.
 3. **License:** MIT for code, CC BY for playbooks.
-4. **First harness:** plain chat L0–L2 (widest reach), then Claude Code (full power).
+4. **First harness:** file harness (linked repo in Claude Code, Codex, Gemini CLI), then projects, then paste (decided 2026-12-16).
 5. **LinkedIn sending:** ship it, or drafts only by default.
 6. **Default tracker:** Google Sheets or an artifact.
 7. **Hosted portfolio template.**

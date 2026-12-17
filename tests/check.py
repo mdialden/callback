@@ -228,6 +228,49 @@ def check_onboarding_v2() -> None:
         fail("COPY-PASTE.md: must say sign in first and how to continue with a state pack")
 
 
+def check_file_first() -> None:
+    import filecmp
+    import shutil
+    import tempfile
+    gi = (ROOT / ".gitignore").read_text().splitlines()
+    if "me/" not in gi:
+        fail(".gitignore: me/ must be ignored")
+    if any(l.strip() in ("/.claude/", ".claude/") for l in gi):
+        fail(".gitignore: .claude/ must be committed (only settings.local.json ignored)")
+    boot = {n: (ROOT / n).read_text() if (ROOT / n).is_file() else "" for n in ["CLAUDE.md", "AGENTS.md", "GEMINI.md"]}
+    for n, t in boot.items():
+        for must in ["CORE.md", "scripts/init_me.py", "me/progress.md", "Read-only here", "Never commit"]:
+            if must not in t:
+                fail(f"{n}: bootstrap missing '{must}'")
+    if len(set(boot.values())) != 1:
+        fail("CLAUDE.md, AGENTS.md and GEMINI.md must be the same bootstrap (run build_adapters.py)")
+    src, dst = ROOT / "adapters/claude-code/.claude", ROOT / ".claude"
+    for f in src.rglob("*.md"):
+        g = dst / f.relative_to(src)
+        if not g.is_file() or not filecmp.cmp(f, g, shallow=False):
+            fail(f"root .claude/ out of sync: {f.relative_to(src)}")
+    for f in (dst / "skills").glob("*/SKILL.md"):
+        t = f.read_text()
+        if "me/answers.yaml" not in t or "Re-read" not in t:
+            fail(f"{f.parent.name}: skill must re-read me/ files first")
+    tl = (dst / "skills/callback-tailor/SKILL.md").read_text()
+    if "scripts/ats_check.py" not in tl or "claims.md" not in tl:
+        fail("callback-tailor: must write me/packs/<id>/ claims.md and run scripts/ats_check.py")
+    with tempfile.TemporaryDirectory() as tmp:
+        t = Path(tmp)
+        shutil.copytree(ROOT / "scripts", t / "scripts")
+        shutil.copytree(ROOT / "templates", t / "templates")
+        r = subprocess.run([sys.executable, str(t / "scripts/init_me.py")], capture_output=True, text=True)
+        need = ["record.md", "answers.yaml", "policy.yaml", "search.yaml", "facts.yaml", "tracker.csv", "progress.md", "log.md", "packs", "runs"]
+        missing = [n for n in need if not (t / "me" / n).exists()]
+        if r.returncode != 0 or missing:
+            fail(f"init_me.py: failed or missing {missing}: {r.stderr.strip()[:200]}")
+        (t / "me/record.md").write_text("kept")
+        subprocess.run([sys.executable, str(t / "scripts/init_me.py")], capture_output=True, text=True)
+        if (t / "me/record.md").read_text() != "kept":
+            fail("init_me.py: overwrote an existing file")
+
+
 def main() -> int:
     n_pb = check_playbooks()
     n_cmd = check_commands()
@@ -235,6 +278,7 @@ def main() -> int:
     check_ats()
     check_examples_and_emails()
     check_onboarding_v2()
+    check_file_first()
     n_files = check_personal_data()
     if failures:
         print("FAIL")
@@ -242,7 +286,7 @@ def main() -> int:
             print(f"  - {f}")
         return 1
     print(f"PASS: {n_pb} playbooks with all sections, {n_cmd} commands in 7 harness surfaces, "
-          f"instruction sizes ok, ATS gate ok, onboarding v2 rules ok, examples synthetic, personal-data scan clean over {n_files} files")
+          f"instruction sizes ok, ATS gate ok, onboarding v2 rules ok, file-first bootstrap ok, examples synthetic, personal-data scan clean over {n_files} files")
     return 0
 
 

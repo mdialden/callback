@@ -8,7 +8,7 @@ Get new playbooks, packs and scripts without touching the person's data.
 
 ## Steps
 1. Show what changed (CHANGELOG or git log since their version).
-2. Back up their data folder names first (record, answers, policy, search, facts, tracker, secret names) and confirm nothing under `data/` is touched.
+2. Back up their data folder names first (record, answers, policy, search, facts, tracker, secret names) and confirm nothing under `me/` is touched.
 3. Update only kit files: ONBOARDING.md, RULES.md, COMMANDS.md, playbooks, templates, packs, adapters, scripts.
 4. Re-run the self-install for their tool so new commands appear.
 5. Run `tests/check.py`. On failure, roll back.

@@ -57,6 +57,7 @@ Also check, and fix if found: dates in a parseable form (Mon YYYY to Mon YYYY, o
 The stdlib checker for parts 1 to 3 is `scripts/ats_check.py` (a later phase finishes it). Until then the AI runs the checks by hand from this list and shows the result table.
 
 ## Outputs
+- With files: `me/packs/<id>/resume.html`, `cover.md`, `claims.md` (the claims table) and `ats.txt` (output of `python3 scripts/ats_check.py me/packs/<id>/resume.html --keywords "<must-haves>"`). The tracker row points at them.
 - Resume PDF (or HTML and Markdown to copy), cover letter.
 - Claims check result (0 errors), ATS result (structure score, parse test pass, coverage list).
 - Tracker: `resume_file`, `cover_file`, `resume_variant`, status `packed`.

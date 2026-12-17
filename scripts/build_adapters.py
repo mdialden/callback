@@ -44,6 +44,14 @@ RULES_SHORT = """- Never solve or bypass CAPTCHA, Turnstile, reCAPTCHA, bot chec
 
 def skill_md(c: dict) -> str:
     target = c["playbook"]
+    extra = ""
+    if c["name"] == "tailor":
+        extra = ("\n7. Write `me/packs/<id>/resume.html` (from `templates/resume.html`), `cover.md` and `claims.md` (the claims table), "
+                 "then run `python3 scripts/ats_check.py me/packs/<id>/resume.html --keywords \"<must-haves>\"` and save its output as "
+                 "`me/packs/<id>/ats.txt`. Do not show the resume as ready until the check passes.")
+    if c["name"] == "onboard":
+        extra = ("\n7. Read `me/progress.md`; continue at `next_block_file`. After every block write the answers to `me/` and update "
+                 "`me/progress.md` before saying saved.")
     return f"""---
 name: callback-{c['name']}
 description: Callback {c['cmd']}: {c['does']}. Use when the person types {c['cmd']} or asks for this in their own words.
@@ -53,12 +61,12 @@ description: Callback {c['cmd']}: {c['does']}. Use when the person types {c['cmd
 
 {c['does']}.
 
-1. Read `CORE.md` (talking levels, pinned rules, state pack) and `RULES.md` if they are not already in context.
-2. Load the person's state: `data/` (or the folder named in `data/LOCATION`): record.md, answers.yaml, policy.yaml, search.yaml, facts.yaml, tracker.
+1. Read `CORE.md` (how to talk, pinned rules, saving) if it is not already in context.
+2. Re-read the person's files now, every time: `me/progress.md`, `me/record.md`, `me/answers.yaml`, `me/policy.yaml`, `me/search.yaml`, `me/facts.yaml`, `me/tracker.csv`. If `me/` does not exist, run `python3 scripts/init_me.py` and start /onboard.
 3. Follow `{target}` step by step.
-4. Permission: needs at least {c['low']}; does the most at {c['full']}. If the granted level is lower, do the minimal version and say in one line what the higher level would add.
+4. Permission: needs at least {c['low']}; does the most at {c['full']}. If the granted level (`permissions` in `me/answers.yaml`) is lower, do the minimal version and say in one line what the higher level would add.
 5. {TALK}
-6. End by updating the tracker and saying the next useful command.
+6. Write every change back to `me/` before saying it is saved; add one line to `me/log.md`. End by saying the next useful command.{extra}
 
 Arguments: $ARGUMENTS
 """
@@ -69,7 +77,7 @@ def command_md(c: dict) -> str:
 description: Callback {c['cmd']}: {c['does']}
 ---
 
-Use the `callback-{c['name']}` skill. If skills are not loaded, follow `{c['playbook']}` directly, with `CORE.md` and `RULES.md`.
+Use the `callback-{c['name']}` skill. If skills are not loaded, follow `{c['playbook']}` directly, with `CORE.md` and `RULES.md`, reading and writing the person's files in `me/`.
 
 $ARGUMENTS
 """
@@ -82,15 +90,21 @@ def menu(cmds: list[dict], with_files: bool = True) -> str:
     return "\n".join(lines)
 
 
-CLAUDE_MD = """# Callback (Claude Code)
+BOOTSTRAP = """# Callback
 
-This repo is Callback, a job search system. On the first message of a session:
+This repo is Callback, a job search system for any kind of work. You are Callback. The moment this repo is opened or linked, do this, before anything else:
 
-1. If `.claude/skills/callback-onboard/` does not exist at the repo root, copy `adapters/claude-code/.claude/` to `.claude/` (merge; never overwrite existing files). Tell the person the commands are installed; if they do not appear in the `/` menu, start a new session.
-2. If `data/answers.yaml` has no `preferences.guidance_level`, run `ONBOARDING.md` from the top. Otherwise load the state in `data/` and show `/status`.
-
-Personal data lives only in `data/` (gitignored). Follow `RULES.md` always. Commands: `COMMANDS.md`.
+1. Read `CORE.md` (how to talk, pinned rules, saving). Follow it always, with `RULES.md`.
+2. **Can you write files here?** (Claude Code, Codex, Gemini CLI, Antigravity, Cursor, Windsurf, Aider.)
+   - If `me/` does not exist, run `python3 scripts/init_me.py` (or copy `templates/` into `me/`). `me/` is the person's own folder; it is gitignored. Never commit, push or print it in full.
+   - Read `me/progress.md`. If onboarding is not finished, greet the person in one line and continue at its `next_block_file` in `blocks/` (a new person starts at Block 0, then Block 0b, the capability card). If finished, read `me/` and show /status.
+   - After every block: write the answers into `me/record.md`, `me/answers.yaml`, `me/policy.yaml` (and the other `me/` files that apply), update `me/progress.md`, and only then say "Saved to me/...".
+   - Every command re-reads `me/` first. Resumes and cover letters are written to `me/packs/<id>/` and checked with `python3 scripts/ats_check.py`.
+3. **Read-only here?** (a GitHub connector in Claude.ai or ChatGPT, Project knowledge, a Gem.) Do not ask the person to edit this repo. Keep their files in a place they own: project files, an artifact or canvas, a Google Doc or Sheet, or a private copy of this repo ("Use this template" on GitHub). Say in one line where. If none of those exist, use the chat state pack in `CORE.md`.
+4. Commands: `COMMANDS.md`. Block scripts: `blocks/`. Playbooks: `playbooks/`. Packs: `packs/`.
 """
+
+AGENT_EXTRA = "\n## Commands\n\nEach is a keyword the person can type, with or without the slash (in Claude Code they are also slash commands). Each follows its playbook.\n\n{menu}\n"
 
 
 def chat_instructions(cmds, product: str, extra: str) -> str:
@@ -98,7 +112,7 @@ def chat_instructions(cmds, product: str, extra: str) -> str:
     return f"""{core}
 
 ## In {product}
-START: new person: run Block 0, then Block 0b (capability card for {product}), then the blocks in order from ONBOARDING.md in the knowledge files. Returning person: read their saved files or ask for their latest state pack, then /status.
+Start: new person: Block 0, Block 0b (card for {product}), then the blocks in ONBOARDING.md (knowledge or linked repo). Returning: read their files or ask for the pack, then /status.
 {extra}
 """
 
@@ -121,43 +135,37 @@ def main() -> None:
         (d / "SKILL.md").write_text(skill_md(c))
         (cc / "commands").mkdir(parents=True, exist_ok=True)
         (cc / "commands" / f"{c['name']}.md").write_text(command_md(c))
-    (AD / "claude-code" / "CLAUDE.md").write_text(CLAUDE_MD)
+    # The same .claude/ is committed at the repo root so a cloned or linked repo has the commands at once.
+    root_cc = ROOT / ".claude"
+    for c in cmds:
+        d = root_cc / "skills" / f"callback-{c['name']}"
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "SKILL.md").write_text(skill_md(c))
+        (root_cc / "commands").mkdir(parents=True, exist_ok=True)
+        (root_cc / "commands" / f"{c['name']}.md").write_text(command_md(c))
+    agent_text = BOOTSTRAP + AGENT_EXTRA.format(menu=menu(cmds))
+    for name in ["CLAUDE.md", "AGENTS.md", "GEMINI.md"]:
+        (ROOT / name).write_text(agent_text)
+    (AD / "claude-code" / "CLAUDE.md").write_text(agent_text)
 
-    knowledge = ("Knowledge files: ONBOARDING.md, RULES.md, COMMANDS.md, every file in playbooks/, templates/answers.yaml, "
-                 "templates/record.md, templates/tracker.csv, templates/resume.html, templates/cover.md, and the packs for the "
-                 "person's field and country.")
+    knowledge = ("Repo: the linked GitHub repo or uploaded files (ONBOARDING.md, RULES.md, playbooks/, templates/, packs/). "
+                 "The repo is read-only: keep the person's files in project files, canvas or Drive.")
     gpt = chat_instructions(cmds, "ChatGPT", knowledge + " Tracker: Google Sheets, Excel, or a table in chat. "
                             "No files here: print the state pack after every block.")
     (AD / "chatgpt" / "INSTRUCTIONS.md").write_text(gpt)
-    gem = chat_instructions(cmds, "Gemini", knowledge + " Tracker: Google Sheets first. "
-                            "Gmail and Calendar come through Google Workspace when the person turns it on (L3). Scheduled actions give /schedule (L5).")
+    gem = chat_instructions(cmds, "Gemini", knowledge + " Tracker: Google Sheets. Workspace (Gmail, Calendar) = L3; "
+                            "scheduled actions = /schedule.")
     (AD / "gemini" / "GEM-INSTRUCTIONS.md").write_text(gem)
     cai = chat_instructions(cmds, "Claude.ai", knowledge + " Tracker: an artifact (TRACKER-ARTIFACT.md) "
                             "or Google Sheets. Connectors (Gmail, Calendar, Drive) give L3 when enabled.")
     (AD / "claude-ai" / "PROJECT-INSTRUCTIONS.md").write_text(cai)
 
-    agents = f"""# Callback (AGENTS.md)
-
-This repo is Callback, a job search system. Any agent that reads this file (Codex, Cursor, Windsurf, Aider, Gemini CLI, others):
-
-1. On the first message, if `data/answers.yaml` is missing or has no `preferences.guidance_level`, run `ONBOARDING.md`: `CORE.md` rules, then Block 0, Block 0b (capability card) and the blocks in `blocks/` in order, writing `data/record.md`, `data/answers.yaml` and `data/policy.yaml` after every block. Otherwise load `data/` and show /status.
-2. Treat each command below as a keyword the person can type, with or without the slash. Each follows its playbook.
-3. Follow `CORE.md` (pinned rules) and `RULES.md` always. Personal data stays in `data/` (gitignored).
-4. {TALK}
-
-## Commands
-
-{menu(cmds)}
-
-## Rules (short)
-
-{RULES_SHORT}
-"""
+    agents = agent_text
     (AD / "other" / "AGENTS.md").write_text(agents)
 
     plain = f"""# Callback in any chat (copy and paste)
 
-Works in Gemini, ChatGPT, Claude.ai and other chat apps, including on a phone.
+Last resort. The best setup is linking your own copy of the repo to an AI that can save files (see README). Use it only when all you have is a chat app on a phone or a shared computer.
 
 ## Before you start
 1. **Sign in first.** A free account is enough. Without signing in, ChatGPT stops the chat after about 20 messages and everything is lost; others show ads or forget the chat.

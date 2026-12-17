@@ -12,7 +12,7 @@ Run the daily work on a timer so roles are found and prepared before the person 
    - Morning: search, score, prepare packs for top roles.
    - After that: notify with the digest.
    - Evening: confirmation and reply sweep (L3).
-3. Create the kill switch: a file (such as `data/CALLBACK-OFF`) that every job checks first and stops on.
+3. Create the kill switch: a file (such as `me/CALLBACK-OFF`) that every job checks first and stops on.
 4. Log each run with counts and errors; alert on failure.
 5. Show how to pause, change times, and remove every job.
 

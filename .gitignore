@@ -1,4 +1,5 @@
 # Personal data never enters the repo
+me/
 data/
 profiles/
 personal/
@@ -9,8 +10,8 @@ private/
 *.pdf
 !examples/**/*.pdf
 _fill/
-# Generated per install
-/.claude/
+# Claude Code: commands and skills are committed; personal settings are not
+.claude/settings.local.json
 # Tooling
 __pycache__/
 *.pyc

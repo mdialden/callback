@@ -44,7 +44,7 @@ outreach:
   daily_caps: {}          # per platform and message type
   gap_minutes: [8, 25]
   hours:
-  kill_switch_file: data/OUTREACH-OFF
+  kill_switch_file: me/OUTREACH-OFF
 
 measure:
   mature_business_days: 10

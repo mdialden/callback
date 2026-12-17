@@ -1,10 +1,9 @@
 ## Reference (not a block)
 
 ### Install per tool
-- Claude Code: copy `adapters/claude-code/.claude/` to the repo root as `.claude/` (merge, never overwrite). If the commands do not show in the `/` menu, start a new session.
-- Codex, Cursor, Windsurf, Aider or another agent with files: copy `adapters/other/AGENTS.md` to the repo root if none exists.
-- ChatGPT, Gemini, Claude.ai: inside a Project, GPT or Gem built from `adapters/`, the commands are already declared. If this was pasted, the commands are declared by the core above. Offer the Project, GPT or Gem setup for next time.
-- Any other chat or a phone: the commands work as typed words; reprint the card on /help.
+- File harness (Claude Code, Codex, Gemini CLI, Antigravity, Cursor, Windsurf): the root CLAUDE.md, AGENTS.md or GEMINI.md runs the bootstrap. Commands for Claude Code are already in `.claude/`. The person's files live in `me/` (made by `python3 scripts/init_me.py`).
+- Claude.ai, ChatGPT, Gemini with the repo linked or uploaded: the repo is read-only. Keep the person's files in their project files, an artifact, canvas, or a Google Doc or Sheet, and say where.
+- Any other chat or a phone: the commands work as typed words; print the state pack after every block; reprint the card on /help.
 
 ### Packs
 With the repo, load `packs/professions/<field>.yaml` and `packs/countries/<code>.yaml` after Block 3. Without them, build the field questions with the person in 5j: which job titles they would accept, which tickets their field asks for, where people in their field find work.

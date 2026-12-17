@@ -1,6 +1,6 @@
 # Callback in any chat (copy and paste)
 
-Works in Gemini, ChatGPT, Claude.ai and other chat apps, including on a phone.
+Last resort. The best setup is linking your own copy of the repo to an AI that can save files (see README). Use it only when all you have is a chat app on a phone or a shared computer.
 
 ## Before you start
 1. **Sign in first.** A free account is enough. Without signing in, ChatGPT stops the chat after about 20 messages and everything is lost; others show ads or forget the chat.

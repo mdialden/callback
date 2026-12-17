@@ -37,7 +37,7 @@ These apply in every harness, at every permission level, in every command. CORE.
   - Knockout questions the record cannot clearly answer yes to.
 
 ## Privacy
-- The repo holds templates, packs and synthetic examples only. Personal data stays in the person's own storage (`data/` or their chosen folder, gitignored).
+- The repo holds templates, packs and synthetic examples only. Personal data stays in the person's own storage (`me/` or their chosen folder, gitignored).
 - Secrets are generated and saved to the person's password manager in the same step, never printed, never written to a file. Only the secret's name is stored.
 - Email access is read-only unless the person grants drafts. Sending always needs their yes.
 
