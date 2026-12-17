@@ -1,0 +1,15 @@
+# SYNTHETIC PERSON. Invented for testing.
+families:
+  - name: Marketing operations
+    tier: core
+    titles: [Marketing Operations Specialist, Marketing Operations Manager, Marketing Automation Specialist, CRM Specialist]
+    exclude: []
+places:
+  - label: Denver, CO
+    center: Denver, CO
+    radius: 40 km
+    country: US
+    modes: [onsite]
+window_days: 30
+channels: {}
+deny_sources: []

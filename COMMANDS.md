@@ -6,7 +6,7 @@ One registry for every harness. The adapters and the self-install read this tabl
 |---|---|---|---|---|
 | /onboard | ONBOARDING.md | Start or resume the setup interview | L0 | L0 |
 | /help | ONBOARDING.md | Reprint the capability card with each command's current level | L0 | L0 |
-| /status | playbooks/09-tracker.md | One full status table: builds, setup and logins, small asks, deadlines | L0 | L1 |
+| /status | playbooks/09-tracker.md | Every open item in one table with its next step: needs you, due, ready to send, approvals, setup | L0 | L1 |
 | /record | playbooks/01-record.md | Build, check and upgrade the record everything else is drawn from | L0 | L2 |
 | /search | playbooks/02-search.md | Find openings across every channel that fits the person's field | L0 | L2 |
 | /score | playbooks/03-score.md | Score and pick the roles worth applying to | L0 | L2 |
@@ -35,8 +35,9 @@ The slash commands run these for the mechanical work: `python3 -m callback <comm
 
 | Slash command | Engine |
 |---|---|
-| /help | `doctor` (what works here, keys set or not, PDF maker, password manager), `packs [show <id>]`, `sources [--country CC]` |
-| /status | `status`, `dashboard [--open]`, `digest [--print]` |
+| /onboard | `init` (make `me/`), `setup [--level ...]` (the 9 first-run steps: step N of 9, minutes left, the exact next command) |
+| /help | `card [--level step_by_step\|some_help\|just_do_it]` (capability card and your permission levels), `doctor` (what works here, keys set or not, PDF maker, password manager), `packs [show <id>]`, `sources [--country CC]` |
+| /status | `status [--level ...]` (every open item with the exact next step: needs you, due, ready to send, approvals, setup left), `dashboard [--open]`, `digest [--print]` |
 | /search | `search [--broaden] [--tiers core,near,wide] [--min-kept N] [--only a,b] [--workers N] [--details N]`; `sources`; `employers build\|pull\|check [--csv me/employers.csv]` |
 | /score | `score [--limit N] [--show-dropped]` (writes selected.json, rejected.json, dropped.json) |
 | /tailor | `tailor <id> [--posting file] [--style classic\|modern\|compact] [--pages N] [--no-pdf]`; `ats <file> [--posting f] [--record me/record.md] [--pdf f] [--expect a,b] [--json]`; `ats --templates` |

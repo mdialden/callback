@@ -70,9 +70,11 @@ employer_checks:
   government_employment: no
 how_heard: {default_source: Company website, name_referrer: yes}
 field:
+  pack: marketing-ops
   tool_years: ["HubSpot: 4", "Salesforce: 2", "Mailchimp: 2", "GA4: 3"]
   languages: ["English: native", "Spanish: basic"]
 self_id: {gender: non-binary, transgender: prefer not to say, race_ethnicity: prefer not to say, nearest_option_rule: prefer_not_to_say, hispanic_latino: no, veteran: no, disability: prefer not to say}
 own_words:
   why_this_work: "I like systems that make other people's work easier, and I like being the one who knows why the numbers moved."
   proudest_of: "Rebuilding lead routing so sales heard from new leads the same day."
+permissions: {L1: yes, L2: yes, L3: yes, L4: no, L5: no}

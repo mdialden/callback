@@ -2,38 +2,56 @@
 
 Fork or link this repo to your AI, say "start", and it runs your whole job search with you. Any kind of work: trades, care, retail, warehouse, driving, public sector, office, tech, a first job or a new country. It works in Claude Code, Codex, Gemini CLI, Antigravity, Cursor, or a Claude.ai, ChatGPT or Gemini project. You press Submit.
 
-## What it does
+## What it can do
 
-Callback asks you about your work and your goals, builds one verified record of your experience, then searches, scores, tailors and prepares each application. It tracks everything, watches for replies and reminds you to follow up. It works for trades, healthcare and care work, retail, hospitality, warehouse and logistics, education, public sector, nonprofit, creative, office and tech roles, first jobs, career changes, newcomers to a country, shift and seasonal work, and senior roles.
+- Builds one verified record of your work from a resume, a LinkedIn page, or you talking it through. Nothing is invented.
+- Searches job boards, government job banks, employers' own job systems, agencies and unions for your titles and places.
+- Scores each opening against what you said matters and picks the few worth your time.
+- Writes a resume and cover letter per role from your record only, and checks both for applicant tracking systems.
+- Prepares each application: answers to the screening questions, a filled form, a phone script, a walk-in kit or an email. You press Submit.
+- Tracks every application with proof, reads replies, says when to follow up, preps interviews and compares offers.
 
-You do not need a resume, a laptop or any tech experience to start. You can describe your work out loud and it writes it up. It asks how much explanation you want and talks to you at that level the whole way.
+It works for trades, healthcare and care work, retail, hospitality, warehouse and logistics, education, public sector, nonprofit, creative, office and tech, first jobs, career changes and newcomers. You do not need a resume or any tech experience. It asks how much explanation you want and keeps to that level.
+
+## Quick start
+
+First, get your own private copy: on GitHub press **Use this template**, then **Create a new repository**, set it to **Private**. Your answers live in a `me/` folder that is never committed.
+
+**Claude Code, Codex, Gemini CLI, Antigravity, Cursor, Windsurf, Aider** (about 50 minutes to a first application)
+
+1. `git clone <your copy> && cd callback`
+2. Start your tool in that folder and say "start" (`claude "start"`, `codex "start"`, `gemini "start"`, or the agent chat in Cursor, Windsurf or Antigravity).
+3. Answer the setup questions. It shows "Step N of 14" and the minutes left as you go, then runs your first search.
+
+**Claude.ai, ChatGPT or the Gemini app** (no install)
+
+1. Make a Project (Claude.ai, ChatGPT) or a Gem (Gemini) and add your copy of the repo, with the GitHub connector or as uploaded files.
+2. Paste the matching instructions: `adapters/claude-ai/PROJECT-INSTRUCTIONS.md`, `adapters/chatgpt/INSTRUCTIONS.md` or `adapters/gemini/GEM-INSTRUCTIONS.md`.
+3. Say "start". It keeps your files in the project, or in a Drive doc or Sheet you own.
+
+**Any other chat, including a phone** (no account needed beyond the chat)
+
+1. Open `ONBOARDING.md` and paste all of it into a new chat.
+2. Say "start" and answer one block at a time.
+3. After each block, copy the state pack it prints into a note. To continue later, paste `ONBOARDING.md` and the pack.
+
+**From the terminal only**
+
+1. `python3 -m callback init` makes `me/` and prints the 9 first-run steps.
+2. `python3 -m callback setup` shows where you are (step N of 9, minutes left, the exact next command).
+3. `python3 -m callback status` lists every open item with its next step; `python3 -m callback card` shows what works on this computer.
+
+The first thing it shows in any tool is a capability card: what it can do there, every command, and which ones wait for your permission.
 
 ## The loop
 
-1. **Record:** one verified list of your work, skills, tickets and facts. Nothing is ever invented.
+1. **Record:** one verified list of your work, skills, tickets and facts.
 2. **Search wide, score hard:** online boards, government job banks, employers' own sites, agencies, unions, hiring events.
-3. **Prepare:** a resume and cover letter that pass an ATS check, answers to the form's questions, and the route that fits: a filled online form, a phone script, a walk-in kit, or an email.
+3. **Prepare:** a resume and cover letter that pass an ATS check, answers to the form's questions, and the route that fits.
 4. **You submit.**
 5. **Track and follow up:** proof of every application, replies sorted, follow-ups on time, interview prep, offer comparison.
 
-## Start: fork or link this repo to your AI
-
-Get your own private copy first: on GitHub press **Use this template**, then **Create a new repository**, and set it to **Private**. Your answers stay in a `me/` folder that is never committed. Then pick your tool:
-
-| Your tool | One line |
-|---|---|
-| Claude Code | `git clone <your copy> && cd callback && claude "start"` (the `/` commands are already in `.claude/`) |
-| Codex CLI | `git clone <your copy> && cd callback && codex "start"` (reads `AGENTS.md`) |
-| Gemini CLI or Antigravity | `git clone <your copy> && cd callback && gemini "start"`, or open the folder in Antigravity and say "start" (reads `GEMINI.md`) |
-| Cursor, Windsurf, Aider | Open your copy as a folder and say "start" in the agent chat (reads `AGENTS.md`) |
-| Claude.ai | Project -> add your repo with the GitHub integration -> paste `adapters/claude-ai/PROJECT-INSTRUCTIONS.md` -> "start" |
-| ChatGPT | Project -> connect GitHub and pick your repo (or upload the files) -> paste `adapters/chatgpt/INSTRUCTIONS.md` -> "start" |
-| Gemini app | New Gem from `adapters/gemini/` -> add the repo files -> "start" |
-| Any other chat, phone | Sign in, paste `ONBOARDING.md`, keep the state pack it prints after each block (`adapters/plain-chat/COPY-PASTE.md`) |
-
-Where it can write files, it saves after every step to `me/` (`record.md`, `answers.yaml`, `policy.yaml`, `search.yaml`, `facts.yaml`, the tracker, progress, and a pack per role with resume and cover files). The engine reads exactly these files and reads them back at the start of every command and session, so nothing drifts and nothing is lost.
-
-It begins by asking how comfortable you are with tech, then shows a capability card: what it can do in your tool, every command, and which ones need your permission. Then it starts the setup interview, about 25 minutes.
+Where it can write files, it saves after every step to `me/` (`record.md`, `answers.yaml`, `policy.yaml`, `search.yaml`, `facts.yaml`, the tracker, progress, and a pack per role). The engine reads exactly these files at the start of every command, so nothing drifts and nothing is lost. To see a full folder, try `CALLBACK_ME=examples/demo-persona-lab python3 -m callback status`.
 
 ## The engine (when your AI can run code)
 
@@ -44,14 +62,15 @@ Chrome (tab filling), `pdftotext` or `pypdf` (PDF read-back), free keys for Adzu
 
 | Command | Does |
 |---|---|
-| `init`, `doctor`, `packs`, `sources` | Make `me/`; check what works here; list profession packs; list sources for your countries and places to check by hand |
+| `init`, `setup`, `card`, `doctor` | Make `me/` and walk the 9 first-run steps; the capability card and your permission levels; what works on this computer |
+| `packs`, `sources` | List profession packs; list sources for your countries and the places to check by hand |
 | `search [--broaden]` | 20 employer job systems, 20 named boards and any careers, agency or union page; title families widened step by step (polite, cached, blocked sites never retried) |
 | `employers build\|pull\|check` | Your own employer list: find each employer's job system, read its openings, flag dead boards |
 | `score` | Profession-pack scoring, deal breakers, pay floors, caps, 2 per employer in 30 days; picked and passed-over lists with reasons |
 | `tailor <#>`, `proof`, `ats` | Resume (3 one-column templates, one-page fit) and cover letter from your record only; claims table; PDF; ATS gate with PDF read-back. Proof-of-work page |
 | `answers` | Screening questions from your answer bank and the pack; consents, bot checks and judgement calls go to you |
 | `fill` | Apply sheet and route kit (online, email, phone, walk-in, paper, agency); or filled browser tabs (L4). Never presses Submit or ticks consent boxes; stops at bot checks |
-| `track`, `status`, `dashboard`, `digest` | Tracker (CSV, SQLite, Excel; sync to Sheets, Notion, Airtable), proof-based verification, status, `me/dashboard.html` |
+| `status`, `track`, `dashboard`, `digest` | Every open item with its exact next step; the tracker (CSV, SQLite, Excel; sync to Sheets, Notion, Airtable) with proof-based verification; `me/dashboard.html` |
 | `inbox`, `replies` | Job email read-only (IMAP, Gmail API or .eml): confirmations become proof, replies sorted with next steps, login codes, reply drafts |
 | `notify`, `schedule`, `daily` | Alerts to your own phone or email; daily timers (launchd, systemd, cron, Task Scheduler) with a kill switch |
 | `outreach` | Drafts by default; sends only what you approved, capped, spaced, weekday hours |
@@ -92,10 +111,11 @@ Click Submit or Send for you, accept legal terms for you, solve CAPTCHAs, invent
 | templates/ | Record, answer bank, policy, search, facts, resume, cover letter, tracker |
 | packs/ | Profession and country packs (data, easy to add to) |
 | adapters/ | Setup for Claude Code, ChatGPT, Gemini, Claude.ai, plain chat and other agents |
-| examples/ | Synthetic people, for testing |
+| examples/ | Three synthetic people, each a complete `me/` folder (point `CALLBACK_ME` at one to try the engine) |
 | callback/ | The engine (`python3 -m callback`) |
 | scripts/ | `cb`, `init_me.py`, `ats_check.py`, `build_adapters.py` |
 | tests/ | Repo checks and unit tests |
+| notes/ | Known gaps |
 
 Your own data goes in `me/` (gitignored) or wherever you choose. The repo itself never holds personal details.
 

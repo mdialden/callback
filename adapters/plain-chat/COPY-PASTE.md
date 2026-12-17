@@ -21,7 +21,7 @@ Type any of these at the start of a message. Type /help to see this list again w
 
 /onboard - Start or resume the setup interview
 /help - Reprint the capability card with each command's current level
-/status - One full status table: builds, setup and logins, small asks, deadlines
+/status - Every open item in one table with its next step: needs you, due, ready to send, approvals, setup
 /record - Build, check and upgrade the record everything else is drawn from
 /search - Find openings across every channel that fits the person's field
 /score - Score and pick the roles worth applying to

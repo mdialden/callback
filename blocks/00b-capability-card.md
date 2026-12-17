@@ -24,4 +24,6 @@ Lowest level per command: L0 for /onboard /help /status /record /search (pasted 
 
 For "step by step", after the header lines add one plain sentence per group of commands instead of codes, and explain "permission level" in one line.
 
+With Python here, `python3 -m callback card` prints this card from the real checks; show its output.
+
 End with: "Type /help any time to see this again."

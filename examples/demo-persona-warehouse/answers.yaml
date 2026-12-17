@@ -49,6 +49,7 @@ pay:
   posted_range_rule: midpoint
   no_range_rule: target
 field:
+  pack: warehouse-logistics
   lift_limit: "25 kg"
   standing_hours: "full shift"
   own_ppe_uniform: "own safety boots"
@@ -59,3 +60,4 @@ field:
 self_id: {gender: man, race_ethnicity: "White Polish", nearest_option_rule: pick_nearest, disability: no}
 own_words:
   why_this_work: "I like a shift that runs right, and I like bringing new starters up to speed."
+permissions: {L1: yes, L2: yes}

@@ -36,7 +36,7 @@ The interview is in `blocks/` (or "Block scripts" below). This core must never b
 
 ## Saving (best place first)
 
-1. **Files** (you can write here): after every block write `me/record.md`, `me/answers.yaml`, `me/policy.yaml`, `me/search.yaml`, `me/facts.yaml` and `me/progress.md`; the engine reads these. Re-read them at every command. No `me/`? Run `python3 scripts/init_me.py`. Never commit `me/`.
+1. **Files** (you can write here): after every block write `me/record.md`, `me/answers.yaml`, `me/policy.yaml`, `me/search.yaml`, `me/facts.yaml` and `me/progress.md`; the engine reads these. No `me/`? Run `python3 -m callback init`. Never commit `me/`.
 2. **Their own workspace** (repo is read-only, a Project, GPT or Gem): keep the same files where the person owns them (project files, an artifact or canvas, a Drive doc or Sheet) and say where.
 3. **Chat only:** print the state pack below after every block, cumulative (everything so far). Fill what you know; leave the rest blank. Then say: "Copy this pack into a note. To continue in a new chat, paste ONBOARDING.md, then this pack."
 
@@ -108,7 +108,7 @@ Typed with or without the slash. Each first re-reads `me/` (or their workspace f
 2. Print a claims table: every resume line → the record line it comes from. A line with no source is cut.
 3. Check: no placeholders for facts the pack holds; headline is a title they held; no skill, tool or keyword that is only in the posting (list those as "missing, not added").
 4. ATS gate: one column, plain section headings (Summary, Experience, Education, Certifications, Skills), contact in the body, dates as Mon YYYY, standard font, no tables or images. Print pass/fail per rule and the keyword coverage (covered / rephrased / missing).
-5. Only then show the resume and a 150 to 250 word cover letter from their own words. With files: `python3 -m callback tailor <id>` writes `me/packs/<id>/` and runs both checks; no Python: write them by hand and run `python3 scripts/ats_check.py`.
+5. Only then show the resume and a 150 to 250 word cover letter in their own words. With Python: `python3 -m callback tailor <id>` does all five; else write them by hand and run `python3 scripts/ats_check.py`.
 
 ---
 
@@ -152,6 +152,8 @@ Then one row per command: `<command>  on | needs your yes (L<n>) | off (fallback
 Lowest level per command: L0 for /onboard /help /status /record /search (pasted postings; L2 for live search) /score /tailor /portfolio /research /answers /fill /track /notify /outreach /measure /daily /interview /replies /offer /network /pace. L1 for /update. L3 for /inbox. L5 for /schedule.
 
 For "step by step", after the header lines add one plain sentence per group of commands instead of codes, and explain "permission level" in one line.
+
+With Python here, `python3 -m callback card` prints this card from the real checks; show its output.
 
 End with: "Type /help any time to see this again."
 
@@ -397,6 +399,8 @@ Saves to: `me/answers.yaml` secrets.password_manager (bitwarden, 1password, keyc
 2. Show the top 10 as the /search table, with a fit score and a one-line reason each.
 3. Ask: Which three do we do now?
 4. Run /tailor for the first one, in its strict order (claims table, ATS gate, then the documents). They press Submit. Log it in the tracker.
+
+With Python here, `python3 -m callback setup` shows the first-run steps left (step N of 9, minutes, the exact command) and `python3 -m callback status` every open item.
 
 ## Block 11. Rhythm
 

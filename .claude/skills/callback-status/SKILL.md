@@ -1,11 +1,11 @@
 ---
 name: callback-status
-description: Callback /status: One full status table: builds, setup and logins, small asks, deadlines. Use when the person types /status or asks for this in their own words.
+description: Callback /status: Every open item in one table with its next step: needs you, due, ready to send, approvals, setup. Use when the person types /status or asks for this in their own words.
 ---
 
 # Callback /status
 
-One full status table: builds, setup and logins, small asks, deadlines.
+Every open item in one table with its next step: needs you, due, ready to send, approvals, setup.
 
 1. Read `CORE.md` (how to talk, pinned rules, saving) if it is not already in context.
 2. Re-read the person's files now, every time: `me/progress.md`, `me/record.md`, `me/answers.yaml`, `me/policy.yaml`, `me/search.yaml`, `me/facts.yaml`, `me/tracker.csv`. If `me/` does not exist, run `python3 scripts/init_me.py` and start /onboard.

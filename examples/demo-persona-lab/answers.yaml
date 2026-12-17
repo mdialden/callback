@@ -79,6 +79,7 @@ employer_checks:
   willing_to_join_union: yes
 how_heard: {default_source: Company website, name_referrer: ask each time}
 field:
+  pack: healthcare-lab
   lift_limit: "20 kg"
   standing_hours: "full shift"
   body_fluids_biohazards: yes
@@ -93,3 +94,4 @@ own_words:
   why_this_work: "I like that every sample is a person waiting for an answer, and I'm careful."
   proudest_of: "Calming a patient who had fainted at her last draw, and getting it on the first try."
   growing_in: "Speed on pediatric draws; I've only done a few."
+permissions: {L1: yes, L2: yes, L3: no, L4: no, L5: no}

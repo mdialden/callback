@@ -21,8 +21,10 @@ from . import __version__, paths
 
 COMMANDS = {
     "init": "Create your me/ folder from the templates (never overwrites)",
+    "setup": "Guided first run: which of the 9 setup steps are done, and the exact next one",
     "doctor": "Check what works on this computer: Python, YAML, PDF maker, job boards, keys, password manager",
-    "status": "One table: where every application stands, what needs you, what is due",
+    "card": "What Callback can do on this computer, and the permission levels you gave",
+    "status": "Every open item: what needs you, what is due, what is ready to send, setup left",
     "search": "Find openings from every channel in me/search.yaml (--broaden widens title families step by step)",
     "sources": "List the job sources for your countries and the places to check by hand",
     "employers": "Your employer list: build (find each one's job system), pull (read their openings), check",
@@ -56,7 +58,8 @@ def out(text: str = "") -> None:
 
 def need_me() -> bool:
     if not paths.me("progress.md").is_file() and not paths.me("record.md").is_file():
-        out("No me/ folder yet. Run: python3 -m callback init   (or type /onboard in your AI tool)")
+        out("No me/ folder yet, so there is nothing to read.")
+        out("Fix: python3 -m callback init   (then python3 -m callback setup shows the 9 steps; or type /onboard in your AI tool)")
         return False
     return True
 
@@ -74,18 +77,57 @@ def latest(name: str) -> Path | None:
 
 
 def md_table(rows: list[dict], cols: list[tuple[str, str]]) -> str:
-    t = ["| " + " | ".join(h for h, _ in cols) + " |", "|" + "---|" * len(cols)]
-    for r in rows:
-        t.append("| " + " | ".join(str(("" if r.get(k) is None else r.get(k, "")) if not isinstance(r.get(k), list) else "; ".join(r.get(k)))
-                                     .replace("|", "/").replace("\n", " ")[:90] for _, k in cols) + " |")
-    return "\n".join(t)
+    from .ui import cols_table
+    return cols_table(rows, cols, width=90)
 
 
 # ---------------------------------------------------------------- commands
 
 def cmd_init(a) -> int:
     r = subprocess.run([sys.executable, str(paths.ROOT / "scripts" / "init_me.py")], cwd=paths.ROOT)
+    if r.returncode == 0 and paths.me_dir() == paths.ROOT / "me":
+        out("")
+        cmd_setup(a)
     return r.returncode
+
+
+def _setup_state(prof=None):
+    from .ui import setup_state
+    from .tracker import open_tracker
+    rows = []
+    if prof is not None:
+        try:
+            rows = open_tracker(prof.answers.get("tracker")).rows()
+        except Exception:  # noqa: BLE001
+            rows = []
+    return setup_state(paths.me_dir(), prof, rows)
+
+
+def _onboarding_next(prof) -> str:
+    prog = getattr(prof, "progress", None) or {}
+    if str(prog.get("onboarding_finished", "")).lower() in ("yes", "true"):
+        return ""
+    return f"Block {prog.get('next_block', '0')} of the setup questions"
+
+
+def cmd_setup(a) -> int:
+    from .ui import setup_guide
+    prof = _profile() if paths.me("progress.md").is_file() else None
+    guidance = prof.guidance if prof else "some_help"
+    out(setup_guide(_setup_state(prof), guidance, _onboarding_next(prof) if prof else ""))
+    return 0
+
+
+def cmd_card(a) -> int:
+    from .ui import capability_card, detect_capabilities, permission_table
+    prof = _profile() if paths.me_dir().is_dir() else None
+    perms = dict((prof.answers.get("permissions") or {}) if prof else {})
+    perms.setdefault("L1", "yes" if prof else None)
+    guidance = a.level or (prof.guidance if prof else "some_help")
+    out(capability_card(detect_capabilities(me=paths.me_dir()), perms, guidance))
+    out("")
+    out(permission_table(perms, guidance))
+    return 0
 
 
 KEY_ENVS = [("Adzuna (more boards)", ["ADZUNA_APP_ID", "ADZUNA_APP_KEY"]), ("Jooble (more boards)", ["JOOBLE_API_KEY"]),
@@ -125,9 +167,13 @@ def cmd_doctor(a) -> int:
         ("Kill switch", "ON" if paths.is_killed() else "off", "python3 -m callback schedule start" if paths.is_killed() else "ok"),
         ("Computer", f"{platform.system()} {platform.release()}", "ok"),
     ]
-    out("| Check | Found | Next |\n|---|---|---|")
-    for r in rows:
-        out(f"| {r[0]} | {r[1]} | {r[2]} |")
+    from .ui import table
+    out(table(["Check", "Found", "Next"], rows))
+    bad = [r for r in rows if r[2] != "ok"]
+    out(f"\n{len(rows) - len(bad)} of {len(rows)} ok." + (" Items marked optional can wait." if bad else ""))
+    if paths.me_dir().is_dir():
+        paths.me("doctor.json").write_text(json.dumps({"at": datetime.now().isoformat(timespec="seconds"),
+                                                       "ok": [r[0] for r in rows if r[2] == "ok"]}, indent=1))
     return 0
 
 
@@ -140,30 +186,40 @@ def _guided(prof) -> bool:
     return prof.guidance == "step_by_step"
 
 
+def _open_items(prof, rows: list[dict]) -> list[dict]:
+    """Every open item for status and the dashboard."""
+    from .notify import due_follow_ups
+    from .tools import NetworkTracker
+    from . import outreach, ui
+    try:
+        follow = int(str((prof.answers.get("preferences") or {}).get("follow_up_days") or 7).strip())
+    except ValueError:
+        follow = 7
+    try:
+        net_due = NetworkTracker().due()
+    except Exception:  # noqa: BLE001
+        net_due = []
+    try:
+        drafts = outreach.load()
+    except Exception:  # noqa: BLE001
+        drafts = []
+    return ui.open_items(rows, prof.answers, _setup_state(prof), drafts, net_due, due_follow_ups(rows, days=follow),
+                         paths.is_killed(), onboarding_next=_onboarding_next(prof))
+
+
 def cmd_status(a) -> int:
     if not need_me():
         return 1
     from .tracker import open_tracker
-    from .notify import due_follow_ups
     from .tools import status_counts
+    from . import ui
     prof = _profile()
     rows = open_tracker(prof.answers.get("tracker")).rows()
-    prog = prof.progress
-    out(f"Callback {__version__} · onboarding: {'done' if prog.get('onboarding_finished') in ('yes', 'true') else 'next ' + str(prog.get('next_block', '0'))}"
-        f" · kill switch: {'ON' if paths.is_killed() else 'off'}")
-    c = status_counts(rows)
-    out("")
-    out("| Status | Count |\n|---|---|")
-    for k, v in sorted(c.items(), key=lambda kv: -kv[1]):
-        out(f"| {k} | {v} |")
-    needs = [r for r in rows if r.get("status") == "needs_you" or r.get("needs_you")]
-    fu = due_follow_ups(rows)
-    out("\nNeeds you:" if needs else "\nNeeds you: nothing.")
-    for r in needs:
-        out(f"- #{r['id']} {r['company']}, {r['title']}: {r.get('needs_you') or 'finish the form'}")
-    out("Follow-ups due:" if fu else "Follow-ups due: none.")
-    for r in fu:
-        out(f"- #{r['id']} {r['company']}, {r['title']} (sent {r.get('submitted_at', '')[:10]})")
+    items = _open_items(prof, rows)
+    nxt = _onboarding_next(prof)
+    header = (f"Callback {__version__} · setup: {'done' if not nxt else 'at ' + nxt} · kill switch: {'ON' if paths.is_killed() else 'off'}"
+              f" · {len(rows)} role{'' if len(rows) == 1 else 's'} tracked")
+    out(ui.status_report(items, dict(status_counts(rows)), header, a.level or prof.guidance))
     return 0
 
 
@@ -217,9 +273,10 @@ def search_config(prof) -> dict:
 def _report_table(report: dict) -> None:
     main = {k: v for k, v in report.items() if v.get("status") != "by hand"}
     hand = {k: v for k, v in report.items() if v.get("status") == "by hand"}
-    out("| Source | Status | Seen | Matched your titles | Note |\n|---|---|---|---|---|")
-    for name, r in main.items():
-        out(f"| {name} | {r.get('status')} | {r.get('found', 0)} | {r.get('kept', 0)} | {str(r.get('note', ''))[:70]} |")
+    from .ui import table
+    out(table(["Source", "Status", "Seen", "Matched your titles", "Note"],
+              [[name, r.get("status"), r.get("found", 0), r.get("kept", 0), r.get("note", "")] for name, r in main.items()],
+              width=70))
     if hand:
         out("\nCheck these yourself (no public feed):")
         for name, r in hand.items():
@@ -276,7 +333,7 @@ def cmd_sources(a) -> int:
     prof = _profile() if paths.me_dir().is_dir() else None
     ccs = [catalog.norm_cc(c) for c in a.country.split(",")] if a.country else (_countries(prof) if prof else [])
     fields = catalog.fields_for_packs(prof.pack_ids) if prof else []
-    out("| Source | Group | Fits your countries | Ready |\n|---|---|---|---|")
+    src_rows = []
     for name, s in catalog.SOURCES.items():
         fits = "yes" if not ccs or any(catalog.source_fits(name, c) for c in ccs) else "no"
         if s.get("via") == "jobspy":
@@ -285,7 +342,9 @@ def cmd_sources(a) -> int:
             ready = "yes" if all(os.environ.get(k) for k in s["key"]) else "free key: " + ", ".join(s["key"])
         else:
             ready = "yes"
-        out(f"| {name} | {s['group']} | {fits} | {ready} |")
+        src_rows.append([name, s["group"], fits, ready])
+    from .ui import table
+    out(table(["Source", "Group", "Fits your countries", "Ready"], src_rows))
     hand = catalog.by_hand(ccs or ["*"], fields, _regions(prof) if prof else [])
     if hand:
         out("\nCheck these yourself (no public feed):")
@@ -579,7 +638,8 @@ def cmd_dashboard(a) -> int:
     from . import dashboard
     from .tracker import open_tracker
     prof = _profile()
-    p = dashboard.write(open_tracker(prof.answers.get("tracker")).rows(), dashboard.latest_matches(), prof.name,
+    rows = open_tracker(prof.answers.get("tracker")).rows()
+    p = dashboard.write(rows, dashboard.latest_matches(), prof.name, todo=_open_items(prof, rows),
                         **dashboard.settings_from(prof.answers, prof.policy))
     out(f"Dashboard: {p}")
     if a.open:
@@ -682,7 +742,8 @@ def cmd_notify(a) -> int:
     from . import notify
     if a.status:
         st = notify.setup_status()
-        out("| Channel | Setup |\n|---|---|\n" + "\n".join(f"| {c} | {v} |" for c, v in st.items()))
+        from .ui import table
+        out(table(["Channel", "Setup"], list(st.items())))
         return 0
     prof = _profile()
     ch = a.channel or notify.channels_from(prof.answers)
@@ -898,6 +959,9 @@ def build_parser() -> argparse.ArgumentParser:
     for name in COMMANDS:
         sub.add_parser(name, help=COMMANDS[name], description=COMMANDS[name])
     p = sub.choices
+    for name in ("card", "status"):
+        p[name].add_argument("--level", choices=["step_by_step", "some_help", "just_do_it"],
+                             help="how much detail (default: your guidance_level)")
     s = p["search"]
     s.add_argument("--max-requests", type=int, default=150, help="stop after this many web requests")
     s.add_argument("--terms", type=int, default=4, help="search terms per board")
@@ -1032,9 +1096,9 @@ def main(argv=None) -> int:
         out("Stopped.")
         return 130
     except Exception as e:  # noqa: BLE001
-        out(f"Something went wrong in '{a.cmd}': {type(e).__name__}: {e}")
-        out("Your files in me/ are unchanged unless a step above said Saved. Try `python3 -m callback doctor`, "
-            "or follow the playbook for this command by hand.")
+        from .ui import friendly_error
+        for line in friendly_error(e, a.cmd, paths.me_dir()):
+            out(line)
         if paths.ROOT.joinpath(".debug").exists():
             raise
         return 1

@@ -1,0 +1,15 @@
+# SYNTHETIC PERSON. Invented for testing.
+families:
+  - name: Warehouse team leader
+    tier: core
+    titles: [Warehouse Team Leader, Shift Supervisor, Warehouse Supervisor, Team Leader Logistics]
+    exclude: []
+places:
+  - label: Greater Manchester
+    center: Salford
+    radius: 30 km
+    country: UK
+    modes: [onsite]
+window_days: 30
+channels: {}
+deny_sources: []

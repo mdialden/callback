@@ -19,7 +19,7 @@ One place that shows every application, its proof and its next step, in the tool
 3. **Statuses:** found, shortlisted, packed, filled, ready, needs_you, submitted, confirmed, replied, interview, offer, accepted; or rejected, withdrawn, skipped, blocked, closed. Applied and sent mean submitted. Confirmed needs proof (a confirmation email or page).
 4. **Events:** log every change as an event (time, kind, detail).
 5. **Follow-up date:** set 7 days after submitting (or their chosen gap).
-6. **/status** prints one table with four parts, nothing dropped: Builds (what is being prepared), Setup and logins (permissions, accounts, anything waiting on them), Small asks (Needs you questions), Deadlines (closing dates, follow-ups due, interviews). Use `templates/status-table.md`.
+6. **/status** prints every open item in one table, nothing dropped, each with its exact next step: Needs you, Due (follow-ups, interviews, offers, closing dates, sent with no proof), Ready to send, Approve (outreach drafts), Setup (first-run steps left), Running. Use `templates/status-table.md`; the engine prints the same table (`python3 -m callback status`).
 
 ## Outputs
 - The tracker, up to date. A status table on request.

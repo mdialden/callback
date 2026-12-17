@@ -1,0 +1,15 @@
+# SYNTHETIC PERSON. Invented for testing.
+families:
+  - name: Lab assistant
+    tier: core
+    titles: [Medical Laboratory Assistant, Laboratory Assistant, Phlebotomist, Specimen Processor]
+    exclude: []
+places:
+  - label: Hamilton, ON
+    center: Hamilton, ON
+    radius: 25 km
+    country: CA
+    modes: [onsite]
+window_days: 30
+channels: {}
+deny_sources: []

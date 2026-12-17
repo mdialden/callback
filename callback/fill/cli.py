@@ -1,4 +1,4 @@
-"""`python3 -m callback fill ...` (wired from callback/cli.py; see notes/integration/apply.md).
+"""`python3 -m callback fill ...` (wired from callback/cli.py).
 
     fill [ids] [--max N] [--headless] [--yes]   open and fill tabs for ready roles (L4); you press Submit
     fill refill [ids]                           reopen tabs that were closed or lost, from the progress log

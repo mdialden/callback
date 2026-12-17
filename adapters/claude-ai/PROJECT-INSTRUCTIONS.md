@@ -34,7 +34,7 @@ The interview is in `blocks/` (or "Block scripts" below). This core must never b
 
 ## Saving (best place first)
 
-1. **Files** (you can write here): after every block write `me/record.md`, `me/answers.yaml`, `me/policy.yaml`, `me/search.yaml`, `me/facts.yaml` and `me/progress.md`; the engine reads these. Re-read them at every command. No `me/`? Run `python3 scripts/init_me.py`. Never commit `me/`.
+1. **Files** (you can write here): after every block write `me/record.md`, `me/answers.yaml`, `me/policy.yaml`, `me/search.yaml`, `me/facts.yaml` and `me/progress.md`; the engine reads these. No `me/`? Run `python3 -m callback init`. Never commit `me/`.
 2. **Their own workspace** (repo is read-only, a Project, GPT or Gem): keep the same files where the person owns them (project files, an artifact or canvas, a Drive doc or Sheet) and say where.
 3. **Chat only:** print the state pack below after every block, cumulative (everything so far). Fill what you know; leave the rest blank. Then say: "Copy this pack into a note. To continue in a new chat, paste ONBOARDING.md, then this pack."
 
@@ -106,7 +106,7 @@ Typed with or without the slash. Each first re-reads `me/` (or their workspace f
 2. Print a claims table: every resume line → the record line it comes from. A line with no source is cut.
 3. Check: no placeholders for facts the pack holds; headline is a title they held; no skill, tool or keyword that is only in the posting (list those as "missing, not added").
 4. ATS gate: one column, plain section headings (Summary, Experience, Education, Certifications, Skills), contact in the body, dates as Mon YYYY, standard font, no tables or images. Print pass/fail per rule and the keyword coverage (covered / rephrased / missing).
-5. Only then show the resume and a 150 to 250 word cover letter from their own words. With files: `python3 -m callback tailor <id>` writes `me/packs/<id>/` and runs both checks; no Python: write them by hand and run `python3 scripts/ats_check.py`.
+5. Only then show the resume and a 150 to 250 word cover letter in their own words. With Python: `python3 -m callback tailor <id>` does all five; else write them by hand and run `python3 scripts/ats_check.py`.
 
 ## In Claude.ai
 Start: new person: Block 0, Block 0b (card for Claude.ai), then the blocks in ONBOARDING.md (knowledge or linked repo). Returning: read their files or ask for the pack, then /status.

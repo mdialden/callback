@@ -6,3 +6,5 @@
 2. Show the top 10 as the /search table, with a fit score and a one-line reason each.
 3. Ask: Which three do we do now?
 4. Run /tailor for the first one, in its strict order (claims table, ATS gate, then the documents). They press Submit. Log it in the tracker.
+
+With Python here, `python3 -m callback setup` shows the first-run steps left (step N of 9, minutes, the exact command) and `python3 -m callback status` every open item.

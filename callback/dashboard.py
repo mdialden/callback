@@ -52,7 +52,7 @@ h2 small{font-weight:400;color:var(--soft);font-size:12.5px}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}
 th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-size:11.5px;color:var(--soft);text-transform:uppercase;letter-spacing:.4px;font-weight:600}
-td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}tr:last-child td{border-bottom:0}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}td.d{white-space:nowrap}tr:last-child td{border-bottom:0}
 .empty{color:var(--soft);margin:4px 0}a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
 .pill{display:inline-block;padding:1px 9px;border-radius:999px;background:var(--mutebg);font-size:12px;white-space:nowrap}
 .pill.warn{background:var(--warnbg);color:var(--warn)}.pill.good{background:var(--goodbg);color:var(--good)}
@@ -67,6 +67,11 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}tr:last-child td{bo
 .goal{position:absolute;left:0;right:0;border-top:2px dashed var(--warn)}
 .legend{font-size:12.5px;color:var(--soft);margin-top:8px}
 .note{font-size:12.5px;color:var(--soft);margin:10px 0 0}
+.todo{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.todo li{display:grid;grid-template-columns:110px 1fr;gap:10px;align-items:start;padding:8px 0;border-bottom:1px solid var(--line)}
+.todo li:last-child{border-bottom:0}.todo b{display:block;font-weight:550}
+.todo code{display:block;margin-top:3px;font:12.5px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--soft);word-break:break-word}
+@media (max-width:520px){.todo li{grid-template-columns:1fr}}
 footer{color:var(--soft);font-size:12px;text-align:center;padding:8px}
 @media print{body{background:#fff}header{background:#fff;color:#000;border-bottom:2px solid #000}section,.kpi{break-inside:avoid}}
 """
@@ -99,7 +104,8 @@ def _table(rows: list[dict], cols: list[tuple[str, str]], empty: str) -> str:
                 v = e(str(v)[:10])
             else:
                 v = e(v)
-            cells.append(f"<td{' class=n' if k in num else ''}>{v}</td>")
+            cls = " class=n" if k in num else " class=d" if k in ("submitted_at", "follow_up_at", "posted_at", "closes_at") else ""
+            cells.append(f"<td{cls}>{v}</td>")
         body.append("<tr>" + "".join(cells) + "</tr>")
     return f"<div class=scroll><table><tr>{head}</tr>{''.join(body)}</table></div>"
 
@@ -156,8 +162,41 @@ def _more(items: list, cap: int) -> str:
     return f"oldest {cap} of {len(items)}" if len(items) > cap else ""
 
 
+def _todo(items: list[dict] | None) -> str:
+    if not items:
+        return ""
+    lis = []
+    for it in items[:12]:
+        tone = {"Needs you": "warn", "Due": "warn", "Ready to send": "go", "Approve": "go"}.get(it.get("Area"), "")
+        lis.append(f"<li><span class=\"pill {tone}\">{e(it.get('Area'))}</span><div><b>{e(it.get('Item'))}</b>"
+                   f"<code>{e(it.get('Do this'))}</code></div></li>")
+    more = f"<p class=note>{len(items) - 12} more: run python3 -m callback status</p>" if len(items) > 12 else ""
+    return (f"<section><h2>Next steps <small>{len(items)} open, in order</small></h2><ol class=todo>{''.join(lis)}</ol>"
+            f"{more}</section>")
+
+
+def _pay(j: dict) -> str:
+    if j.get("pay"):
+        return str(j["pay"])
+    lo, hi = j.get("pay_min"), j.get("pay_max")
+    if not lo and not hi:
+        return ""
+    cur = j.get("currency") or ""
+    unit = {"yearly": "/yr", "year": "/yr", "hourly": "/h", "hour": "/h"}.get(str(j.get("pay_unit") or "").lower(), "")
+
+    def f(v):
+        try:
+            v = float(v)
+        except (TypeError, ValueError):
+            return str(v)
+        return f"{v / 1000:.0f}k" if v >= 1000 else f"{v:g}"
+    rng = f(lo) if lo and (not hi or lo == hi) else f"{f(lo)}-{f(hi)}" if lo else f(hi)
+    return f"{cur} {rng}{unit}".strip()
+
+
 def render(rows: list[dict], matches: list[dict] | None = None, name: str = "", today: date | None = None,
-           goal_per_week: int = 5, mature_days: int = 10, min_n: int = 20, follow_days: int = 7) -> str:
+           goal_per_week: int = 5, mature_days: int = 10, min_n: int = 20, follow_days: int = 7,
+           todo: list[dict] | None = None) -> str:
     today = today or date.today()
     counts = status_counts(rows)
     needs = [r for r in rows if r.get("status") == "needs_you" or (r.get("needs_you") and r.get("status") not in ENDED)]
@@ -165,7 +204,7 @@ def render(rows: list[dict], matches: list[dict] | None = None, name: str = "", 
     active = sorted([r for r in rows if r.get("status") not in ENDED],
                     key=lambda r: (STATUS_ORDER.index(r.get("status")) if r.get("status") in STATUS_ORDER else 99,
                                    r.get("company", "")))
-    m = sorted(matches or [], key=lambda j: -float(j.get("fit_score") or 0))
+    m = [{**j, "pay": _pay(j)} for j in sorted(matches or [], key=lambda j: -float(j.get("fit_score") or 0))]
     wk = weekly_counts(rows, today, 1)[0]
     sent_total = sum(counts.get(s, 0) for s in ("submitted", "confirmed", "replied", "interview", "offer", "accepted", "rejected"))
     verified = sum(1 for r in rows if r.get("verified") == "yes")
@@ -184,6 +223,7 @@ def render(rows: list[dict], matches: list[dict] | None = None, name: str = "", 
 <p>{len(rows)} roles tracked, {len(active)} open</p></div></header>
 <main>
 <div class=kpis>{kpi_html}</div>
+{_todo(todo)}
 <section><h2>Needs you <small>answers or steps only you can do</small></h2>{_table(needs, [('#', 'id'), ('Employer', 'company'), ('Role', 'title'), ('What is left', 'needs_you'), ('Status', 'status')], 'Nothing waiting on you.')}</section>
 <section><h2>Today's matches <small>best fit first</small></h2>{_table(m[:15], [('Fit', 'fit_score'), ('Employer', 'company'), ('Role', 'title'), ('Place', 'location'), ('Pay', 'pay'), ('Posted', 'posted_at'), ('Closes', 'closes_at')], 'No new matches today. Run search.')}</section>
 <div class=grid>
