@@ -151,3 +151,24 @@ def test_digest_counts_blank_answers_and_skips_roles_in_progress():
                          today=date(2026, 12, 16), blanks=["password manager"])
     assert "1 new matches" in text and "| 2 | 6 | B | U |" in text and "| 1 | 7 |" not in text
     assert "Setup answer left blank: password manager" in text and "1 waiting on you" in text
+
+
+# ---------------------------------------------------------------- pass 3 (scoring read the posting)
+
+def test_scoring_reads_posting_pay_overnight_level_and_education():
+    from callback.profile import load_pack
+    from callback.score import OVERNIGHT_RE, job_pay
+    assert job_pay({"description": "Shift work required Pay rate: $22.00-$24.50 per hour. Apply now"})[2] == "hour"
+    assert OVERNIGHT_RE.search("8:00 p.m. to 4:00 a.m.") and OVERNIGHT_RE.search("7 p.m. to 3 a.m.")
+    assert not OVERNIGHT_RE.search("7:00 a.m. to 3:00 p.m.") and not OVERNIGHT_RE.search("3 to 11 p.m.")
+    answers = {"goal": {"level": "entry"}, "schedule": {"nights": "no overnights"},
+               "places": {"countries": ["CA"], "regions_cities": ["Brampton"], "modes": ["onsite"]}}
+    blank_level = {"scoring": {"level": {"under_level": {"re": None, "pts": None}, "over_level": {"re": None, "pts": None}}}}
+    pol = effective_policy(blank_level, {"families": [{"name": "mla", "titles": ["lab assistant"]}]}, answers, [],
+                           pack=load_pack("healthcare-lab"), credentials=["Medical Laboratory Assistant Certificate"])
+    base = {"company": "Co", "location": "Brampton, ON", "country": "CA", "url": "https://example.com/3"}
+    _, why, _ = score_job({**base, "title": "Team Lead - Clinical Laboratory Assistant", "description": ""}, pol)
+    assert "above your level" in why and "right level" not in why
+    _, why, _ = score_job({**base, "title": "Laboratory Assistant", "description": "Shift: 8 p.m. to 4 a.m. "
+                           "Requires a medical laboratory assistant certificate."}, pol)
+    assert any("overnight" in w for w in why) and not any("not in your record" in w for w in why)

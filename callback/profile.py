@@ -259,6 +259,9 @@ class Profile:
         out = [str(c.get("name") or "") for c in self.record.certs if isinstance(c, dict)]
         for j in self.record.jobs:
             out += j.licences
+        for ed in self.record.education:  # a college certificate or diploma is a credential too
+            if isinstance(ed, dict):
+                out += [" ".join(str(ed.get(k) or "") for k in ("credential", "field")).strip()]
         for c in (self.answers.get("training") or {}).get("certifications") or []:
             out.append(str(c.get("name") or "") if isinstance(c, dict) else str(c or ""))
         for c in self.facts.get("credentials") or []:

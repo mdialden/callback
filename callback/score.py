@@ -140,7 +140,18 @@ def job_pay(job: dict) -> tuple[float | None, str | None, str]:
             return (v * HOURS_PER_YEAR if hourly else v), cur, ("hour" if hourly else "year")
         except (TypeError, ValueError):
             pass
-    return parse_pay(job.get("pay") or job.get("salary") or job.get("pay_range"))
+    text = job.get("pay") or job.get("salary") or job.get("pay_range")
+    if not text:
+        m = PAY_LINE_RE.search(str(job.get("description") or ""))
+        text = m.group(0) if m else ""
+    return parse_pay(text)
+
+
+# A pay line inside the posting text ("Pay rate: $22.00-$24.50 per hour"), used when the feed has no pay field.
+PAY_LINE_RE = re.compile(r"(?:pay|wage|salary|compensation|rate)[^.\n$£€]{0,40}?[$£€]\s?\d[\d,.]*(?:\s*[kK])?"
+                         r"(?:\s*(?:-|–|to)\s*[$£€]?\s?\d[\d,.]*(?:\s*[kK])?)?(?:\s*(?:per|an|a|/)\s*(?:hour|hr|year|yr|annum|week|month))?", re.I)
+OVERNIGHT_RE = re.compile(r"\b(?:(?:[6-9]|1[01])(?::\d\d)?\s*p\.?m\.?|(?:2[0-3]):\d\d)\s*(?:-|–|to|until)\s*"
+                          r"(?:(?:1[0-2]|[1-7])(?::\d\d)?\s*a\.?m\.?|0[0-7]:\d\d)", re.I)
 
 
 COUNTRY_CURRENCY = {"US": "USD", "CA": "CAD", "GB": "GBP", "AU": "AUD", "NZ": "NZD", "IE": "EUR"}
@@ -154,6 +165,11 @@ def _yes(v) -> bool | None:
         return True
     if s in ("no", "n", "false", "never", "none"):
         return False
+    first = re.split(r"[\s,.;:(]+", s, maxsplit=1)[0]  # "no overnights", "yes, with notice"
+    if first in ("no", "never", "not"):
+        return False
+    if first in ("yes", "ok", "fine", "sure"):
+        return True
     return None
 
 
@@ -187,7 +203,9 @@ def apply_pack(sc: dict, pack: dict, level: str | None = None, have_skills: list
         pat = _phrases_re(ex)
         sc["hard_exclude_title"] = "|".join(p for p in (sc.get("hard_exclude_title"), pat) if _ok_re(p))
     sig = pack.get("level_signals") or {}
-    lvl = dict(sc.get("level") or {})
+    # blank template rows ({re: , pts: }) count as unset, so the pack's level words fill them
+    lvl = {k: v for k, v in (sc.get("level") or {}).items()
+           if not isinstance(v, dict) or _ok_re(v.get("re")) or "min" in v or isinstance(v, list)}
     lv = (level or "").lower()
     def sig_re(*keys):
         return _phrases_re([w for k in keys for w in sig.get(k) or []])
@@ -501,9 +519,11 @@ def fit_checks(blob: str, fit: dict) -> tuple[float, list[str]]:
     pen, why = 0.0, []
     step = n(fit.get("conflict_pts")) or -2
     for k, pat in SCHED_RE.items():
-        if fit.get(k) is False and re.search(pat, blob, re.I):
+        hit = re.search(pat, blob, re.I) or (k == "nights" and OVERNIGHT_RE.search(blob))
+        if fit.get(k) is False and hit:
             pen += step
-            why.append(f"mentions {k.replace('_', ' ')} (you said no)")
+            why.append(f"mentions {k.replace('_', ' ')} (you said no)" if k != "nights" or re.search(pat, blob, re.I)
+                       else f"overnight hours ({hit.group(0)}; you said no nights)")
     tr = fit.get("travel_ok_percent")
     if tr is not None:
         for m in TRAVEL_RE.finditer(blob):
@@ -670,6 +690,11 @@ def score_all(jobs: list[dict], pol: dict, now: datetime | None = None) -> tuple
     for j in jobs:
         s, reasons, lane = score_job(j, pol, now)
         row = {**j, "fit_score": s, "fit_reasons": reasons, "lane": lane}
+        if not row.get("pay"):
+            m = PAY_LINE_RE.search(str(j.get("description") or ""))
+            if m:  # show the pay the posting text states when the feed had none
+                row["pay"] = re.sub(r"\s+", " ", re.sub(r"^(?:pay|wage|salary|compensation|rate)\w*\s*(?:rate)?\s*:?\s*", "",
+                                                        m.group(0), flags=re.I)).strip()
         (dropped if s < 0 else kept).append(row)
     kept.sort(key=lambda r: str(r.get("posted_at") or ""), reverse=True)
     kept.sort(key=lambda r: -r["fit_score"])
