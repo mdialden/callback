@@ -29,14 +29,26 @@ Get each chosen application to the point where the person only has to check it a
   - **Blocked:** a bot check, login wall, or consent gate before the form; the reason and the next step.
 - After filling, read every field back and fix anything the page changed (parsers and auto-complete often rewrite fields).
 
+### The tabs method (L4, the default for online forms)
+One browser tab per role, filled by the agent and left on the final page. The person checks it and presses Submit. Use it for every ATS, Greenhouse and Ashby included. Engine: `callback/fill/tabs.py`, page scripts in `callback/fill/js/tabs.js`.
+1. **Browser.** The dedicated profile (default port 9333), or the person's own job-search Chrome started with remote debugging (`--port 9222`). Callback opens a NEW page in the browser's default context only. It never touches pages in other contexts and never closes a tab it did not open; other agents may be filling tabs at the same time.
+2. **Open and fill:** `fill tab <id>`. It fills from `me/answers.yaml` and the pack (`me/packs/<id>/`), uploads the files, then dumps every field to `_fill/dump-<id>.txt`.
+3. **Fix by question text:** `fill set <id> '<JSON list>'` (or a file). Actions: `{"t":"text","label":"regex","value":"..."}` (or `"file":"essay.txt"`), `combo` (`match`, optional `search`), `select`, `radio`/`check` (`option`), `pill` (`choice`), `file` (`path`), `clear`, `skills` (`values` list, Workday). `fill opts <id> <label>` lists a dropdown's choices first; `fill text` and `fill file` do one field. Answers come only from `me/` and the pack; a question the record cannot answer goes to Needs you.
+4. **Verify:** `fill dump <id>` after every round: `ok` filled, `--` empty, `*` required; it exits 3 while a required field is empty and updates the tab title and PROGRESS.md. Typed text in a dropdown's search box does not count, and password values are never shown. Status is Just Submit only when the dump shows every required field filled.
+5. **Accounts:** only at the person's permission level (`accounts.consent`). `fill secret <id> <name>` types a stored password from their manager into the visible password fields without printing it. Creating the account is still a click the person may need to make.
+
+Hard rules (enforced in `guard.py`): never Submit, Send, Apply or Accept; never solve or touch a CAPTCHA or bot check; never tick or answer "yes" to consent, terms, privacy, AI-policy, certification or e-signature questions (declining a marketing opt-in is fine); never type a signature. Navigation (`fill nav`, multi-step forms): never on a review or last step, never again once a review page has been seen in that tab, and never on Indeed or LinkedIn at all. On Indeed, Continue on an earlier page submitted an application once the review step had been reached. Swap a resume only through the file input. Before an Indeed submit, `fill indeed-check <id>`: Indeed reuses the last uploaded resume.
+
 ### ATS notes (from real forms)
 The filler reads these as data from `callback/fill/quirks.json` (hosts, iframe, bot check, account, consent gate, unlabeled files, parser junk, multi-step, next buttons, signed-in session, closed signals). Add a new quirk there, not in code. Progress log: `me/runs/<date>/_fill/PROGRESS.md` (refill lost tabs with `fill refill`). Kits: `me/packs/<id>/apply/`. Every click and key press passes the guard in `callback/fill/guard.py`: final and legal buttons, terms boxes, submit-type buttons that are not Next or Continue, and Enter outside a dropdown are refused.
 - **Paycor:** form in an iframe; the resume parser ticks "current employer" on every job, so check each one.
 - **SmartRecruiters:** a page-2 "pick the answer that follows these instructions" question is a human check; it is the person's.
 - **Airtable forms:** the drop zone refuses automated upload; the person attaches the file.
-- **Greenhouse:** forms often sit inside an iframe (`?gh_jid=` pages); work inside the frame. Closed jobs redirect to the board with `?error=true`.
+- **Greenhouse:** forms often sit inside an iframe (`?gh_jid=` pages); work inside the frame. Closed jobs redirect to the board with `?error=true`. New boards: searchable dropdowns, a phone Country dropdown already set to +1, a file-name chip replaces the file input after upload, reCAPTCHA at Submit. Self-ID race appears only after the Hispanic/Latino answer.
 - **Lever:** often rejects automated browsers; give the apply sheet for the person's regular browser. hCaptcha may show at Submit.
-- **Ashby:** button-style yes/no questions; click the exact option.
+- **Ashby:** button-style yes/no questions (`pill`); click the exact option. The resume upload autofills fields: upload first, wait, then dump.
+- **Workday:** dropdowns are buttons (`combo` works on them); the skills box takes one skill at a time (`skills`); the parser adds junk work rows; there may be no cover letter slot.
+- **Jobvite / Talemetry:** a Privacy Agreement (I ACCEPT / I DECLINE) comes before the form; that is the person's.
 - **Workday, SuccessFactors, PeopleSoft, Taleo, Oracle:** a separate account per employer. Create one only with consent, store the password in the manager in the same step, log any terms ticked.
 - **iCIMS, Paycom:** hCaptcha after the email step or at "Continue"; mark Blocked and hand over.
 - **Workable, JazzHR, Paylocity, Rippling, ClearCompany:** Cloudflare Turnstile at Submit; the person submits in their own browser if it fails.

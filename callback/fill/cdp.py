@@ -189,6 +189,10 @@ class Browser:
         t = Tab(self, tid, sid)
         t.call("Page.enable")
         t.call("Runtime.enable")
+        try:  # a background tab is 'hidden': Chrome drops mouse input there and dropdowns never open
+            t.call("Emulation.setFocusEmulationEnabled", {"enabled": True})
+        except CDPError:
+            pass
         return t
 
     def close(self):
@@ -203,11 +207,12 @@ const __cbDocs = () => { const out = [{doc: document, ox: 0, oy: 0}];
   return out; };
 const __cbFind = (sel) => { for (const D of __cbDocs()) { const els = D.doc.querySelectorAll(sel);
   if (els.length) return {els: Array.from(els), D}; } return null; };
-const __cbDesc = (el, D) => { el.scrollIntoView({block: 'center'}); const r = el.getBoundingClientRect();
+const __cbBox = (el) => (el.tagName === 'INPUT' && el.getAttribute('role') === 'combobox' && el.closest('.select__control, [class*=-control]')) || el;
+const __cbDesc = (el, D) => { el.scrollIntoView({block: 'center', behavior: 'instant'}); const r = __cbBox(el).getBoundingClientRect();
   const lab = (el.id && el.ownerDocument.querySelector(`label[for="${CSS.escape(el.id)}"]`)) || el.closest('label');
   return {text: (el.innerText || el.value || '').replace(/\s+/g, ' ').trim().slice(0, 120), tag: el.tagName.toLowerCase(),
     type: (el.getAttribute('type') || (el.tagName === 'BUTTON' ? 'submit' : '') || '').toLowerCase(),
-    role: el.getAttribute('role') || '', aria: el.getAttribute('aria-label') || '',
+    role: el.getAttribute('role') || (el.getAttribute('aria-haspopup') ? 'listbox' : ''), aria: el.getAttribute('aria-label') || '',
     label: lab ? lab.innerText.replace(/\s+/g, ' ').trim().slice(0, 200) : '',
     x: D.ox + r.left + r.width / 2, y: D.oy + r.top + r.height / 2, w: r.width, h: r.height}; };
 """
@@ -226,6 +231,7 @@ class Tab:
     def __init__(self, browser: Browser, target_id: str, session: str):
         self.b, self.target_id, self.session = browser, target_id, session
         self.next_re = None  # set by the filler from the ATS quirks
+        self.review_seen = False  # once a review page shows, Callback never presses Next or Continue here
 
     def call(self, method: str, params: dict | None = None, timeout: float = 30) -> dict:
         return self.b.call(method, params, self.session, timeout)
@@ -287,6 +293,30 @@ class Tab:
             if t == "keyDown" and txt:
                 p["text"] = txt
             self.call("Input.dispatchKeyEvent", p)
+
+    def type_into(self, selector: str, value: str) -> str:
+        """Focus the field, select what is in it and type the value like a person (Input.insertText), then read it
+        back. React and Vue forms keep typed values that a direct value set can lose."""
+        sel = json.dumps(selector)
+        ok = self.eval("{" + FIND_JS + f"""(() => {{ const f = __cbFind({sel}); if (!f) return 'missing'; const el = f.els[0];
+          el.scrollIntoView({{block: 'center', behavior: 'instant'}}); el.focus();
+          if (el.isContentEditable && !('value' in el)) {{ const d = el.ownerDocument, r = d.createRange(); r.selectNodeContents(el);
+            const s = d.getSelection(); s.removeAllRanges(); s.addRange(r); }} else if (typeof el.select === 'function') el.select();
+          return 'ok'; }})()""" + "}")
+        if ok != "ok":
+            return ok or "missing"
+        if value:
+            self.call("Input.insertText", {"text": value})
+        got = self.eval("{" + FIND_JS + f"""(() => {{ const f = __cbFind({sel}); if (!f) return null; const el = f.els[0];
+          const v = (el.isContentEditable && !('value' in el)) ? el.innerText : el.value;
+          el.dispatchEvent(new FocusEvent('focusout', {{bubbles: true}})); el.blur(); return v; }})()""" + "}")
+        norm = lambda s: " ".join(str(s or "").split())  # noqa: E731
+        if norm(got) == norm(value):
+            return "ok"
+        dg, dv = "".join(c for c in str(got or "") if c.isdigit()), "".join(c for c in value if c.isdigit())
+        if len(dv) >= 7 and len(dg) >= 7 and (dv.endswith(dg) or dg.endswith(dv)):
+            return "ok"  # a phone box that reformats or splits off the country code
+        return "not kept"
 
     def set_files(self, selector: str, files: list[str]) -> bool:
         doc = self.call("DOM.getDocument", {"depth": -1, "pierce": True})

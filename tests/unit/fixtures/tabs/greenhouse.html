@@ -1,0 +1,35 @@
+<!doctype html><html><head><title>Apply - Example Co</title><style>
+html{scroll-behavior:smooth} .spacer{height:2600px}
+.select__menu{border:1px solid #999;position:absolute;background:#fff;z-index:9} .select__option{padding:6px} .wrap{position:relative;margin:8px 0}
+.select__control{border:1px solid #333;padding:4px;width:300px}
+</style></head><body><h1>Apply for Operations Coordinator</h1><div class="spacer">Long job description (the form is far below, and the page scrolls smoothly)</div>
+<form id="f" onsubmit="window.SUBMITTED=1;return false">
+<div class="field-wrapper"><label for="first_name">First Name*</label><input id="first_name" required></div>
+<div class="field-wrapper"><label for="last_name">Last Name*</label><input id="last_name" required></div>
+<div class="field-wrapper"><label for="email">Email*</label><input id="email" type="email" required></div>
+<div class="field-wrapper"><label for="phone">Phone</label><input id="phone" type="tel"></div>
+<div class="field-wrapper"><label for="resume">Resume/CV*</label><input id="resume" type="file" required></div>
+<div class="field-wrapper"><label for="cover_letter">Cover Letter</label><input id="cover_letter" type="file"></div>
+<div class="field-wrapper wrap"><label id="q1-label" for="q1">Are you legally authorized to work in the United States?*</label>
+ <div class="select__control"><div class="select__value-container"><div class="select__placeholder">Select...</div>
+ <input id="q1" role="combobox" aria-required="true" aria-labelledby="q1-label" autocomplete="off"></div></div></div>
+<div class="file-upload"><div class="label upload-label">Portfolio*</div><div class="file-upload__wrapper"><div class="file-upload__filename">Sam-Portfolio.pdf</div></div></div>
+<input type="text" aria-hidden="true" tabindex="-1" class="requiredInput" required style="opacity:0;height:1px">
+<div class="field-wrapper"><label for="why">Why do you want to work here?*</label><textarea id="why" required></textarea></div>
+<div class="field-wrapper"><label for="sig">Signature (type your full name)*</label><input id="sig" required></div>
+<div class="field-wrapper"><label><input type="checkbox" id="privacy" required> I acknowledge the privacy policy*</label></div>
+<button type="submit" id="submit">Submit application</button>
+</form>
+<script>
+// A small react-select stand-in: value only counts when an option is clicked.
+const ctl=document.querySelector('.select__control'), inp=document.getElementById('q1'); const opts=['Yes','No'];
+let menu=null;
+function render(filter){ if(menu) menu.remove(); menu=document.createElement('div'); menu.className='select__menu';
+  opts.filter(o=>!filter||o.toLowerCase().startsWith(filter.toLowerCase())).forEach((o,i)=>{const d=document.createElement('div');
+  d.className='select__option'; d.id='react-select-3-option-'+i; d.setAttribute('role','option'); d.textContent=o;
+  d.addEventListener('click',()=>{ const vc=ctl.querySelector('.select__value-container'); vc.querySelector('.select__placeholder,.select__single-value').outerHTML='<div class="select__single-value">'+o+'</div>'; inp.value=''; menu.remove(); menu=null;}); menu.appendChild(d);});
+  ctl.parentElement.appendChild(menu);}
+ctl.addEventListener('mousedown',()=>{ inp.focus(); render(''); });
+inp.addEventListener('input',()=>render(inp.value));
+inp.addEventListener('keydown',e=>{ if(e.key==='Escape'&&menu){menu.remove();menu=null;} });
+</script></body></html>

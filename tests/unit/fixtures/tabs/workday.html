@@ -1,0 +1,9 @@
+<!doctype html><html><head><title>Workday-like</title></head><body>
+<div id="s1"><p>Step 2 of 3</p>
+<div data-automation-id="formField-country"><label id="cl">Country*</label>
+ <button aria-haspopup="listbox" aria-labelledby="cl" id="country" onclick="document.getElementById('lb').style.display='block'">Select One</button></div>
+<ul role="listbox" id="lb" style="display:none"><li role="option" onclick="document.getElementById('country').textContent='Canada';document.getElementById('lb').style.display='none'">Canada</li>
+<li role="option" onclick="document.getElementById('country').textContent='United States of America';document.getElementById('lb').style.display='none'">United States of America</li></ul>
+<button id="next" onclick="document.getElementById('s1').style.display='none';document.getElementById('s2').style.display='block';history.pushState({},'', '#review')">Next</button></div>
+<div id="s2" style="display:none"><p>Step 3 of 3</p><h2>Review your application</h2><button onclick="document.getElementById('s2').style.display='none';document.getElementById('s1').style.display='block'">Back</button><button>Continue</button><button>Submit</button></div>
+</body></html>

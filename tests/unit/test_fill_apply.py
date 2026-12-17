@@ -223,9 +223,17 @@ def test_fill_one_non_online_route_makes_no_tab(prof):
 
 def test_fill_combo_no_match_escapes(prof):
     tab = FakeTab([])
-    tab.eval = lambda expr, timeout=30: [{"text": "Alpha", "x": 1, "y": 2}]
+    tab.eval = lambda expr, timeout=30: "ok" if "activeElement" in expr else [{"text": "Alpha", "x": 1, "y": 2}]
     r = engine.fill_combo(tab, {"uid": "c", "value": "Zulu", "searchable": True}, sleep=lambda s: None)
     assert r == "no-option" and ("press", "Escape") in tab.calls and ("type", "Zulu") in tab.calls
+
+
+def test_fill_combo_never_types_when_focus_is_elsewhere(prof):
+    """Live lesson: a dropdown that did not take focus let the search text land in the field before it."""
+    tab = FakeTab([])
+    tab.eval = lambda expr, timeout=30: "not-focused" if "activeElement" in expr else [{"text": "Alpha", "x": 1, "y": 2}]
+    r = engine.fill_combo(tab, {"uid": "c", "value": "Zulu", "searchable": True}, sleep=lambda s: None)
+    assert r == "no-option" and not any(c[0] == "type" for c in tab.calls)
 
 
 # ---------------------------------------------------------------- accounts and the password vault

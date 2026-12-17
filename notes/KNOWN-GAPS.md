@@ -3,7 +3,8 @@
 What is not built or not proven yet. Remove a line when it is fixed.
 
 ## Not live-tested
-- One live end-to-end run so far (tests/E2E-REPORT.md): onboarding, Job Bank, CharityVillage, an employer list (Jobvite read; one 403 marked blocked), tailor, kits, dry runs. No live form fill.
+- One live end-to-end run so far (tests/E2E-REPORT.md): onboarding, Job Bank, CharityVillage, an employer list (Jobvite read; one 403 marked blocked), tailor, kits, dry runs.
+- One live form fill (tests/LIVE-FILL-REPORT.md): a Greenhouse hosted board, Just Submit. Ashby, Workday, Lever, Jobvite, iCIMS and Indeed are covered by fixtures and the porting notes only; `fill secret`, `fill nav` and `fill indeed-check` are not live-tested.
 - Source adapters checked live: 8. Fixture-only: Personio, JazzHR, Breezy, Pinpoint, UKG, ADP.
 - Tested only through fakes: the weasyprint PDF route, openpyxl, the 1Password and Bitwarden CLIs, systemd, Task Scheduler.
 
@@ -20,7 +21,11 @@ What is not built or not proven yet. Remove a line when it is fixed.
 - Gmail sign-in (the person supplies a token or an IMAP app password).
 - Calendar booking.
 - AI answers for unknown live form questions (they go to Needs you).
-- Form fields in cross-origin or nested iframes and shadow DOM, beyond the known job systems.
+- Shadow DOM fields, and out-of-process iframes nested inside another out-of-process iframe (one level is handled).
+- The answer bank reads a phone "Country" code dropdown as an address question (it is usually preset; the dump shows its value).
+- Self-ID answers in `me/answers.yaml` are not yet used by `fill tab` for every wording; the agent sets them with `fill set`.
+- Indeed resume swap: only a check (`fill indeed-check`); swapping through the file input is by hand.
+- Account creation inside the tabs method relies on the existing engine step; creating the account is often the person's click (consent box).
 
 ## Cleanups
 - `profile.parse_record` does not read "Equipment and systems" lines as tools; `build.py` works around it.

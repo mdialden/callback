@@ -6,6 +6,8 @@
     fill kit <id> [--route R]                   apply sheet + email draft / call script / walk-in kit / paper prep
     fill done <id>                              mark a tab as submitted in the progress log
     fill accounts                               which password manager Callback can save account passwords to
+    fill tab <id> [--port 9222]                 the tabs method: a new tab, filled, every field dumped (tabs_cli.py)
+    fill dump|set|file|text|secret|nav|opts|indeed-check   work on one open tab (tabs_cli.py)
 """
 from __future__ import annotations
 
@@ -14,7 +16,9 @@ from pathlib import Path
 
 from .. import paths
 
-ACTIONS = ("run", "refill", "status", "kit", "done", "accounts")
+from .tabs_cli import TAB_ACTIONS
+
+ACTIONS = ("run", "refill", "status", "kit", "done", "accounts") + TAB_ACTIONS
 
 
 def add_arguments(p: argparse.ArgumentParser) -> None:
@@ -23,7 +27,11 @@ def add_arguments(p: argparse.ArgumentParser) -> None:
     p.add_argument("--headless", action="store_true")
     p.add_argument("--yes", action="store_true", help="you said yes to L4 (browser) in this session")
     p.add_argument("--route", choices=["online", "email", "phone", "walk_in", "paper", "agency"])
-    p.add_argument("--port", type=int)
+    p.add_argument("--port", type=int, help="debugging port of the browser to use (default CALLBACK_CDP_PORT or 9333)")
+    p.add_argument("--page", help="tab id or URL part of one page in the default context")
+    p.add_argument("--url", help="fill tab: the application link, when the role is not in the tracker")
+    p.add_argument("--resume", help="fill tab: resume file (default: the pack's)")
+    p.add_argument("--cover", help="fill tab: cover letter file (default: the pack's)")
 
 
 def _split(args: list[str]) -> tuple[str, list[str]]:
@@ -48,6 +56,9 @@ def main(a: argparse.Namespace, out=print) -> int:
     from .progress import Progress
 
     action, ids = _split(getattr(a, "args", None) or getattr(a, "ids", None) or [])
+    if action in TAB_ACTIONS:
+        from .tabs_cli import run
+        return run(action, ids, a, out)
     prof = load()
     tr = open_tracker(prof.answers.get("tracker"))
     prog = Progress()

@@ -11,10 +11,15 @@ import time
 from pathlib import Path
 
 from .. import answers as bank
-from . import accounts, forms, quirks, routes
-from .cdp import CDPError
+from . import accounts, forms, guard, quirks, routes
+from .cdp import FIND_JS as cdp_FIND_JS, CDPError
 from .guard import SubmitRefused
 
+FOCUS_JS = cdp_FIND_JS + r"""
+((uid) => { const f = __cbFind(`[data-cb="${uid}"]`); if (!f) return 'missing'; const el = f.els[0];
+  if (el.ownerDocument.activeElement !== el) el.focus(); return el.ownerDocument.activeElement === el ? 'ok' : 'not-focused'; })
+"""
+TYPED_KINDS = {"text", "email", "tel", "url", "textarea", "search", "number"}
 TEXT_KINDS = {"text", "email", "tel", "number", "url", "textarea", "select", "search", "date", "month"}
 
 
@@ -35,9 +40,16 @@ def fill_combo(tab, p: dict, sleep=time.sleep) -> str:
         return r
     sleep(0.5)
     want = str(p["value"])
-    if p.get("searchable"):
-        tab.type_text(want[:40])
-        sleep(1.0)
+    opts = tab.eval(forms.OPTIONS_JS) or []
+    if not opts and tab.click(sel) == "ok":  # it was open already and the click closed it
+        sleep(0.5)
+        opts = tab.eval(forms.OPTIONS_JS) or []
+    if p.get("searchable") and bank.pick_option([o["text"] for o in opts], p["value"]) is None:
+        # Type only into the dropdown itself: if focus is elsewhere, typing would land in another field.
+        focused = tab.eval("{" + FOCUS_JS + f"({json.dumps(p['uid'])})" + "}")
+        if focused == "ok":
+            tab.type_text(want[:40])
+            sleep(1.0)
     opts = tab.eval(forms.OPTIONS_JS) or []
     pick = bank.pick_option([o["text"] for o in opts], p["value"])
     if pick is None:
@@ -73,6 +85,10 @@ def apply_plan(tab, plan: list[dict], sleep=time.sleep) -> int:
                     p["result"] = fill_combo(tab, p, sleep)
                 elif kind == "pills":
                     p["result"] = fill_pill(tab, p)
+                elif kind in TYPED_KINDS and hasattr(tab, "type_into"):
+                    p["result"] = tab.type_into(f'[data-cb="{p["uid"]}"]', str(p["value"]))
+                    if p["result"] != "ok":  # a masked or formatted box: set the value directly instead
+                        p["result"] = tab.eval(forms.fill_js(p["uid"], kind, p["value"]))
                 else:
                     p["result"] = tab.eval(forms.fill_js(p["uid"], kind, p["value"]))
             else:
@@ -123,7 +139,10 @@ def fill_tab(tab, item: dict, answers: dict, q: dict | None = None, max_steps: i
         steps += 1
         if steps > 1 and not page["fields"] and any(forms.FINAL_RE.search(b) for b in page.get("buttons") or []):
             verdict, reasons = "Just Submit", []  # the Review page of a multi-step form
+            tab.review_seen = True
             break
+        if guard.REVIEW_TEXT_RE.search(page.get("text") or ""):
+            tab.review_seen = True
         st = forms.assess(page, q)
         if st:
             verdict, reason, kind = st
@@ -143,6 +162,8 @@ def fill_tab(tab, item: dict, answers: dict, q: dict | None = None, max_steps: i
             nxt = tab.eval("{" + forms.NEXT_JS + f"({json.dumps(tab.next_re.pattern)})" + "}")
             if nxt:
                 try:
+                    guard.check_nav(nxt, {**page, "review": bool(guard.REVIEW_TEXT_RE.search(page.get("text") or ""))},
+                                    bool(getattr(tab, "review_seen", False)), tab.next_re)
                     clicked = tab.click('[data-cb-next="1"]')
                 except SubmitRefused as e:
                     reasons = [str(e)]

@@ -72,6 +72,7 @@ TRAPS = [
     ("Do you have the right to work in Australia?", "work_authorization", True),
     ("Are you currently legally authorized to work for any employer in either the US or Canada?", "work_authorization", True),
     ("Are you eligible to work in the United States?", "work_authorization", True),
+    ("Do you presently possess documentation to legally work in the U.S.?", "work_authorization", True),
     ("Are you NOT authorized to work in the US?", "unknown", None),
     ("Are you authorized to work in the US and will you require sponsorship?", "unknown", None),
     ("What is the source of your right to work where this role is listed?", "citizenship", None),
@@ -128,7 +129,7 @@ SPONSOR_RE = (r"\bsponsorship\b|\bspon\w*rship\b|\bsponsor (you|an? (immigration
 NEG_NEED_RE = r"\b(without|not|n't|no longer|never)\b(\s+\S+){0,4}?\s+(requir\w*|need\w*|sponsor\w*)|\bwithout\b"
 REQUIRE_RE = r"\b(requir\w*|need\w*|contingent)\b"
 AUTH_RE = (r"\b(authori[sz]ed|authori[sz]ation|eligible|eligibility|legally (able|permitted|entitled|allowed)|right to work|"
-           r"permission to work|permitted to work|work permit|entitled to work|legal right)\b")
+           r"permission to work|permitted to work|work permit|entitled to work|legal right|documentation to (legally )?work|legally work)\b")
 CITIZEN_RE = (r"\b(citizenship|immigration status|visa status|residency status|work permit status|source of your right|"
               r"are you a (\w+ )?citizen)\b")
 LOCATED_RE = (r"\b(you|you're|are you)\b(\s+\S+){0,4}?\s+(currently |physically )?(located|based|residing|reside|live|living)\b|"

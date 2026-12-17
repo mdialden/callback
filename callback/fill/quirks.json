@@ -7,7 +7,7 @@
     "open_iframe_directly": true,
     "bot_check": "none",
     "closed_signals": "[?&]error=true",
-    "notes": "Form often sits in an iframe on the company site; Callback opens the form page itself. Closed jobs redirect to the board with ?error=true. New boards use searchable dropdowns."
+    "notes": "Form often sits in an iframe on the company site; Callback opens the form page itself. Closed jobs redirect to the board with ?error=true. New boards use searchable dropdowns, a phone Country code dropdown (already set), a file-name chip in place of the file input once a file is attached, and reCAPTCHA at Submit (yours)."
   },
   "lever": {
     "hosts": "jobs\\.lever\\.co",
@@ -186,7 +186,7 @@
   "indeed": {
     "hosts": "indeed\\.com",
     "signed_in_session": true,
-    "notes": "Indeed apply needs your own signed-in session."
+    "notes": "Indeed apply needs your own signed-in session. It reuses the last uploaded resume: check the file name on the review page (fill indeed-check) before you submit. Once the review step has shown, Continue on an earlier page submits; Callback never presses Continue on Indeed. Swap a resume only through the file input."
   },
   "wellfound": {
     "hosts": "wellfound\\.com|angel\\.co",

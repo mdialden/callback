@@ -96,6 +96,7 @@ INSPECT_JS = "{\n" + FIND_JS + r"""
       if (['hidden', 'submit', 'button', 'image', 'reset', 'password'].includes(type)) return;
       if (el.disabled || (!vis(el) && type !== 'file')) return;
       if (type === 'radio') { if (seenRadio.has(el.name)) return; seenRadio.add(el.name); }
+      if (type !== 'file' && el.getAttribute('aria-hidden') === 'true' && el.tabIndex < 0) return;
       const combo = el.tagName === 'INPUT' && (el.getAttribute('role') === 'combobox' || !!el.getAttribute('aria-autocomplete') ||
         /react-select/.test(el.id || '') || !!el.closest('[class*=select__control],[class*=Select-control]'));
       const id = 'cb' + (n++); el.dataset.cb = id;
@@ -103,7 +104,7 @@ INSPECT_JS = "{\n" + FIND_JS + r"""
       const f = {uid: id, kind: el.tagName === 'SELECT' ? 'select' : (el.tagName === 'TEXTAREA' ? 'textarea' : (combo ? 'combobox' : type)),
                  label, name: el.name || '', required: isReq(el, label), value: ce ? clean(el.innerText) : (el.value || ''),
                  frame: docs.indexOf(D)};
-      if (combo) { f.searchable = true; const c = el.closest('[class*=control],[class*=container]');
+      if (combo) { f.searchable = true; const c = el.closest('.select__control') || el.closest('[class*=-control],[class*=control]') || el.closest('[class*=container]');
         const shown = c ? clean(c.innerText) : ''; f.value = /^(select|select\.\.\.|choose|search)/i.test(shown) ? '' : shown; }
       if (el.tagName === 'SELECT') { f.options = Array.from(el.options).map(o => o.text.trim()).filter(Boolean);
         f.value = el.selectedIndex > 0 ? (el.options[el.selectedIndex].text || '') : ''; }
@@ -167,7 +168,7 @@ OPTIONS_JS = r"""
     const fr = d === document ? {left: 0, top: 0} : Array.from(document.querySelectorAll('iframe')).find(f => { try { return f.contentDocument === d; } catch (e) { return false; } }).getBoundingClientRect();
     d.querySelectorAll('[role=option],[class*=select__option],[class*=-option],[data-automation-id=promptOption],[role=listbox] li').forEach(o => {
       if (!vis(o)) return; const t = (o.innerText || '').replace(/\s+/g, ' ').trim(); if (!t || out.some(x => x.text === t)) return;
-      o.scrollIntoView({block: 'nearest'}); const r = o.getBoundingClientRect();
+      o.scrollIntoView({block: 'nearest', behavior: 'instant'}); const r = o.getBoundingClientRect();
       out.push({text: t.slice(0, 120), x: fr.left + r.left + r.width / 2, y: fr.top + r.top + r.height / 2});
     });
   }

@@ -1,0 +1,13 @@
+<!doctype html><html><head><title>Ashby form</title><style>button._active{background:#333;color:#fff}</style></head><body>
+<div class="ashby-application-form-field-entry"><label class="ashby-application-form-question-title" for="_systemfield_name">Name</label><input id="_systemfield_name" required></div>
+<div class="ashby-application-form-field-entry"><div class="ashby-application-form-question-title">Will you now or in the future require sponsorship?*</div>
+ <div><button type="button" onclick="this.parentElement.querySelectorAll('button').forEach(b=>b.classList.remove('_active'));this.classList.add('_active')">Yes</button><button type="button" onclick="this.parentElement.querySelectorAll('button').forEach(b=>b.classList.remove('_active'));this.classList.add('_active')">No</button></div></div>
+<div class="ashby-application-form-field-entry"><div class="ashby-application-form-question-title">Do you consent to our AI policy?*</div>
+ <div><button type="button">Yes</button><button type="button">No</button></div></div>
+<fieldset><legend>How did you hear about us?*</legend>
+ <label><input type="radio" name="heard" value="li" required> LinkedIn</label><label><input type="radio" name="heard" value="site"> Company website</label></fieldset>
+<fieldset><legend>Which tools have you used?</legend>
+ <label><input type="checkbox" name="tools" value="a"> HubSpot</label><label><input type="checkbox" name="tools" value="b"> Salesforce</label></fieldset>
+<div class="ashby-application-form-field-entry"><label class="ashby-application-form-question-title" for="pw">Create a password</label><input id="pw" type="password"></div>
+<button type="submit">Submit Application</button>
+</body></html>

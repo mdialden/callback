@@ -1172,7 +1172,12 @@ def main(argv=None) -> int:
     if argv[:1] == ["ats"] and not ({"-h", "--help"} & set(argv[1:2])):
         a = argparse.Namespace(cmd="ats", rest=argv[1:])  # pass every flag straight to the ATS checker
     else:
-        a = build_parser().parse_args(argv)
+        parser = build_parser()
+        a, extra = parser.parse_known_args(argv)
+        if extra and a.cmd == "fill" and not any(x.startswith("-") for x in extra):
+            a.args = list(a.args or []) + extra  # role ids or labels given after the options
+        elif extra:
+            parser.error("unrecognized arguments: " + " ".join(extra))
     if not a.cmd:
         build_parser().print_help()
         return 0
