@@ -402,6 +402,14 @@ def cmd_employers(a) -> int:
         return 0
     got, report = universe.pull(rows, http)
     got = dedupe.dedupe(got)
+    if a.details:  # read the full posting for roles whose titles fit, so scoring sees pay, shifts and requirements
+        from .sources import enrich, families as F
+        fams = search_config(_profile()).get("families") or []
+        fits = [r for r in got if not fams or F.family_of(r.get("title", ""), fams)]
+        try:
+            enrich(fits, http, a.details)
+        except Exception:  # noqa: BLE001  (caps or blocks: keep what was read)
+            pass
     d = run_dir()
     raw = d / "raw.json"
     prev = json.loads(raw.read_text()) if raw.is_file() else []
@@ -1057,6 +1065,7 @@ def build_parser() -> argparse.ArgumentParser:
     e.add_argument("--no-probe", action="store_true", help="do not guess board names on public job APIs")
     e.add_argument("--redetect", action="store_true", help="detect the job system again for every row")
     e.add_argument("--max-requests", type=int, default=300)
+    e.add_argument("--details", type=int, default=10, help="pull: full postings read for roles whose titles fit (0 for none)")
     p["packs"].add_argument("action", choices=["list", "show"], nargs="?", default="list")
     p["packs"].add_argument("id", nargs="?")
     p["score"].add_argument("--file", help="a raw.json other than the latest")

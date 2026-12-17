@@ -149,7 +149,7 @@ def test_digest_counts_blank_answers_and_skips_roles_in_progress():
     text = notify.digest(rows, [{"id": "1", "fit_score": 7, "company": "A", "title": "T"},
                                 {"id": "2", "fit_score": 6, "company": "B", "title": "U"}],
                          today=date(2026, 12, 16), blanks=["password manager"])
-    assert "1 new matches" in text and "| 2 | 6 | B | U |" in text and "| 1 | 7 |" not in text
+    assert "1 new match," in text and "| 2 | 6 | B | U |" in text and "| 1 | 7 |" not in text
     assert "Setup answer left blank: password manager" in text and "1 waiting on you" in text
 
 

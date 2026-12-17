@@ -122,7 +122,10 @@ def digest(rows: list[dict], matches: list[dict] | None = None, replies: list[di
     blanks = [str(b) for b in blanks or [] if b]
     lines = [f"# Callback digest, {today.strftime('%A %d %B %Y')}", ""]
     if not terse:
-        lines += [f"{len(m)} new matches, {len(good)} replies that need you, {len(fu)} follow-ups due, "
+        def _n(k, one, many):
+            return f"{k} {one if k == 1 else many}"
+        lines += [f"{_n(len(m), 'new match', 'new matches')}, {_n(len(good), 'reply', 'replies')} that need you, "
+                  f"{_n(len(fu), 'follow-up', 'follow-ups')} due, "
                   f"{len(cs)} closing soon, {len(needs) + len(blanks)} waiting on you.", ""]
 
     def section(title, key, body, empty):
