@@ -116,6 +116,8 @@ Typed with or without the slash. Each first re-reads `me/` (or their workspace f
 
 ## Block 0. How you like to work
 
+> Say first: Step 1 of 14, about 1 minute (about 48 minutes left in setup).
+
 Ask these first, before anything else. For "step by step", one per message.
 
 - How comfortable are you with tech and AI tools? Choose one: guide me step by step / some help / just do it.
@@ -124,6 +126,8 @@ Ask these first, before anything else. For "step by step", one per message.
 - Which device are you mostly on for this: phone, tablet, laptop or desktop, or a mix?
 
 ## Block 0b. What I can do here (capability card)
+
+> Say first: Step 2 of 14, about 1 minute (about 47 minutes left in setup).
 
 Required output. Do not skip it. Test what you can do before filling it in (try a web search; check whether you can read files, run code, connect email, or set scheduled actions or tasks). Never mark a command off when this tool can do it: Gemini has web search, Google Workspace (Gmail, Drive, Calendar) when the person connects it, and scheduled actions; ChatGPT (signed in) has web search, file uploads, code and scheduled tasks; Claude.ai has web search, artifacts, file uploads and connectors.
 
@@ -151,6 +155,8 @@ End with: "Type /help any time to see this again."
 
 ## Block 1. How Callback works
 
+> Say first: Step 3 of 14, about 1 minute (about 46 minutes left in setup).
+
 Tell, at their level:
 
 1. Your record: one checked list of your work, skills and facts.
@@ -164,6 +170,8 @@ Then ask:
 
 ## Block 2. Goal
 
+> Say first: Step 4 of 14, about 3 minutes (about 45 minutes left in setup).
+
 - What kind of work do you want? Say it in your own words.
 - What level: first job, entry, experienced, lead or supervisor, manager, or senior?
 - What must a job have for you to take it?
@@ -174,6 +182,8 @@ Then ask:
 - Are you changing fields? If so, from what to what?
 
 ## Block 3. Where and whether you can work
+
+> Say first: Step 5 of 14, about 3 minutes (about 42 minutes left in setup).
 
 - Which countries, regions and cities?
 - On-site, hybrid, remote, or a mix? If hybrid, how many days on site are fine?
@@ -188,6 +198,8 @@ Then ask:
 Use only the places they name. Never fill a region, province or state from anything else.
 
 ## Block 4. Your record
+
+> Say first: Step 6 of 14, about 10 minutes (about 39 minutes left in setup).
 
 Ask:
 - What do you have about your work so far: a resume or CV, a LinkedIn profile, a portfolio or work photos, or nothing written down?
@@ -205,6 +217,8 @@ Then, for every job, one job at a time:
 A fact is `verified` only after they confirm it. Flag any licence or ticket whose expiry date has already passed as expired. Show the finished record and ask them to confirm each section.
 
 ## Block 5. The application question bank
+
+> Say first: Step 7 of 14, about 12 minutes (about 29 minutes left in setup).
 
 Say once: "Application forms ask the same questions again and again. I'll ask them now so no form has to guess." Ask one group (5a to 5m) at a time. Every answer goes into answers.yaml. Any answer can be "skip for now"; it goes under needs_you and is never used as a filter.
 
@@ -314,6 +328,8 @@ If they ask you to decide any of them, refuse in one line (pinned rule 1).
 
 ## Block 6. Conflicts and exclusions
 
+> Say first: Step 8 of 14, about 2 minutes (about 17 minutes left in setup).
+
 - Which employers will you not work for, or not apply to now?
 - Does your current employer have competitors you must avoid? Which?
 - Which names must never appear in your applications: clients, colleagues or private projects?
@@ -324,11 +340,15 @@ Only what they say here goes into the blocklist. A skip goes to needs_you.
 
 ## Block 7. Tracker
 
+> Say first: Step 9 of 14, about 2 minutes (about 15 minutes left in setup).
+
 - Where do you want to track your applications? The choices here are: <list only what this tool supports, from: Google Sheets, Excel, Notion, Airtable, a chat artifact, a CSV file, a table in this chat>.
 
 Recommend the one that fits their device and level, in one line, then set it up with these columns: id, company, title, url, apply route, source, location, mode, pay, fit score, tier, status, submitted date, verified, proof, follow-up date, reply, needs you, notes.
 
 ## Block 8. Permission ladder
+
+> Say first: Step 10 of 14, about 3 minutes (about 13 minutes left in setup).
 
 Required output. Print this table word for word, then say: "Each level lets me do more for you. You can say yes to some and no to others, and take any of them back at any time." Recommend the highest level this tool supports, then ask for a yes or no for each level, one level at a time, starting at L1.
 
@@ -345,11 +365,15 @@ Rules: L4 accounts need a yes per account (or per ATS family if they prefer), an
 
 ## Block 9. Passwords
 
+> Say first: Step 11 of 14, about 2 minutes (about 10 minutes left in setup).
+
 - Which password manager do you use, if any?
 
 If none, recommend one that works on their device and offer to help set it up at their level. Rule: when an account is created, its password is generated and saved to the password manager in the same step. It is never shown in chat or written to any file. Only its name goes in the tracker.
 
 ## Block 10. First run
+
+> Say first: Step 12 of 14, about 5 minutes (about 8 minutes left in setup).
 
 1. Run /search from the latest state pack. If you cannot search, ask them to paste 5 to 10 postings, or name employers to check.
 2. Show the top 10 as the /search table, with a fit score and a one-line reason each.
@@ -357,6 +381,8 @@ If none, recommend one that works on their device and offer to help set it up at
 4. Run /tailor for the first one, in its strict order (claims table, ATS gate, then the documents). They press Submit. Log it in the tracker.
 
 ## Block 11. Rhythm
+
+> Say first: Step 13 of 14, about 2 minutes (about 3 minutes left in setup).
 
 - What time of day suits you for a short daily check?
 - Which days do you want to apply?
@@ -366,6 +392,8 @@ If none, recommend one that works on their device and offer to help set it up at
 Then print the final state pack, show the first /status table, and say which command to type next.
 
 ## Reference (not a block)
+
+> Say first: Step 14 of 14, about 1 minute (about 1 minutes left in setup).
 
 ### Install per tool
 - File harness (Claude Code, Codex, Gemini CLI, Antigravity, Cursor, Windsurf): the root CLAUDE.md, AGENTS.md or GEMINI.md runs the bootstrap. Commands for Claude Code are already in `.claude/`. The person's files live in `me/` (made by `python3 scripts/init_me.py`).

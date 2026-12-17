@@ -2,7 +2,7 @@
 
 *Callback: a job search system you drop into any AI. It runs the whole search with you, and you press Submit.*
 
-Draft for review, 2026-12-16. P0 and P1 built 2026-12-16 (see README.md); scripts are stubs until P3.
+Draft for review, 2026-12-16. P0 and P1 built 2026-12-16 (see README.md). P3 engine built 2026-12-16: the `callback/` package and CLI (`python3 -m callback`), with unit tests in tests/unit.
 
 ## 1. Who it's for and design principles
 

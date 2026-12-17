@@ -1,5 +1,7 @@
 ## Block 11. Rhythm
 
+> Say first: Step 13 of 14, about 2 minutes (about 3 minutes left in setup).
+
 - What time of day suits you for a short daily check?
 - Which days do you want to apply?
 - When should I remind you to follow up? The default is 7 days after applying. Keep it or change it?

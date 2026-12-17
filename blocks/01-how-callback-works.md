@@ -1,5 +1,7 @@
 ## Block 1. How Callback works
 
+> Say first: Step 3 of 14, about 1 minute (about 46 minutes left in setup).
+
 Tell, at their level:
 
 1. Your record: one checked list of your work, skills and facts.

@@ -1,5 +1,7 @@
 ## Block 3. Where and whether you can work
 
+> Say first: Step 5 of 14, about 3 minutes (about 42 minutes left in setup).
+
 - Which countries, regions and cities?
 - On-site, hybrid, remote, or a mix? If hybrid, how many days on site are fine?
 - How far are you willing to travel to work each day, and how do you get there?

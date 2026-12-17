@@ -1,5 +1,7 @@
 ## Block 4. Your record
 
+> Say first: Step 6 of 14, about 10 minutes (about 39 minutes left in setup).
+
 Ask:
 - What do you have about your work so far: a resume or CV, a LinkedIn profile, a portfolio or work photos, or nothing written down?
 

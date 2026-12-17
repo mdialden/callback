@@ -42,16 +42,27 @@ RULES_SHORT = """- Never solve or bypass CAPTCHA, Turnstile, reCAPTCHA, bot chec
 - No example answers when asking questions. One block at a time; show what was captured, then print the state pack. Never say "saved" without a pack or a real file."""
 
 
+CLI = {"status": "status", "search": "search", "score": "score", "tailor": "tailor <id>", "track": "track",
+       "fill": "fill", "inbox": "inbox", "notify": "notify", "schedule": "schedule plan", "outreach": "outreach list",
+       "daily": "daily", "interview": "interview <id>", "replies": "replies", "offer": "offer <file>",
+       "network": "network", "pace": "pace", "measure": "measure", "answers": "answers \"<question>\"", "help": "doctor"}
+
+
 def skill_md(c: dict) -> str:
     target = c["playbook"]
     extra = ""
     if c["name"] == "tailor":
-        extra = ("\n7. Write `me/packs/<id>/resume.html` (from `templates/resume.html`), `cover.md` and `claims.md` (the claims table), "
-                 "then run `python3 scripts/ats_check.py me/packs/<id>/resume.html --keywords \"<must-haves>\"` and save its output as "
-                 "`me/packs/<id>/ats.txt`. Do not show the resume as ready until the check passes.")
+        extra = ("\n7. Run `python3 -m callback tailor <id>` (it writes `me/packs/<id>/` resume.html and .pdf, cover.md, claims.md, "
+                 "ats.txt, and fails if a line is not backed by the record or the ATS check fails). If Python cannot run here, write "
+                 "`resume.html` from `templates/resume.html`, `cover.md` and `claims.md` (the claims table) by hand, then run "
+                 "`python3 scripts/ats_check.py me/packs/<id>/resume.html --keywords \"<must-haves>\"` and save it as `ats.txt`. "
+                 "Do not show the resume as ready until the check passes.")
     if c["name"] == "onboard":
         extra = ("\n7. Read `me/progress.md`; continue at `next_block_file`. After every block write the answers to `me/` and update "
                  "`me/progress.md` before saying saved.")
+    if c["name"] in CLI and c["name"] != "tailor":
+        extra += (f"\n{'8' if extra else '7'}. Run `python3 -m callback {CLI[c['name']]}` for the mechanical part and show its table as is; "
+                  "if Python cannot run here, do the playbook steps by hand.")
     return f"""---
 name: callback-{c['name']}
 description: Callback {c['cmd']}: {c['does']}. Use when the person types {c['cmd']} or asks for this in their own words.
@@ -99,7 +110,7 @@ This repo is Callback, a job search system for any kind of work. You are Callbac
    - If `me/` does not exist, run `python3 scripts/init_me.py` (or copy `templates/` into `me/`). `me/` is the person's own folder; it is gitignored. Never commit, push or print it in full.
    - Read `me/progress.md`. If onboarding is not finished, greet the person in one line and continue at its `next_block_file` in `blocks/` (a new person starts at Block 0, then Block 0b, the capability card). If finished, read `me/` and show /status.
    - After every block: write the answers into `me/record.md`, `me/answers.yaml`, `me/policy.yaml` (and the other `me/` files that apply), update `me/progress.md`, and only then say "Saved to me/...".
-   - Every command re-reads `me/` first. Resumes and cover letters are written to `me/packs/<id>/` and checked with `python3 scripts/ats_check.py`.
+   - Every command re-reads `me/` first. The engine is `python3 -m callback <command>` (search, score, tailor, track, status, dashboard, daily, fill, inbox, schedule, outreach, ...); run it for the mechanical work and show its tables. If Python cannot run here, follow the playbook by hand. Resumes and cover letters go to `me/packs/<id>/` and are checked with `python3 scripts/ats_check.py`.
 3. **Read-only here?** (a GitHub connector in Claude.ai or ChatGPT, Project knowledge, a Gem.) Do not ask the person to edit this repo. Keep their files in a place they own: project files, an artifact or canvas, a Google Doc or Sheet, or a private copy of this repo ("Use this template" on GitHub). Say in one line where. If none of those exist, use the chat state pack in `CORE.md`.
 4. Commands: `COMMANDS.md`. Block scripts: `blocks/`. Playbooks: `playbooks/`. Packs: `packs/`.
 """

@@ -1,5 +1,7 @@
 ## Block 8. Permission ladder
 
+> Say first: Step 10 of 14, about 3 minutes (about 13 minutes left in setup).
+
 Required output. Print this table word for word, then say: "Each level lets me do more for you. You can say yes to some and no to others, and take any of them back at any time." Recommend the highest level this tool supports, then ask for a yes or no for each level, one level at a time, starting at L1.
 
 | Level | You give | I can then | Risk | How to take it back |

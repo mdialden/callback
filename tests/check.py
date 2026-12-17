@@ -271,6 +271,26 @@ def check_file_first() -> None:
             fail("init_me.py: overwrote an existing file")
 
 
+def check_engine() -> int:
+    """The package imports, every CLI command answers --help, and the unit tests pass when pytest is installed."""
+    py = sys.executable
+    r = subprocess.run([py, "-m", "callback", "--help"], cwd=ROOT, capture_output=True, text=True)
+    if r.returncode != 0:
+        fail(f"python -m callback --help failed: {r.stderr[-300:]}")
+        return 0
+    try:
+        import pytest  # noqa: F401
+    except ImportError:
+        print("  (pytest not installed: unit tests skipped; pip install pytest pyyaml to run them)")
+        return -1
+    r = subprocess.run([py, "-m", "pytest", "-q", "tests/unit"], cwd=ROOT, capture_output=True, text=True)
+    last = (r.stdout.strip().splitlines() or [""])[-1]
+    if r.returncode != 0:
+        fail(f"unit tests failed: {last}\n{r.stdout[-1500:]}")
+    m = re.search(r"(\d+) passed", last)
+    return int(m.group(1)) if m else 0
+
+
 def main() -> int:
     n_pb = check_playbooks()
     n_cmd = check_commands()
@@ -280,13 +300,15 @@ def main() -> int:
     check_onboarding_v2()
     check_file_first()
     n_files = check_personal_data()
+    n_unit = check_engine()
     if failures:
         print("FAIL")
         for f in failures:
             print(f"  - {f}")
         return 1
     print(f"PASS: {n_pb} playbooks with all sections, {n_cmd} commands in 7 harness surfaces, "
-          f"instruction sizes ok, ATS gate ok, onboarding v2 rules ok, file-first bootstrap ok, examples synthetic, personal-data scan clean over {n_files} files")
+          f"instruction sizes ok, ATS gate ok, onboarding v2 rules ok, file-first bootstrap ok, examples synthetic, personal-data scan clean over {n_files} files, "
+          f"engine ok ({'unit tests skipped' if n_unit < 0 else str(n_unit) + ' unit tests passed'})")
     return 0
 
 

@@ -1,5 +1,7 @@
 ## Block 10. First run
 
+> Say first: Step 12 of 14, about 5 minutes (about 8 minutes left in setup).
+
 1. Run /search from the latest state pack. If you cannot search, ask them to paste 5 to 10 postings, or name employers to check.
 2. Show the top 10 as the /search table, with a fit score and a one-line reason each.
 3. Ask: Which three do we do now?

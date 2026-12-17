@@ -15,10 +15,10 @@ keyword_weights: {public service: 1, policy: 2, case management: 2, records mana
 licences:
   - {name: Security screening or clearance, where: varies, required_for: many roles}
 screening_questions:
-  - {key: government_service, ask: Have you worked in government before? Which level and when?}
-  - {key: competency_examples, ask: For competency-based applications, which past situations from your record do you want to use?}
-  - {key: language_requirements, ask: For bilingual positions, what is your level in each official language?}
-  - {key: eligibility_lists, ask: Are you on any current eligibility lists or pools?}
+  - {key: government_service, ask: "Have you worked in government before? Which level and when?"}
+  - {key: competency_examples, ask: "For competency-based applications, which past situations from your record do you want to use?"}
+  - {key: language_requirements, ask: "For bilingual positions, what is your level in each official language?"}
+  - {key: eligibility_lists, ask: "Are you on any current eligibility lists or pools?"}
 physical: []
 schedule_norms: [fixed hours, some shift work in operations and corrections]
 proof_formats: [references, performance reviews, credentials]

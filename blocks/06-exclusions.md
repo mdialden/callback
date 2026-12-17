@@ -1,5 +1,7 @@
 ## Block 6. Conflicts and exclusions
 
+> Say first: Step 8 of 14, about 2 minutes (about 17 minutes left in setup).
+
 - Which employers will you not work for, or not apply to now?
 - Does your current employer have competitors you must avoid? Which?
 - Which names must never appear in your applications: clients, colleagues or private projects?

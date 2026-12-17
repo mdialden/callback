@@ -1,5 +1,7 @@
 ## Block 5. The application question bank
 
+> Say first: Step 7 of 14, about 12 minutes (about 29 minutes left in setup).
+
 Say once: "Application forms ask the same questions again and again. I'll ask them now so no form has to guess." Ask one group (5a to 5m) at a time. Every answer goes into answers.yaml. Any answer can be "skip for now"; it goes under needs_you and is never used as a filter.
 
 ### 5a. Identity and contact

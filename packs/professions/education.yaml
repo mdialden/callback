@@ -18,10 +18,10 @@ licences:
   - {name: Vulnerable sector or child protection check, where: all, required_for: all roles}
   - {name: First aid with child CPR, where: all, required_for: childcare}
 screening_questions:
-  - {key: certification, ask: Which teaching or childcare certificates do you hold, issued where, and expiring when?}
-  - {key: grades_subjects, ask: Which grades or ages and which subjects can you teach?}
-  - {key: special_education, ask: Have you supported students with special needs?}
-  - {key: on_call, ask: Will you take substitute or on-call work?}
+  - {key: certification, ask: "Which teaching or childcare certificates do you hold, issued where, and expiring when?"}
+  - {key: grades_subjects, ask: "Which grades or ages and which subjects can you teach?"}
+  - {key: special_education, ask: "Have you supported students with special needs?"}
+  - {key: on_call, ask: "Will you take substitute or on-call work?"}
 physical: [standing_hours, lift_limit]
 schedule_norms: [school-year contracts, on-call lists, summer programs]
 proof_formats: [certificates, practicum reports, reference letters, lesson samples]

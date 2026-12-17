@@ -13,16 +13,16 @@ level_signals:
   lead: [lead, coordinator, team lead]
 keyword_weights: {personal care: 3, dementia care: 2, mobility: 2, lift transfers: 2, palliative: 1, infection control: 2, cpr: 2, first aid: 1, documentation: 1, medication assist: 1}
 licences:
-  - {name: Care aide, PSW or CNA certificate and registry, where: varies, required_for: most roles}
+  - {name: "Care aide, PSW or CNA certificate and registry", where: varies, required_for: most roles}
   - {name: CPR and first aid, where: all, required_for: most roles}
   - {name: Criminal record or vulnerable sector check, where: all, required_for: all roles}
   - {name: Food safe, where: varies, required_for: some home and residential roles}
 screening_questions:
-  - {key: registry, ask: Are you on your region's care aide or nursing assistant registry? What is your number?}
-  - {key: settings, ask: Which settings have you worked in?}
-  - {key: transfers, ask: Are you trained in mechanical lifts and transfers?}
-  - {key: vulnerable_sector, ask: Will you get a vulnerable sector check, or do you have a current one?}
-  - {key: car_for_clients, ask: For home support roles, do you have a car you can use between clients?}
+  - {key: registry, ask: "Are you on your region's care aide or nursing assistant registry? What is your number?"}
+  - {key: settings, ask: "Which settings have you worked in?"}
+  - {key: transfers, ask: "Are you trained in mechanical lifts and transfers?"}
+  - {key: vulnerable_sector, ask: "Will you get a vulnerable sector check, or do you have a current one?"}
+  - {key: car_for_clients, ask: "For home support roles, do you have a car you can use between clients?"}
 physical: [lift_limit, standing_hours, body_fluids_biohazards, own_ppe_uniform]
 schedule_norms: [rotating shifts, nights, weekends, casual pools, split shifts in home support]
 proof_formats: [certificate, registry number, practicum evaluation, references, CPR card]

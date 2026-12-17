@@ -1,5 +1,7 @@
 ## Block 0. How you like to work
 
+> Say first: Step 1 of 14, about 1 minute (about 48 minutes left in setup).
+
 Ask these first, before anything else. For "step by step", one per message.
 
 - How comfortable are you with tech and AI tools? Choose one: guide me step by step / some help / just do it.

@@ -58,7 +58,7 @@ pay:
 history:
   - {employer: Ridgeway Outdoor Supply (fictional), title: Marketing Operations Specialist, city: Denver, start: 04/2022, end: present, supervisor_name: M. Alvarez (fictional), may_contact: no, reason_for_leaving: "Looking for a larger operations scope"}
   - {employer: Copperline Events (fictional), title: Marketing Coordinator, city: Boulder, start: 06/2020, end: 03/2022, supervisor_name: K. Brandt (fictional), may_contact: yes, reason_for_leaving: "Moved to an operations role"}
-  let_go_laid_off_suspended_10y: no
+let_go_laid_off_suspended_10y: no
 education:
   - {school: Front Range University (fictional), credential: BA, field: Communication, start: 09/2016, finish: 05/2020}
 references:

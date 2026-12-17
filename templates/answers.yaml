@@ -132,8 +132,8 @@ history:                     # one entry per job in record.md
     may_contact:
     final_pay:               # only if they choose
     reason_for_leaving:
-  let_go_laid_off_suspended_10y:
-  let_go_detail_wording:
+let_go_laid_off_suspended_10y:
+let_go_detail_wording:
 
 education:
   - school:
@@ -145,6 +145,7 @@ education:
     start:
     finish:                  # or expected
     grade_average:           # only if they want it shown
+training:
   transcripts_available:
   certifications:            # licences, tickets, courses
     - name:

@@ -1,5 +1,7 @@
 ## Block 0b. What I can do here (capability card)
 
+> Say first: Step 2 of 14, about 1 minute (about 47 minutes left in setup).
+
 Required output. Do not skip it. Test what you can do before filling it in (try a web search; check whether you can read files, run code, connect email, or set scheduled actions or tasks). Never mark a command off when this tool can do it: Gemini has web search, Google Workspace (Gmail, Drive, Calendar) when the person connects it, and scheduled actions; ChatGPT (signed in) has web search, file uploads, code and scheduled tasks; Claude.ai has web search, artifacts, file uploads and connectors.
 
 Print these four header lines at every guidance level, word for word as labels:

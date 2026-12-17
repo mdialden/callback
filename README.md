@@ -35,6 +35,26 @@ Where it can write files, it saves after every step to `me/` (record, answers, p
 
 It begins by asking how comfortable you are with tech, then shows a capability card: what it can do in your tool, every command, and which ones need your permission. Then it starts the setup interview, about 25 minutes.
 
+## The engine (when your AI can run code)
+
+`python3 -m callback <command>` (or `scripts/cb <command>`) does the mechanical work; the slash commands call it and fall
+back to the playbooks when code cannot run. Python 3.9+, standard library only. Optional: `pip install pyyaml pytest`,
+`python-jobspy` (Indeed, LinkedIn, Glassdoor), Chrome or Edge (PDFs and tab filling), `pdftotext` (PDF read-back).
+
+| Command | Does |
+|---|---|
+| `init`, `doctor` | Make `me/`; check what works on this computer |
+| `search`, `score` | Public job APIs and boards (polite, capped, blocked hosts never retried) -> scored, picked, tracked |
+| `tailor <#>` | Resume + cover letter from your record only; claims table; PDF; ATS gate. Not "ready" unless every check passes |
+| `track`, `status`, `dashboard`, `digest` | Tracker (CSV or SQLite), status tables, `me/dashboard.html`, `me/digest/<date>.md` |
+| `fill` | Opens ready applications in a separate browser profile and fills them. Never presses Submit, never ticks consent boxes, stops at bot checks |
+| `inbox`, `replies` | Reads job email read-only (IMAP, Gmail API or .eml files): confirmations become proof, replies sorted, login codes found |
+| `notify`, `schedule`, `daily` | Your own phone or email; a daily timer (launchd, cron, Task Scheduler) with a kill switch (`schedule stop`) |
+| `outreach` | Drafts by default; sends only what you approved, capped and spaced minutes apart |
+| `interview`, `offer`, `network`, `pace`, `measure` | Interview sheet, offer table, network list, weekly pace, reply rates |
+
+Tests: `python3 tests/check.py` (runs the unit tests in `tests/unit` when pytest is installed).
+
 ## Permissions
 
 Everything beyond plain chat is opt-in, one level at a time, and can be taken back:

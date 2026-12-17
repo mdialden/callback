@@ -1,5 +1,7 @@
 ## Block 2. Goal
 
+> Say first: Step 4 of 14, about 3 minutes (about 45 minutes left in setup).
+
 - What kind of work do you want? Say it in your own words.
 - What level: first job, entry, experienced, lead or supervisor, manager, or senior?
 - What must a job have for you to take it?

@@ -1,0 +1,6 @@
+#!/bin/sh
+# Callback command line: scripts/cb <command>. Same as: python3 -m callback <command>
+here="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$here" || exit 1
+PY="${CALLBACK_PYTHON:-python3}"
+exec "$PY" -m callback "$@"

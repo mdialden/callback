@@ -14,9 +14,9 @@ level_signals:
 keyword_weights: {}
 licences: []
 screening_questions:
-  - {key: stack_years, ask: Which languages, frameworks and tools do you use, for how many years each?}
-  - {key: code_links, ask: Which code or projects can employers see, and where?}
-  - {key: on_call_ok, ask: Will you take on-call rotations?}
+  - {key: stack_years, ask: "Which languages, frameworks and tools do you use, for how many years each?"}
+  - {key: code_links, ask: "Which code or projects can employers see, and where?"}
+  - {key: on_call_ok, ask: "Will you take on-call rotations?"}
 physical: []
 schedule_norms: [remote and hybrid common, on-call in some roles]
 proof_formats: [GitHub or code samples, shipped projects, case studies]

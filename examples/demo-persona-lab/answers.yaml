@@ -31,7 +31,7 @@ identity:
   email: lena.marchetti@example.com
   phone: "+1 905 555 0142"
   addresses:
-    - {label: home, street: "100 Example Street", city: Hamilton, region: ON, postal: L0L 0L0, country: Canada, use_for: all}
+    - {label: home, street: "100 Example Street", city: Hamilton, region: "ON", postal: L0L 0L0, country: Canada, use_for: all}
 eligibility:
   work_authorization: [{country: CA, status: citizen, basis: born in Canada}]
   sponsorship_now: no
@@ -61,10 +61,11 @@ pay:
 history:
   - {employer: Lakeshore Regional Hospital (fictional), title: Medical Laboratory Assistant (practicum student), city: Hamilton, start: 03/2026, end: 05/2026, supervisor_name: R. Okafor (fictional), may_contact: yes, reason_for_leaving: practicum ended}
   - {employer: Maple Street Pharmacy (fictional), title: Pharmacy Cashier, city: Hamilton, start: 06/2021, end: 02/2026, supervisor_name: D. Lin (fictional), may_contact: yes, reason_for_leaving: "Started my practicum"}
-  let_go_laid_off_suspended_10y: no
+let_go_laid_off_suspended_10y: no
 education:
   - {school: Lakeshore College (fictional), credential: Medical Laboratory Assistant Certificate, start: 09/2025, finish: 05/2026}
   - {school: Westdale Secondary (fictional), credential: OSSD, finish: 06/2021}
+training:
   transcripts_available: yes
 references:
   - {name: R. Okafor (fictional), title: Practicum Supervisor, workplace: Lakeshore Regional Hospital (fictional), phone: "+1 905 555 0190", email: r.okafor@example.com, agreed_to_contact: yes}

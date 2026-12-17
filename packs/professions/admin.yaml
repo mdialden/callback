@@ -15,9 +15,9 @@ level_signals:
 keyword_weights: {microsoft office: 2, excel: 2, scheduling: 2, data entry: 2, crm: 1, typing: 1, bookkeeping: 1, customer service: 2}
 licences: []
 screening_questions:
-  - {key: typing_speed, ask: Do you know your typing speed, and from which test?}
-  - {key: software, ask: Which office software and systems have you used, for how many years each?}
-  - {key: phones, ask: Have you run a multi-line phone or a front desk?}
+  - {key: typing_speed, ask: "Do you know your typing speed, and from which test?"}
+  - {key: software, ask: "Which office software and systems have you used, for how many years each?"}
+  - {key: phones, ask: "Have you run a multi-line phone or a front desk?"}
 physical: []
 schedule_norms: [weekday office hours, some evening or Saturday front-desk shifts]
 proof_formats: [references, typing test results, software certificates]

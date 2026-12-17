@@ -1,5 +1,7 @@
 ## Reference (not a block)
 
+> Say first: Step 14 of 14, about 1 minute (about 1 minutes left in setup).
+
 ### Install per tool
 - File harness (Claude Code, Codex, Gemini CLI, Antigravity, Cursor, Windsurf): the root CLAUDE.md, AGENTS.md or GEMINI.md runs the bootstrap. Commands for Claude Code are already in `.claude/`. The person's files live in `me/` (made by `python3 scripts/init_me.py`).
 - Claude.ai, ChatGPT, Gemini with the repo linked or uploaded: the repo is read-only. Keep the person's files in their project files, an artifact, canvas, or a Google Doc or Sheet, and say where.

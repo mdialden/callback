@@ -16,13 +16,13 @@ keyword_weights: {customer service: 2, pos: 2, cash handling: 2, food safe: 3, s
 licences:
   - {name: Food handler certificate, where: varies, required_for: food service}
   - {name: Responsible alcohol service certificate, where: varies, required_for: serving alcohol}
-  - {name: Smart Serve, RSA or TIPS by region, where: varies, required_for: bars and restaurants}
+  - {name: "Smart Serve, RSA or TIPS by region", where: varies, required_for: bars and restaurants}
 screening_questions:
-  - {key: food_handler, ask: Do you hold a food handler certificate? When does it expire?}
-  - {key: alcohol_service, ask: Do you hold a responsible alcohol service certificate?}
-  - {key: cash_handling, ask: Have you handled cash and closed out a till?}
-  - {key: pos_systems, ask: Which point-of-sale systems have you used?}
-  - {key: peak_seasons, ask: Can you work holiday and peak seasons?}
+  - {key: food_handler, ask: "Do you hold a food handler certificate? When does it expire?"}
+  - {key: alcohol_service, ask: "Do you hold a responsible alcohol service certificate?"}
+  - {key: cash_handling, ask: "Have you handled cash and closed out a till?"}
+  - {key: pos_systems, ask: "Which point-of-sale systems have you used?"}
+  - {key: peak_seasons, ask: "Can you work holiday and peak seasons?"}
 physical: [standing_hours, lift_limit, own_ppe_uniform, outdoors_heat_cold]
 schedule_norms: [evenings, weekends, holidays, split shifts, seasonal hiring]
 proof_formats: [certificates, references from managers, recognition or awards]

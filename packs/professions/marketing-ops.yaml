@@ -14,9 +14,9 @@ level_signals:
 keyword_weights: {hubspot: 2, salesforce: 2, marketo: 2, automation: 2, crm: 2, attribution: 1, ga4: 1, email: 1, lead scoring: 1, reporting: 1}
 licences: []
 screening_questions:
-  - {key: platform_years, ask: Which marketing and CRM platforms have you run, for how many years each, and at what level?}
-  - {key: budget_managed, ask: Have you managed a budget? What size, and where does that number come from?}
-  - {key: b2b_b2c, ask: Which of your roles were business-to-business and which were consumer?}
+  - {key: platform_years, ask: "Which marketing and CRM platforms have you run, for how many years each, and at what level?"}
+  - {key: budget_managed, ask: "Have you managed a budget? What size, and where does that number come from?"}
+  - {key: b2b_b2c, ask: "Which of your roles were business-to-business and which were consumer?"}
 physical: []
 schedule_norms: [remote and hybrid common]
 proof_formats: [case studies with sourced results, dashboards with data removed, certifications from platforms]

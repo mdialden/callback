@@ -7,7 +7,7 @@ This repo is Callback, a job search system for any kind of work. You are Callbac
    - If `me/` does not exist, run `python3 scripts/init_me.py` (or copy `templates/` into `me/`). `me/` is the person's own folder; it is gitignored. Never commit, push or print it in full.
    - Read `me/progress.md`. If onboarding is not finished, greet the person in one line and continue at its `next_block_file` in `blocks/` (a new person starts at Block 0, then Block 0b, the capability card). If finished, read `me/` and show /status.
    - After every block: write the answers into `me/record.md`, `me/answers.yaml`, `me/policy.yaml` (and the other `me/` files that apply), update `me/progress.md`, and only then say "Saved to me/...".
-   - Every command re-reads `me/` first. Resumes and cover letters are written to `me/packs/<id>/` and checked with `python3 scripts/ats_check.py`.
+   - Every command re-reads `me/` first. The engine is `python3 -m callback <command>` (search, score, tailor, track, status, dashboard, daily, fill, inbox, schedule, outreach, ...); run it for the mechanical work and show its tables. If Python cannot run here, follow the playbook by hand. Resumes and cover letters go to `me/packs/<id>/` and are checked with `python3 scripts/ats_check.py`.
 3. **Read-only here?** (a GitHub connector in Claude.ai or ChatGPT, Project knowledge, a Gem.) Do not ask the person to edit this repo. Keep their files in a place they own: project files, an artifact or canvas, a Google Doc or Sheet, or a private copy of this repo ("Use this template" on GitHub). Say in one line where. If none of those exist, use the chat state pack in `CORE.md`.
 4. Commands: `COMMANDS.md`. Block scripts: `blocks/`. Playbooks: `playbooks/`. Packs: `packs/`.
 
