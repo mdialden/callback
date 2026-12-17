@@ -40,7 +40,8 @@ FILLER = re.compile(r"\b(passionate|synergy|rockstar|ninja|guru|results-driven|g
                     r"dynamic self-starter|proven track record of excellence|game[- ]changer|leverag(e|ing) synergies)\b", re.I)
 COMMON = set("experience education skills summary certifications licences licenses languages role roles team work working "
              "years year months present dear hiring sincerely regards applying position company job opportunity "
-             "conversation welcome start".split())
+             "conversation welcome start would could should will shall might must have has had does make made help like "
+             "look looking forward thank thanks offer able weeks week days hold held from".split())
 PLACEHOLDER = re.compile(r"\[[^\]]{1,60}\]|\{\{[^}]+\}\}|<(?:your|name|phone|email|company|title)[^>]*>|\(adjust[^)]*\)|\bTBD\b|\bXX+\b", re.I)
 NUMBER_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
                 "eleven": 11, "twelve": 12, "fifteen": 15, "twenty": 20}

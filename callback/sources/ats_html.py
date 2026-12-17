@@ -173,7 +173,12 @@ def detail_jazzhr(html: str) -> str:
     return _txt(m.group(1)) if m else ""
 
 
-DETAIL = {"icims": detail_icims, "jobvite": detail_jobvite, "jazzhr": detail_jazzhr}
+def detail_jobbank(html: str) -> str:
+    from .boards import detail_jobbank as d
+    return d(html)
+
+
+DETAIL = {"icims": detail_icims, "jobvite": detail_jobvite, "jazzhr": detail_jazzhr, "jobbank": detail_jobbank}
 
 
 def detail(fam: str, html: str) -> str:

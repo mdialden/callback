@@ -129,8 +129,8 @@ def digest(rows: list[dict], matches: list[dict] | None = None, replies: list[di
         lines.append("")
 
     section("New top matches", "matches",
-            (["| Fit | Employer | Role | Place | Pay |", "|---|---|---|---|---|"] +
-             [f"| {r.get('fit_score', '')} | {r.get('company', '')} | {r.get('title', '')} | {r.get('location') or ''} | "
+            (["| # | Fit | Employer | Role | Place | Pay |", "|---|---|---|---|---|---|"] +
+             [f"| {r.get('id', '')} | {r.get('fit_score', '')} | {r.get('company', '')} | {r.get('title', '')} | {r.get('location') or ''} | "
               f"{r.get('pay') or ''} |" for r in m[:10]]) if m else [], "None today.")
     section("Replies that need you", "replies",
             [f"- {x['kind']}: {x.get('company') or x.get('from')} ({x.get('subject')})" for x in good], "None.")
@@ -289,6 +289,25 @@ def send(title: str, text: str, channels: list[str] | None = None, quiet: str | 
         except Exception as e:  # noqa: BLE001
             done[c] = f"failed: {type(e).__name__}"
     return done
+
+
+def dry_run(text: str, channels: list[str] | None = None, quiet: str | None = None, now: datetime | None = None) -> list[list[str]]:
+    """What send() would do, without sending: one row per channel (channel, set up, would send)."""
+    st = setup_status()
+    rows = [["file", "yes", "the digest file (already written)"]]
+    held = in_quiet_hours(now or datetime.now(), quiet)
+    for ch in channels or []:
+        c = ALIASES.get(str(ch).strip().lower())
+        if not c:
+            rows.append([str(ch), "no", "unknown channel"])
+            continue
+        if c == "file":
+            continue
+        ready = st.get(c) == "ready"
+        body = short_summary(text) if c in LIMITS and len(text) > LIMITS[c] else text
+        what = "nothing (quiet hours)" if held else (f"{len(body)} characters" if ready else "nothing (not set up)")
+        rows.append([c, "yes" if ready else "no", what])
+    return rows
 
 
 def send_test(channels: list[str], opener=None, smtp_factory=None) -> dict:

@@ -193,16 +193,23 @@ def _howto(guidance: str, steps: list[str]) -> list[str]:
 
 
 def apply_sheet(answers: dict, job: dict, plan: list[dict] | None = None, files: dict | None = None,
-                guidance: str = "some_help") -> str:
+                guidance: str = "some_help", route: str | None = None) -> str:
     """Copy-paste blocks: needs-you items first, then every answer (in the live form's order when a plan exists)."""
     files = files or {}
-    route = pick_route(job)
+    route = route or pick_route(job)
     head = [f"# Apply sheet: {job.get('title') or 'Role'} at {job.get('company') or 'Employer'}", "",
             f"- Link: {job.get('apply_url') or job.get('url') or '-'}", f"- Route: {route.replace('_', ' ')}",
             f"- Resume: {files.get('resume') or '-'}", f"- Cover letter: {files.get('cover') or '-'}", ""]
-    head += _howto(guidance, ["Open the link in your usual browser.", "Do the items under 'Needs you' first.",
-                              "Copy each answer from its box into the form field with the same name.",
-                              "Tick consent boxes yourself only if you agree.", "Check every page, then press Submit yourself."])
+    if route == "online":
+        steps = ["Open the link in your usual browser.", "Do the items under 'Needs you' first.",
+                 "Copy each answer from its box into the form field with the same name.",
+                 "Tick consent boxes yourself only if you agree.", "Check every page, then press Submit yourself."]
+    else:
+        steps = [f"Use the {route.replace('_', '-')} file next to this sheet for how to apply.",
+                 "Do the items under 'Needs you' first.",
+                 "If you get a form, copy each answer from its box into the field with the same name.",
+                 "Tick consent boxes yourself only if you agree."]
+    head += _howto(guidance, steps)
     sections, needs = standard_answers(answers, job)
     body: list[str] = []
     never: list[str] = []
@@ -279,10 +286,10 @@ def email_eml(draft: dict, sender: str = "") -> bytes:
     return bytes(m)
 
 
-def _intro(answers: dict, job: dict) -> str:
+def _intro(answers: dict, job: dict, in_person: bool = False) -> str:
     name = _name(answers) or MISSING.format("your name")
     hist = [h for h in answers.get("history") or [] if isinstance(h, dict) and h.get("title")]
-    line = f"Hi, my name is {name}. I'm calling about the {job.get('title') or 'open'} job"
+    line = f"Hi, my name is {name}. I'm {'here' if in_person else 'calling'} about the {job.get('title') or 'open'} job"
     line += f" I saw on {job['source_label']}." if job.get("source_label") else "."
     if hist:
         h = hist[0]
@@ -340,7 +347,7 @@ def walk_in_kit(answers: dict, job: dict, field: str | None = None, guidance: st
                              "Say the intro, hand over your resume, and ask the two questions.",
                              "If they hand you a form, use your apply sheet to copy the answers.",
                              "Write down who you spoke to; follow up in 3 to 5 days."])
-    out += ["## Bring", ""] + [f"- [ ] {b}" for b in bring] + ["", "## Intro (about 20 seconds)", "", "```", _intro(answers, job), "```", "",
+    out += ["## Bring", ""] + [f"- [ ] {b}" for b in bring] + ["", "## Intro (about 20 seconds)", "", "```", _intro(answers, job, in_person=True), "```", "",
             "## Ask", "", "1. Are you hiring for this role now?", "2. Can I leave my resume with you, or apply another way?", "",
             "## Availability", ""] + [f"- {a}" for a in availability(answers)] + [
             "", "## Write down", "", "- Spoke to:", "- Date:", "- Next step:", ""]
@@ -389,7 +396,7 @@ def write_kit(answers: dict, job: dict, out_dir: Path, route: str | None = None,
     route = route or pick_route(job)
     written = []
     p = out_dir / "apply-sheet.md"
-    p.write_text(apply_sheet(answers, job, plan, files, guidance), encoding="utf-8")
+    p.write_text(apply_sheet(answers, job, plan, files, guidance, route), encoding="utf-8")
     written.append(p)
     if route == "email":
         d = email_draft(answers, job, cover_text, files)

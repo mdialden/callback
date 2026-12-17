@@ -818,7 +818,12 @@ def tailor(prof: Profile, job: dict, out_dir: Path, research_line: str = "", tod
     md += [f"- {where}: {f.severity} {f.rule}: `{f.match}` ({f.message})" for where, f in allf] or ["- no findings"]
     md += [f"- headline: {w}" for w in final_plan["headline_warnings"]]
     md += [f"- cover: {w}" for w in cover_warnings]
-    md += ["", f"Must-haves found in the posting and backed by the record: {', '.join(final_plan['must_haves']) or 'none'}"]
+    rec_text = (Path(prof.root) / "record.md").read_text(encoding="utf-8") if (Path(prof.root) / "record.md").is_file() else ""
+    backed = [k for k in final_plan["must_haves"] if ats.has_term(k, rec_text)]
+    unbacked = [k for k in final_plan["must_haves"] if k not in backed]
+    md += ["", f"Must-haves found in the posting and backed by the record: {', '.join(backed) or 'none'}"]
+    if unbacked:
+        md += [f"Must-haves in the posting that your record does not show (never added): {', '.join(unbacked)}"]
     (out_dir / "claims.md").write_text("\n".join(md) + "\n", encoding="utf-8")
 
     pdf_ok, pdf_note = fit["pdf_ok"], fit["note"]

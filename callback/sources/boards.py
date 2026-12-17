@@ -112,6 +112,12 @@ def parse_jobbank(html: str) -> list[dict]:
     return out
 
 
+def detail_jobbank(html: str) -> str:
+    """Full text of one Job Bank posting page (the hidden schema.org description span)."""
+    m = re.search(r'<span[^>]*property="description"[^>]*>(.*?)</span>', html, re.S)
+    return strip_html(m.group(1)) if m else ""
+
+
 def parse_findajob(html: str) -> list[dict]:
     out = []
     for body in re.findall(r'<div class="search-result"[^>]*>(.*?)</div>\s*(?=<div class="search-result"|</div>|$)', html, re.S):
@@ -279,10 +285,12 @@ def fetch_board(name: str, http, term: str = "", place: str = "", country: str =
         return parse_jobicy(http.get_json("https://jobicy.com/api/v2/remote-jobs", params=params))
     if name == "jobbank":
         params = {"searchstring": term, "sort": "D"}
+        prov = province_of(place)
         if place:
             params["locationstring"] = place
+        if prov:
+            params["fprov"] = prov  # Job Bank ignores locationstring without a browser; the province filter works
         rows = parse_jobbank(http.get("https://www.jobbank.gc.ca/jobsearch/jobsearch", params=params).text)
-        prov = province_of(place)
         # Job Bank can ignore the place and answer nationwide; keep the person's province only.
         return [r for r in rows if f"({prov})" in r["location"]] if prov else rows
     if name == "findajob":

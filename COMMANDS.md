@@ -46,9 +46,9 @@ The slash commands run these for the mechanical work: `python3 -m callback <comm
 | /fill | `fill kit <id> [--route online\|email\|phone\|walk_in\|paper\|agency]`; `fill [run] [ids] [--max N] [--yes]` (L4); `fill status`; `fill refill`; `fill done <id>`; `fill accounts` |
 | /track | `track [list\|add\|update\|verify\|sync\|export\|import]`; `track update <id> --set status=submitted`; `track verify <id> --proof "..." [--kind email\|page\|screenshot]` |
 | /inbox | `inbox [--source files\|imap\|gmail] [--days N] [--follow-days N]`; `inbox codes [--minutes 15] [--sender ats]`. Each message applies once (me/runs/inbox-seen.json); kinds include request and auto-reply |
-| /notify | `notify [--channel ...]`, `notify --test`, `notify --status` (setting names only) |
+| /notify | `notify [--channel ...]`, `notify --dry-run` (what would go where; sends nothing), `notify --test`, `notify --status` (setting names only) |
 | /outreach | `outreach list\|draft\|edit\|approve\|drop\|summary\|send [--go]` (`--kind message\|follow_up\|connect`) |
-| /schedule | `schedule plan\|install\|status\|remove\|stop\|start [--evening HH:MM] [--outreach HH:MM] [--kind launchd\|systemd\|cron\|schtasks]` |
+| /schedule | `schedule plan\|install [--dry-run\|--yes]\|status\|remove\|stop\|start [--evening HH:MM] [--outreach HH:MM] [--kind launchd\|systemd\|cron\|schtasks]` |
 | /daily | `daily [--packs N]` |
 | /interview | `interview <id> [--format phone\|video\|in_person\|working\|panel\|skills_test]` |
 | /replies | `replies`; `replies draft <id> --kind interview\|assessment\|offer\|rejection\|recruiter\|follow_up\|reschedule\|withdraw\|accept\|decline` |

@@ -35,7 +35,7 @@ SITE_GROUPS = {"public_sector_portals": "public", "employer_sites": "employer", 
                "agencies": "agency", "unions_and_dispatch": "union", "schools_and_apprenticeship": "public"}
 BOARD_GROUPS = ("general_boards", "government_banks", "remote_boards", "community_and_nonprofit_boards")
 LINK_GROUPS = ("newcomer_services", "events")
-DETAIL_FAMILIES = {"workday", "smartrecruiters", "icims", "jobvite", "jazzhr", "site", "adp"}
+DETAIL_FAMILIES = {"workday", "smartrecruiters", "icims", "jobvite", "jazzhr", "site", "adp", "jobbank"}
 
 
 def _terms(cfg: dict, cap: int) -> list[str]:

@@ -40,7 +40,7 @@ COMMANDS = {
     "daily": "Today's loop: search, score, packs, digest, dashboard (never submits)",
     "fill": "Prepare applications: apply sheets, kits, or filled browser tabs; you press Submit",
     "inbox": "Read job email (read-only): confirmations, replies, login codes",
-    "notify": "Send today's digest to your own phone or email (--test, --status)",
+    "notify": "Send today's digest to your own phone or email (--dry-run, --test, --status)",
     "schedule": "Run the daily loop on a timer; stop/start is the kill switch",
     "outreach": "Drafts to hiring managers: list, draft, edit, approve, send approved ones (spaced, capped)",
     "interview": "Interview prep pack for a tracked role",
@@ -486,6 +486,20 @@ def _find_job(rid: str) -> dict | None:
     return job
 
 
+def _fetch_posting(job: dict) -> str:
+    """One polite read of the posting page when the search kept no description. '' when it cannot."""
+    from . import http as http_mod
+    from .sources import DETAIL_FAMILIES, pages
+    from .sources import ats as ats_mod
+    try:
+        h = http_mod.for_person(paths.me_dir())
+        if job.get("ats") in DETAIL_FAMILIES and job.get("ats") != "site":
+            return ats_mod.details(job, h) or ""
+        return (pages.detail(job["url"], h) or {}).get("description") or ""
+    except Exception:  # noqa: BLE001  (offline, blocked or an odd page: fall back to a pasted posting)
+        return ""
+
+
 def cmd_tailor(a) -> int:
     if not need_me():
         return 1
@@ -501,6 +515,13 @@ def cmd_tailor(a) -> int:
         return 1
     if a.posting:
         job["description"] = Path(a.posting).read_text()
+    if not job["description"] and job.get("url"):
+        job["description"] = _fetch_posting(job)
+        if job["description"]:
+            pf = paths.me("packs", a.id, "posting.txt")
+            pf.parent.mkdir(parents=True, exist_ok=True)
+            pf.write_text(job["description"], encoding="utf-8")
+            out(f"Read the posting from {job['url']}")
     if not job["description"]:
         out("No posting text for this role. Paste it into a file and run: python3 -m callback tailor "
             f"{a.id} --posting <file>")
@@ -754,8 +775,15 @@ def cmd_notify(a) -> int:
     if not p:
         out("No digest yet. Run: python3 -m callback digest")
         return 1
-    out(json.dumps(notify.send("Callback digest", p.read_text(), ch,
-                               quiet=(prof.answers.get("preferences") or {}).get("quiet_hours"))))
+    quiet = (prof.answers.get("preferences") or {}).get("quiet_hours")
+    from .ui import table
+    if a.dry_run:
+        out(f"Dry run: nothing sent. Digest: {p}")
+        out(table(["Channel", "Set up", "Would send"], notify.dry_run(p.read_text(), ch, quiet)))
+        return 0
+    res = notify.send("Callback digest", p.read_text(), ch, quiet=quiet)
+    word = {True: "sent", False: "not set up (see playbooks/11-notify.md)"}
+    out(table(["Channel", "Result"], [[k, word.get(v, v) if isinstance(v, bool) else v] for k, v in res.items()]))
     return 0
 
 
@@ -783,10 +811,26 @@ def cmd_schedule(a) -> int:
         out(f"{p['os']}: {p['kind']}" + (f" at {p['path']}" if p.get("path") else ""))
         out(p["content"])
         return 0
+    if a.action == "install" and a.dry_run:
+        p = schedule.plan(a.hour, a.minute, evening, outreach_at, kind=a.kind)
+        out("Dry run: nothing written, nothing installed. These would be written:")
+        for f in p["files"]:
+            out(f"- {f['path']}")
+        for c in p.get("commands") or []:
+            out("- would run: " + " ".join(str(x) for x in c))
+        if p["kind"] == "launchd":
+            out("- would run: launchctl load <each file above>")
+        out("To install for real: python3 -m callback schedule install --yes (needs L5)")
+        return 0
     if a.action == "install":
         prof = _profile()
-        if not prof.permission("L5") and not a.yes:
-            out("Running on a timer is level L5 and is off (Block 8). Say yes to L5 first, then rerun with --yes.")
+        if not prof.permission("L5"):
+            out("Running on a timer is level L5 and is off (Block 8). Say yes to L5 first. "
+                "To see what it would do: python3 -m callback schedule install --dry-run")
+            return 1
+        if not a.yes:
+            out("This installs a daily timer on this computer. To see it first: python3 -m callback schedule install --dry-run. "
+                "To install: python3 -m callback schedule install --yes")
             return 1
         out(schedule.install(a.hour, a.minute, evening, outreach_at, kind=a.kind))
         return 0
@@ -1037,6 +1081,7 @@ def build_parser() -> argparse.ArgumentParser:
     n.add_argument("--channel", nargs="*")
     n.add_argument("--test", action="store_true", help="send a test message to each channel")
     n.add_argument("--status", action="store_true", help="which channels are set up (names only)")
+    n.add_argument("--dry-run", action="store_true", help="show what would be sent where; send nothing")
     c = p["schedule"]
     c.add_argument("action", choices=["plan", "install", "status", "remove", "stop", "start"], nargs="?", default="plan")
     c.add_argument("--hour", type=int, default=7)
@@ -1045,6 +1090,7 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--outreach", help="HH:MM for approved outreach (only if you opted in)")
     c.add_argument("--kind", choices=["launchd", "systemd", "cron", "schtasks"])
     c.add_argument("--yes", action="store_true")
+    c.add_argument("--dry-run", action="store_true", help="install: show the files and commands; change nothing")
     o = p["outreach"]
     o.add_argument("action", choices=["list", "draft", "edit", "approve", "drop", "summary", "send"], nargs="?", default="list")
     o.add_argument("ids", nargs="*")

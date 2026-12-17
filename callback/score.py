@@ -303,6 +303,7 @@ def effective_policy(policy: dict, search: dict | None = None, answers: dict | N
         if floors:
             pay["floors"] = floors
         pay.setdefault("below_floor", "drop")
+    pay = _yearly_pay(pay)
     sc["pay"] = pay
     sched = answers.get("schedule") or {}
     fit = dict(sc.get("schedule_fit") or {})
@@ -327,6 +328,26 @@ def effective_policy(policy: dict, search: dict | None = None, answers: dict | N
 
 
 # ---------------------------------------------------------------- parts
+
+def _to_yearly(v, unit: str = "") -> float | None:
+    """A pay figure as yearly. Hourly when the unit says so, or when the figure is too small to be a year's pay."""
+    x = _num(v)
+    if x is None:
+        return None
+    return x * HOURS_PER_YEAR if str(unit).lower().startswith("hour") or 0 < x < 1000 else x
+
+
+def _yearly_pay(pay: dict) -> dict:
+    """Policy floors are often written per hour (CAD: 22). Scoring compares yearly figures, so convert them."""
+    unit = str(pay.get("unit") or "")
+    for k in ("floor", "target"):
+        if pay.get(k) not in (None, ""):
+            pay[k] = _to_yearly(pay[k], unit) or pay[k]
+    for k in ("floors", "by_lane"):
+        if isinstance(pay.get(k), dict):
+            pay[k] = {c: (_to_yearly(v, unit) or v) for c, v in pay[k].items()}
+    return pay
+
 
 def pick_lane(job: dict, lanes: list[dict]) -> dict | None:
     loc = str(job.get("location") or "")

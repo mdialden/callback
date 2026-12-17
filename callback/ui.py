@@ -114,7 +114,7 @@ def setup_guide(state: dict[str, bool], guidance: str = "some_help", onboarding_
     done = n - len(todo)
     if key == "onboard" and onboarding_next:
         what += f" You are at {onboarding_next}."
-    head = f"Step {i + 1} of {n}: {title}, about {mins} minute{'s' if mins != 1 else ''} (about {left} minutes of setup left)."
+    head = f"Step {i + 1} of {n}: {title}, about {mins} minute{'s' if mins != 1 else ''} (about {left} minute{'s' if left != 1 else ''} of setup left)."
     if guidance == "step_by_step":
         nxt = SETUP[todo[1]][1] if len(todo) > 1 else "you are done"
         return "\n".join([head, "", what, "", f"Type this: {cmd}", "", f"After that: {nxt}.",
@@ -263,7 +263,8 @@ def permission_table(perms: dict | None, guidance: str = "some_help") -> str:
 # ---------------------------------------------------------------- open items (status)
 
 SENT_STATES = ("submitted", "confirmed")
-READY_STATES = ("packed", "filled", "ready")
+READY_STATES = ("filled", "ready")
+FIX_STATES = ("packed",)  # tailor made the pack but the claims or ATS check failed
 
 
 def _d(s) -> date | None:
@@ -302,12 +303,16 @@ def open_items(rows: list[dict], answers: dict | None = None, setup: dict[str, b
             add("Due", f"Offer #{r.get('id')} {r.get('company')}, {r.get('title')}", "python3 -m callback offer <offers.yaml>")
     for r in rows:
         c = _d(r.get("closes_at"))
-        if c and today <= c <= today + timedelta(days=3) and r.get("status") in ("found", "shortlisted") + READY_STATES:
+        if c and today <= c <= today + timedelta(days=3) and r.get("status") in ("found", "shortlisted") + FIX_STATES + READY_STATES:
             add("Due", f"#{r.get('id')} {r.get('company')}, {r.get('title')} closes {c.isoformat()}",
                 f"python3 -m callback tailor {r.get('id')}")
     for n in network_due or []:
         add("Due", f"Check in with {n.get('name')} ({n.get('ask_kind') or n.get('ask') or 'referral'})",
             f"python3 -m callback network draft {n.get('id')}")
+    for r in rows:
+        if r.get("status") in FIX_STATES:
+            add("Needs you", f"#{r.get('id')} {r.get('company')}, {r.get('title')}: pack not ready, see packs/{r.get('id')}/claims.md "
+                f"and ats.txt", f"fix the lines it names, then: python3 -m callback tailor {r.get('id')}")
     for r in rows:
         if r.get("status") in READY_STATES:
             add("Ready to send", f"#{r.get('id')} {r.get('company')}, {r.get('title')}",
