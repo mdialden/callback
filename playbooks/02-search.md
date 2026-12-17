@@ -4,6 +4,7 @@
 Find every opening that could fit, across every channel people in their field actually use. Wide net first; scoring narrows it.
 
 ## Inputs
+- The latest state pack in the chat, or the saved files. Ask for the pack if none is in view.
 - `search.yaml` (titles, families, places, channels, sources), `answers.yaml` (places, modes, eligibility).
 - Profession pack (`packs/professions/<field>.yaml`) and country pack (`packs/countries/<code>.yaml`).
 
@@ -22,7 +23,9 @@ Find every opening that could fit, across every channel people in their field ac
 3. **Search.** With web access, run each family against each channel with dates limited to the last 30 days. Without it, ask them to paste postings or name employers, and give them a short list of searches to run themselves.
 4. **Check eligibility words** in each posting: country or state restrictions on remote roles ("must reside in"), licences required, shift patterns, closing dates.
 5. **Dedupe** on employer + title. Keep the earliest-posted copy and note other sources.
-6. **Hand to /score.**
+6. **Never filter on a skip.** Items under `needs_you` (skipped or "not sure") are not filters; show those roles and note the open question.
+7. **Show a table:** # · employer · title · place · pay · source link · fit 0-10 · one-line reason.
+8. **Hand to /score.**
 
 ### Thin markets
 If fewer than the weekly target score 8 or more:

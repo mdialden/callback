@@ -6,7 +6,10 @@
 3. Chat instruction files fit their size limits.
 4. templates/resume.html and the example resume pass the ATS structure check.
 5. Examples are marked synthetic; emails in the repo use example domains.
-6. Personal-data scan: no protected term appears anywhere in the repo.
+6. Onboarding v2 (CORE.md + blocks/): core size limit, state-pack template, pinned consent
+   and skip rules, no example markers in question lines, capability card and permission
+   table present, ONBOARDING.md regenerated, COPY-PASTE says sign in first.
+7. Personal-data scan: no protected term appears anywhere in the repo.
    Terms are stored only as SHA-256 hashes of their normalized tokens, so the
    repo never contains them. Extra terms: tests/denylist.local.txt (gitignored),
    one per line, or the CALLBACK_DENYLIST env var (comma-separated).
@@ -168,12 +171,70 @@ def check_personal_data() -> int:
     return scanned
 
 
+CORE_LIMIT = 7500
+EXAMPLE_MARKERS = re.compile(r"\b(for example|for instance|e\.g\.|such as|like)\b", re.I)
+
+
+def check_onboarding_v2() -> None:
+    core = (ROOT / "CORE.md").read_text()
+    if len(core) > CORE_LIMIT:
+        fail(f"CORE.md: {len(core)} chars, over {CORE_LIMIT}")
+    for fence in ["```record.md", "```answers.yaml", "```policy.yaml", "```next.txt"]:
+        if fence not in core:
+            fail(f"CORE.md: state pack template missing {fence}")
+    for key in ["guidance_level", "needs_you", "consents: left_to_person", "permissions:", "password_manager:", "deal_breakers"]:
+        if key not in core:
+            fail(f"CORE.md: state pack schema missing '{key}'")
+    must = {
+        "consent rule pinned": r"Consents are theirs.*even if they ask.*Refuse",
+        "skip rule pinned": r"Skip is not a filter",
+        "no assumed location": r"Never assume location",
+        "no saved without pack": r"No \"saved\" without proof",
+        "scripts word for word": r"Scripts word for word",
+        "pinned rules travel in pack": r"Pinned: .*consents are theirs.*skip is not a filter",
+        "tailor claims table": r"claims table",
+        "tailor ATS gate": r"ATS gate",
+        "step by step one question": r"Step by step \| ONE question per message",
+    }
+    for name, rx in must.items():
+        if not re.search(rx, core, re.S):
+            fail(f"CORE.md: missing {name}")
+    blocks = sorted((ROOT / "blocks").glob("*.md"))
+    if len(blocks) < 13:
+        fail(f"blocks/: expected 13+ block files, found {len(blocks)}")
+    for b in blocks:
+        for i, line in enumerate(b.read_text().splitlines(), 1):
+            if line.lstrip().startswith("- ") and "?" in line and EXAMPLE_MARKERS.search(line):
+                fail(f"{b.name}:{i}: example marker in a question line: {line.strip()[:80]}")
+    allb = "\n".join(b.read_text() for b in blocks)
+    for label in ["Tool:", "Can do now:", "Permission:", "Recommended:"]:
+        if label not in (ROOT / "blocks/00b-capability-card.md").read_text():
+            fail(f"capability card: header line '{label}' missing")
+    if "How to take it back" not in allb or "Risk" not in allb:
+        fail("Block 8: permission table needs Risk and How to take it back columns")
+    if "a statement, not a question" not in allb:
+        fail("Block 5m: consents must be a statement")
+    if "password manager" not in (ROOT / "blocks/09-secrets.md").read_text().lower():
+        fail("Block 9: must ask about a password manager")
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import build_adapters  # noqa: E402
+    if (ROOT / "ONBOARDING.md").read_text() != build_adapters.build_onboarding():
+        fail("ONBOARDING.md is stale: run python3 scripts/build_adapters.py")
+    for rel in ["adapters/chatgpt/INSTRUCTIONS.md", "adapters/gemini/GEM-INSTRUCTIONS.md", "adapters/claude-ai/PROJECT-INSTRUCTIONS.md"]:
+        if "Pinned rules" not in (ROOT / rel).read_text():
+            fail(f"{rel}: does not carry the core pinned rules")
+    cp = (ROOT / "adapters/plain-chat/COPY-PASTE.md").read_text()
+    if "Sign in first" not in cp or "Continue in a new chat" not in cp:
+        fail("COPY-PASTE.md: must say sign in first and how to continue with a state pack")
+
+
 def main() -> int:
     n_pb = check_playbooks()
     n_cmd = check_commands()
     check_sizes()
     check_ats()
     check_examples_and_emails()
+    check_onboarding_v2()
     n_files = check_personal_data()
     if failures:
         print("FAIL")
@@ -181,7 +242,7 @@ def main() -> int:
             print(f"  - {f}")
         return 1
     print(f"PASS: {n_pb} playbooks with all sections, {n_cmd} commands in 7 harness surfaces, "
-          f"instruction sizes ok, ATS gate ok, examples synthetic, personal-data scan clean over {n_files} files")
+          f"instruction sizes ok, ATS gate ok, onboarding v2 rules ok, examples synthetic, personal-data scan clean over {n_files} files")
     return 0
 
 

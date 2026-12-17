@@ -10,14 +10,16 @@ A one-page resume (two pages only where the field or country expects a CV) and a
 - `templates/resume.html`, `templates/cover.md`, country pack (CV vs resume norms, photo and date-of-birth norms).
 
 ## Steps
+0. **Source of truth.** Build only from the latest state pack printed in this chat (or the saved files). If no pack is in view, ask the person to paste it. Never rebuild facts from memory of the conversation.
 1. **Pull the must-haves** from the posting: required skills, tickets, years, tools, schedule. List them.
-2. **Map** each must-have to a fact in the record. Mark covered, partly covered, or missing.
-3. **Headline:** a title they actually held, or their field in plain words. Never a title they did not hold.
-4. **Pick and order** the jobs and lines that prove the must-haves. Use the posting's words only where a true fact backs them.
-5. **Cover letter:** 150 to 250 words. Opening from their own "why this work" answer, two proofs from the record, one line about the employer from the research brief (cited), a plain close. Their written answers may be trimmed, never rewritten into claims they did not make.
-6. **Claims check** (below). Fix or remove every finding.
-7. **ATS check** (below). Fix every structural issue until the score is 85 or more with no critical issue.
-8. Show both documents. Name the file `First-Last-Resume-Employer.pdf` and `First-Last-Cover-Employer.pdf`.
+2. **Map** each must-have to a fact in the record. Mark covered, partly covered, or missing. Missing items are never added; they are listed as "missing, not added".
+3. **Headline:** a title they actually held, or their field in plain words. Never a title they did not hold, and never "adjust title" notes.
+4. **Pick and order** the jobs and lines that prove the must-haves. Use the posting's words only where a true fact backs them. Never take a skill, tool or keyword that appears only in the posting.
+5. **Fill every captured fact.** Name, phone, email, city, every job (title, employer, dates), tickets with numbers and expiry. No `[placeholders]` for anything the pack holds; a fact the pack lacks becomes a question, not a placeholder.
+6. **Print the claims table** before showing any document: one row per resume line, `resume line | record source (section and line) | verdict`. Cut any line with no source.
+7. **ATS gate** (below). Print pass or fail per rule and the keyword coverage. Fix every failure before going on.
+8. **Cover letter:** 150 to 250 words. Opening from their own "why this work" answer, two proofs from the record, one line about the employer from the research brief (cited), a plain close. Their written answers may be trimmed, never rewritten into claims they did not make.
+9. Only now show both documents. Name the files `First-Last-Resume-Employer.pdf` and `First-Last-Cover-Employer.pdf`.
 
 ### Claims check
 Every sentence is checked against `record.md` and `facts.yaml`:

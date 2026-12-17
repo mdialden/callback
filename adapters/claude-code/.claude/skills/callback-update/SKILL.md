@@ -7,7 +7,7 @@ description: Callback /update: Update the kit without touching personal data. Us
 
 Update the kit without touching personal data.
 
-1. Read `RULES.md` and the "How to talk to the person" section of `ONBOARDING.md` if they are not already in context.
+1. Read `CORE.md` (talking levels, pinned rules, state pack) and `RULES.md` if they are not already in context.
 2. Load the person's state: `data/` (or the folder named in `data/LOCATION`): record.md, answers.yaml, policy.yaml, search.yaml, facts.yaml, tracker.
 3. Follow `playbooks/20-update.md` step by step.
 4. Permission: needs at least L1; does the most at L1. If the granted level is lower, do the minimal version and say in one line what the higher level would add.

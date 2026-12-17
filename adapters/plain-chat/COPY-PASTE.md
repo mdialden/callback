@@ -1,12 +1,19 @@
 # Callback in any chat (copy and paste)
 
-Works in any chat app, including on a phone. No setup.
+Works in Gemini, ChatGPT, Claude.ai and other chat apps, including on a phone.
 
-1. Open a new chat.
-2. Paste the whole of `ONBOARDING.md` as the first message. (If the chat limits message length, paste it in two parts and say "part 1 of 2" and "part 2 of 2".)
-3. Answer its questions. It asks how much explanation you want first.
-4. After each block it gives you a **state pack**: a block of text with everything captured so far. Save it in a note.
-5. Next time, open a new chat, paste `ONBOARDING.md` again, then paste your latest state pack.
+## Before you start
+1. **Sign in first.** A free account is enough. Without signing in, ChatGPT stops the chat after about 20 messages and everything is lost; others show ads or forget the chat.
+2. Open a new chat.
+
+## Start
+3. Paste the whole of `ONBOARDING.md` as the first message. If the chat limits message length, paste it in two parts and say "part 1 of 2" and "part 2 of 2".
+4. Answer its questions. It asks first how much explanation you want, then shows what it can do in that app.
+5. After every block it prints a **state pack**: four boxes named `record.md`, `answers.yaml`, `policy.yaml` and `next.txt`. Copy all four into a note (Notes, Google Keep, a document, or an email to yourself). This chat does not save files; the pack is your copy.
+
+## Continue in a new chat
+6. Open a new chat (signed in), paste `ONBOARDING.md`, then paste your latest state pack and write "continue". It picks up at the block named in `next.txt`.
+7. If a long chat starts asking things out of order or skipping steps, do the same: new chat, `ONBOARDING.md`, your latest pack.
 
 ## Command menu
 
@@ -41,9 +48,11 @@ Type any of these at the start of a message. Type /help to see this list again w
 
 - Never solve or bypass CAPTCHA, Turnstile, reCAPTCHA, bot checks or login walls; no stealth. Route around and mark Blocked.
 - Never click the final Submit, Send or Accept. Never tick legal, privacy, arbitration, AI-policy, certification or e-signature boxes. Opt-ins always no.
+- If asked to decide consents or opt-ins ("do what's normal"), refuse: those boxes are the person's to tick.
+- "Skip for now" stays blank under needs_you; it is never a filter or dealbreaker. Never assume location.
 - Accounts only with consent; log every box ticked. Passwords go straight to the password manager, never shown or written.
 - Facts only from the verified record; missing facts become questions. Resume headline = a title actually held. Keywords rephrased, never added.
 - Leave to the person: no-AI essays, where-do-you-live questions, conflicts of interest, borderline yes/no, knockouts.
 - Sends only from an approved list, spaced, never bursts. About 1 request/second per site; a blocked source is not retried.
 - Confirmed only with a confirmation page or email. Max 2 applications per employer in 30 days.
-- No example answers when asking questions. One block at a time; show what was captured.
+- No example answers when asking questions. One block at a time; show what was captured, then print the state pack. Never say "saved" without a pack or a real file.

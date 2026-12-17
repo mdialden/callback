@@ -19,7 +19,7 @@ You do not need a resume, a laptop or any tech experience to start. You can desc
 ## Start in 60 seconds
 
 - **Claude Code, Codex, Cursor or another agent:** open this folder and say "start". It installs its slash commands and shows what it can do.
-- **ChatGPT, Gemini, Claude.ai, or any chat app (phone too):** paste the whole of `ONBOARDING.md` into a new chat. For a lasting setup, use the folder for your tool in `adapters/`.
+- **ChatGPT, Gemini, Claude.ai, or any chat app (phone too):** sign in (a free account is enough), then paste the whole of `ONBOARDING.md` into a new chat. Keep the state pack it prints after each block; paste it into a new chat to continue. For a lasting setup, use the folder for your tool in `adapters/`.
 
 It begins by asking how comfortable you are with tech, then shows a capability card: what it can do in your tool, every command, and which ones need your permission. Then it starts the setup interview, about 25 minutes.
 
@@ -44,7 +44,9 @@ Click Submit or Send for you, accept legal terms for you, solve CAPTCHAs, invent
 
 | Path | What |
 |---|---|
-| ONBOARDING.md | The master prompt |
+| ONBOARDING.md | The paste-in prompt (generated: CORE.md + blocks/) |
+| CORE.md | The slim core: how to talk, pinned rules, state pack, router |
+| blocks/ | One script per onboarding block, asked word for word |
 | RULES.md | The rails |
 | COMMANDS.md | Every command and the playbook behind it |
 | playbooks/ | One file per command |

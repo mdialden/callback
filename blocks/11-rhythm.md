@@ -1,0 +1,8 @@
+## Block 11. Rhythm
+
+- What time of day suits you for a short daily check?
+- Which days do you want to apply?
+- When should I remind you to follow up? The default is 7 days after applying. Keep it or change it?
+- How do you want alerts: in this chat, email, phone notification, or a messaging app?
+
+Then print the final state pack, show the first /status table, and say which command to type next.

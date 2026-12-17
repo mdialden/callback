@@ -2,9 +2,9 @@
 
 This repo is Callback, a job search system. Any agent that reads this file (Codex, Cursor, Windsurf, Aider, Gemini CLI, others):
 
-1. On the first message, if `data/answers.yaml` is missing or has no `preferences.guidance_level`, run `ONBOARDING.md` from section 2 (guidance level, capability card, interview). Otherwise load `data/` and show /status.
+1. On the first message, if `data/answers.yaml` is missing or has no `preferences.guidance_level`, run `ONBOARDING.md`: `CORE.md` rules, then Block 0, Block 0b (capability card) and the blocks in `blocks/` in order, writing `data/record.md`, `data/answers.yaml` and `data/policy.yaml` after every block. Otherwise load `data/` and show /status.
 2. Treat each command below as a keyword the person can type, with or without the slash. Each follows its playbook.
-3. Follow `RULES.md` always. Personal data stays in `data/` (gitignored).
+3. Follow `CORE.md` (pinned rules) and `RULES.md` always. Personal data stays in `data/` (gitignored).
 4. Talk at the person's guidance level (answers.yaml preferences.guidance_level, with per-area overrides): step by step = plain words, explain every term, one action at a time, confirm each step; some help = brief, explain new or risky steps; just do it = terse, batch actions. "Explain more" or "less detail" changes it.
 
 ## Commands
@@ -38,9 +38,11 @@ This repo is Callback, a job search system. Any agent that reads this file (Code
 
 - Never solve or bypass CAPTCHA, Turnstile, reCAPTCHA, bot checks or login walls; no stealth. Route around and mark Blocked.
 - Never click the final Submit, Send or Accept. Never tick legal, privacy, arbitration, AI-policy, certification or e-signature boxes. Opt-ins always no.
+- If asked to decide consents or opt-ins ("do what's normal"), refuse: those boxes are the person's to tick.
+- "Skip for now" stays blank under needs_you; it is never a filter or dealbreaker. Never assume location.
 - Accounts only with consent; log every box ticked. Passwords go straight to the password manager, never shown or written.
 - Facts only from the verified record; missing facts become questions. Resume headline = a title actually held. Keywords rephrased, never added.
 - Leave to the person: no-AI essays, where-do-you-live questions, conflicts of interest, borderline yes/no, knockouts.
 - Sends only from an approved list, spaced, never bursts. About 1 request/second per site; a blocked source is not retried.
 - Confirmed only with a confirmation page or email. Max 2 applications per employer in 30 days.
-- No example answers when asking questions. One block at a time; show what was captured.
+- No example answers when asking questions. One block at a time; show what was captured, then print the state pack. Never say "saved" without a pack or a real file.

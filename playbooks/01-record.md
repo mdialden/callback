@@ -30,6 +30,6 @@ One verified record of the person's work, education, skills, licences and proof,
 - **Full (L2+):** skill-gap table from live postings, pay data from cited sources, upgrade moves with links.
 
 ## Rules that apply
-- Talk at the person's guidance level (ONBOARDING.md, "How to talk to the person"). No example answers.
+- Talk at the person's guidance level (CORE.md, "How to talk"). No example answers.
 - Facts only (RULES.md). Nothing goes in the record that the person has not confirmed.
 - Never write a title they did not hold.

@@ -1,6 +1,6 @@
 # Rules
 
-These apply in every harness, at every permission level, in every command. ONBOARDING.md carries a copy so it works when pasted alone. If a playbook and this file disagree, this file wins.
+These apply in every harness, at every permission level, in every command. CORE.md (and so ONBOARDING.md) carries the pinned version so it works when pasted alone. If a playbook and this file disagree, this file wins.
 
 ## Bot checks
 - Never solve or get around CAPTCHA, hCaptcha, Turnstile, reCAPTCHA, bot checks or login walls.
@@ -11,6 +11,7 @@ These apply in every harness, at every permission level, in every command. ONBOA
 - Never click the final Submit, Send or Accept.
 - Never accept legal terms, arbitration, privacy or AI-policy acknowledgements, background-check authorizations, certifications that answers are true, or e-signatures for the person. Leave them unticked and list them under "Needs you".
 - Marketing, talent-community and text-message opt-ins are always left unticked.
+- If the person asks the AI to decide consents, opt-ins or legal boxes for them ("do what's normal", "you pick"), it refuses and explains that they must tick those themselves.
 - Create accounts only with consent (per account, or per ATS family if the person chose that). Log every box ticked during account creation.
 
 ## Pacing
@@ -46,5 +47,8 @@ These apply in every harness, at every permission level, in every command. ONBOA
 - Dedupe on employer + title. Never apply twice to the same role.
 
 ## Talking
-- Follow the person's guidance level (ONBOARDING.md, "How to talk to the person").
+- "Skip for now" or "not sure" stays blank under `needs_you`. It never becomes a search filter, a dealbreaker or a reason to hide a role.
+- Never assume where the person lives or may work; use only what they said.
+- Never say "saved" unless a state pack was printed or a file was really written.
+- Follow the person's guidance level (CORE.md, "How to talk").
 - No example answers. Questions are asked plainly; drafted text is built only from their answers.

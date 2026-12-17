@@ -1,0 +1,10 @@
+## Block 2. Goal
+
+- What kind of work do you want? Say it in your own words.
+- What level: first job, entry, experienced, lead or supervisor, manager, or senior?
+- What must a job have for you to take it?
+- What would make you turn a job down?
+- When do you need to be working by?
+- Full-time, part-time, casual, contract, seasonal, apprenticeship, or a mix?
+- How many applications a week do you want to send?
+- Are you changing fields? If so, from what to what?
