@@ -14,6 +14,17 @@ try:  # pragma: no cover - exercised when PyYAML is installed
 except Exception:  # noqa: BLE001
     _yaml = None
 
+_Loader = None
+if _yaml is not None:  # pragma: no cover
+    class _Loader(_yaml.SafeLoader):  # type: ignore[no-redef]
+        """Safe loading, but only true/false/yes/no are booleans: ON (Ontario), NO (Norway) and Off stay text
+        when written in capitals, matching the built-in reader."""
+
+    _Loader.yaml_implicit_resolvers = {k: [(tag, rx) for tag, rx in v if tag != "tag:yaml.org,2002:bool"]
+                                       for k, v in _yaml.SafeLoader.yaml_implicit_resolvers.items()}
+    _Loader.add_implicit_resolver("tag:yaml.org,2002:bool", re.compile(r"^(?:true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No)$"),
+                                  list("tTfFyYnN"))
+
 
 def load_file(path: str | Path, default: Any = None) -> Any:
     p = Path(path)
@@ -29,7 +40,7 @@ def load_file(path: str | Path, default: Any = None) -> Any:
 
 def loads(text: str, force_lite: bool = False) -> Any:
     if _yaml is not None and not force_lite:
-        return _yaml.safe_load(text)
+        return _yaml.load(text, Loader=_Loader)
     return _Parser(text).parse()
 
 
@@ -128,6 +139,8 @@ def _convert(s: str) -> Any:
     if s[0] in "[{":
         return _Flow(s).value()
     low = s.lower()
+    if s in ("NO", "ON", "OFF"):
+        return s  # Norway, Ontario: codes stay text
     if low in ("true", "yes"):
         return True
     if low in ("false", "no"):

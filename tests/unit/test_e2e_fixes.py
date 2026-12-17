@@ -79,3 +79,75 @@ def test_unready_pack_needs_you_not_ready_to_send():
     state = {k: True for k, *_ in ui.SETUP}
     state["doctor"] = False  # the one-minute step
     assert "1 minute of setup left" in ui.setup_guide(state, "step_by_step")
+
+
+# ---------------------------------------------------------------- pass 2 (live run fixes)
+
+def test_titles_lose_requisition_numbers():
+    from callback.sources.base import clean_title, make_row
+    assert clean_title("Clinical Laboratory Assistant - #2026-12232 (reqID)") == "Clinical Laboratory Assistant"
+    assert clean_title("Cook - REQ-004512") == "Cook"
+    assert clean_title("RN - 3 West") == "RN - 3 West"
+    assert make_row("x", company="A", title="Picker #12345", url="u")["title"] == "Picker"
+
+
+def test_one_place_entry_with_many_cities_and_title_variants_score():
+    from callback.score import _city_names
+    assert _city_names(["Ontario: Hamilton, Burlington", "Toronto, ON"]) == ["Hamilton", "Burlington", "Toronto"]
+    answers = {"places": {"countries": ["CA"], "regions_cities": ["Ontario: Hamilton, Brampton"], "modes": ["onsite"]}}
+    pol = effective_policy({}, {"families": [{"name": "mla", "titles": ["lab assistant"]}]}, answers, [])
+    job = {"title": "Clinical Laboratory Assistant", "company": "Co", "location": "Brampton, ON", "country": "CA",
+           "description": "", "url": "https://example.com/2"}
+    s, why, lane = score_job(job, pol)
+    assert s > 0 and lane and "Brampton" in lane
+
+
+def test_board_place_scope_and_regions_from_places(tmp_path, monkeypatch):
+    from callback.sources.boards import place_scope
+    assert place_scope("jobbank", "Hamilton, ON") == place_scope("jobbank", "Toronto, ON") == "ON"
+    assert place_scope("charityvillage", "Hamilton, ON") == ""
+    assert place_scope("findajob", "Salford") == "Salford"
+    h, calls = make({"jobbank.gc.ca/jobsearch/jobsearch": JOBBANK_LIST})
+    from callback.sources import _board_task
+    out: list = []
+    _board_task("jobbank", h, ["phlebotomist"], [{"center": "Hamilton, ON", "country": "CA"},
+                                                 {"center": "Toronto, ON", "country": "CA"}])(out)
+    assert len(calls) == 1
+    from callback import cli
+
+    class P:
+        answers = {"places": {"regions_cities": ["Ontario: Hamilton, Burlington"]}}
+        search = {"places": [{"center": "Seattle, WA"}]}
+    assert cli._regions(P()) == ["ON", "WA"]
+
+
+def test_yaml_keeps_province_and_country_codes_as_text():
+    from callback import yamlite
+    for lite in (True, False):
+        d = yamlite.loads("region: ON\ncountry: NO\nok: yes\nnight: no\n", force_lite=lite)
+        assert d == {"region": "ON", "country": "NO", "ok": True, "night": False}
+
+
+def test_claims_and_ats_accept_plural_forms():
+    from callback import ats
+    rec = Record(jobs=[Job(employer="Clinic", title="Lab Assistant", duties=["Specimen accessioning and labelling"])],
+                 lines=["Specimen accessioning and labelling"])
+    found = check("I labelled specimens every shift.", rec, posting="You will label specimens.")
+    assert not [f for f in found if f.rule == "posting_only"]
+    assert ats.has_term("specimens", "Specimen accessioning") and not ats.has_term("POS", "pos")
+
+
+def test_cover_rebuilt_from_edited_text_is_checked(tmp_path):
+    from callback.build import parts_from_text
+    parts = parts_from_text("Name\n\nDear Team,\n\nFirst para\ncontinued.\n\n- one\n- two\n\nLast.\n\nSincerely,\nName\n")
+    assert parts["salutation"] == "Dear Team," and parts["closing"] == "Sincerely,"
+    assert parts["blocks"] == [{"text": "First para continued."}, {"is_list": True, "items": ["one", "two"]}, {"text": "Last."}]
+
+
+def test_digest_counts_blank_answers_and_skips_roles_in_progress():
+    rows = [{"id": "1", "company": "A", "title": "T", "status": "ready"}]
+    text = notify.digest(rows, [{"id": "1", "fit_score": 7, "company": "A", "title": "T"},
+                                {"id": "2", "fit_score": 6, "company": "B", "title": "U"}],
+                         today=date(2026, 12, 16), blanks=["password manager"])
+    assert "1 new matches" in text and "| 2 | 6 | B | U |" in text and "| 1 | 7 |" not in text
+    assert "Setup answer left blank: password manager" in text and "1 waiting on you" in text

@@ -37,6 +37,18 @@ def province_of(place: str) -> str | None:
     return next((code for name, code in PROVINCES.items() if name in low), None)
 
 
+PLACE_IGNORED = ("charityvillage",)  # searched by words only
+
+
+def place_scope(name: str, place: str) -> str:
+    """What a board really searches by: Job Bank by province, word-only boards not by place at all."""
+    if name in PLACE_IGNORED:
+        return ""
+    if name == "jobbank":
+        return province_of(place) or place
+    return place
+
+
 def _remote_rows(rows: list[dict]) -> list[dict]:
     for r in rows:
         r["country"] = one_country(r.get("location") or "")
@@ -286,10 +298,10 @@ def fetch_board(name: str, http, term: str = "", place: str = "", country: str =
     if name == "jobbank":
         params = {"searchstring": term, "sort": "D"}
         prov = province_of(place)
-        if place:
-            params["locationstring"] = place
         if prov:
-            params["fprov"] = prov  # Job Bank ignores locationstring without a browser; the province filter works
+            params["fprov"] = prov  # Job Bank ignores the city without a browser session; the province filter works
+        elif place:
+            params["locationstring"] = place
         rows = parse_jobbank(http.get("https://www.jobbank.gc.ca/jobsearch/jobsearch", params=params).text)
         # Job Bank can ignore the place and answer nationwide; keep the person's province only.
         return [r for r in rows if f"({prov})" in r["location"]] if prov else rows

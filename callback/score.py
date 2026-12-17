@@ -253,7 +253,9 @@ def effective_policy(policy: dict, search: dict | None = None, answers: dict | N
             titles = [t for t in (f or {}).get("titles") or [] if t]
             own_titles += titles
             if titles:
-                fams.append({"name": f.get("name") or titles[0], "re": _words_re(titles), "pts": 10})
+                from .sources.families import variants
+                wide = list(dict.fromkeys(v for t in titles for v in variants(str(t))))  # lab <-> laboratory, aide <-> assistant
+                fams.append({"name": f.get("name") or titles[0], "re": _words_re(wide), "pts": 10})
             ex = [e for e in (f or {}).get("exclude") or [] if e]
             if ex:
                 sc["hard_exclude_title"] = "|".join(p for p in (sc.get("hard_exclude_title"), _phrases_re(ex)) if p)
@@ -271,9 +273,8 @@ def effective_policy(policy: dict, search: dict | None = None, answers: dict | N
         modes = [str(m).lower() for m in places.get("modes") or []]
         if isinstance(cities, str):
             cities = [cities]
-        for c in cities:
+        for c in _city_names(cities):
             core = re.sub(r"\b(metro|area|region|greater)\b", "", str(c), flags=re.I).strip(" ,")
-            core = core.split(",")[0].strip()
             if core:
                 lanes.append({"name": f"{core} on-site or hybrid", "re": rf"\b{re.escape(core)}\b",
                               "country": countries[0] if countries else None, "pts": 3})
@@ -328,6 +329,21 @@ def effective_policy(policy: dict, search: dict | None = None, answers: dict | N
 
 
 # ---------------------------------------------------------------- parts
+
+def _city_names(entries) -> list[str]:
+    """Place names from free text: "Hamilton, ON" -> Hamilton; "Ontario: Hamilton, Burlington" -> Hamilton, Burlington."""
+    out: list[str] = []
+    for e in entries or []:
+        text = str(e or "")
+        if ":" in text:
+            text = text.split(":", 1)[1]
+        parts = [x.strip() for x in re.split(r"[,;/]| and ", text) if x.strip()]
+        names = [x for x in parts if not re.fullmatch(r"[A-Z]{2,3}", x)]
+        for x in names or parts[:1]:
+            if x not in out:
+                out.append(x)
+    return out
+
 
 def _to_yearly(v, unit: str = "") -> float | None:
     """A pay figure as yearly. Hourly when the unit says so, or when the figure is too small to be a year's pay."""

@@ -200,9 +200,14 @@ def _board_task(key, http, terms, places):
 
     def run(out: list):
         board_places = [{}] if remote else places
+        done_scopes: set = set()
         for p in board_places:
             if home and _cc(p) and _cc(p) != home:
                 continue
+            scope = boards.place_scope(key, p.get("center") or "")
+            if scope in done_scopes:
+                continue  # this board answers the same for every place in that scope: one pass is enough
+            done_scopes.add(scope)
             for t in terms:
                 out += boards.fetch_board(key, http, t, p.get("center") or "", _cc(p))
     return run

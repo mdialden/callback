@@ -105,21 +105,25 @@ _HELP = {
 
 
 def digest(rows: list[dict], matches: list[dict] | None = None, replies: list[dict] | None = None,
-           today: date | None = None, follow_days: int = 7, guidance: str = "some_help") -> str:
-    """The daily digest as Markdown. guidance: step_by_step adds one plain line per section; just_do_it is terse."""
+           today: date | None = None, follow_days: int = 7, guidance: str = "some_help",
+           blanks: list[str] | None = None) -> str:
+    """The daily digest as Markdown. guidance: step_by_step adds one plain line per section; just_do_it is terse.
+    blanks: setup answers left for later (answers.yaml needs_you)."""
     today = today or date.today()
     step = guidance == "step_by_step"
     terse = guidance == "just_do_it"
-    m = matches or []
+    moved = {str(r.get("id")) for r in rows if r.get("status") not in ("found", "shortlisted", "", None)}
+    m = [x for x in matches or [] if str(x.get("id", "")) not in moved]  # already being worked on: not new
     good = [x for x in (replies or []) if x.get("kind") in POSITIVE]
     fu = due_follow_ups(rows, today, follow_days)
     cs = closing_soon(rows, today)
     needs = [r for r in rows if r.get("status") == "needs_you" or (r.get("needs_you") and r.get("status") not in
                                                                     ("rejected", "withdrawn", "closed"))]
+    blanks = [str(b) for b in blanks or [] if b]
     lines = [f"# Callback digest, {today.strftime('%A %d %B %Y')}", ""]
     if not terse:
         lines += [f"{len(m)} new matches, {len(good)} replies that need you, {len(fu)} follow-ups due, "
-                  f"{len(cs)} closing soon, {len(needs)} waiting on you.", ""]
+                  f"{len(cs)} closing soon, {len(needs) + len(blanks)} waiting on you.", ""]
 
     def section(title, key, body, empty):
         lines.extend([f"## {title}", ""])
@@ -139,7 +143,8 @@ def digest(rows: list[dict], matches: list[dict] | None = None, replies: list[di
     section("Closing soon", "closing",
             [f"- {r.get('company')}, {r.get('title')} (closes {r.get('closes_at', '')[:10]})" for r in cs], "None.")
     section("Needs you", "needs",
-            [f"- {r.get('company')}, {r.get('title')}: {r.get('needs_you') or 'open the tab and finish it'}" for r in needs],
+            [f"- {r.get('company')}, {r.get('title')}: {r.get('needs_you') or 'open the tab and finish it'}" for r in needs] +
+            [f"- Setup answer left blank: {b}" for b in blanks],
             "Nothing.")
     return "\n".join(lines).rstrip() + "\n"
 

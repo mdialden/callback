@@ -69,6 +69,26 @@ class Finding:
     message: str
 
 
+def _stem(w: str) -> str:
+    """A rough word stem, so plurals and -ed/-ing forms of a record word count as that word."""
+    for suf in ("ies", "ing", "ed", "es", "s"):
+        if len(w) > len(suf) + 3 and w.endswith(suf):
+            return w[: -len(suf)] + ("y" if suf == "ies" else "")
+    return w
+
+
+def _forms(w: str) -> set[str]:
+    """Simple other forms of a word: samples -> sample, boxes -> box, duties -> duty."""
+    out = {w}
+    if w.endswith("ies") and len(w) > 4:
+        out.add(w[:-3] + "y")
+    if w.endswith("es") and len(w) > 4:
+        out.add(w[:-2])
+    if w.endswith("s") and len(w) > 3:
+        out.add(w[:-1])
+    return out
+
+
 def tokens(s: str) -> list[str]:
     out = (t.strip(".") for t in re.split(r"[^a-z0-9+#%.]+", (s or "").lower()))
     return [t for t in out if t and t not in STOP and len(t) > 1]
@@ -326,7 +346,10 @@ def check(text: str, rec: Record, facts: dict | None = None, posting: str = "", 
     if posting:
         post_toks = set(tokens(posting))
         rec_toks = set(tokens(blob)) | set(tokens(extra_text)) | set(tokens(facts_blob))
+        rec_stems = {_stem(t) for t in rec_toks}
         for tok in sorted(set(tokens(text)) - rec_toks):
+            if (_forms(tok) | {_stem(tok)}) & (rec_toks | rec_stems):
+                continue  # specimens / specimen, labelled / labelling
             if tok in post_toks and not tok.isdigit() and len(tok) > 3 and tok not in COMMON and tok not in tokens(target_company):
                 out.append(Finding("posting_only", "error", tok, "word comes from the posting, not the record; remove it or ask"))
 

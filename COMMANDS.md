@@ -40,7 +40,7 @@ The slash commands run these for the mechanical work: `python3 -m callback <comm
 | /status | `status [--level ...]` (every open item with the exact next step: needs you, due, ready to send, approvals, setup left), `dashboard [--open]`, `digest [--print]` |
 | /search | `search [--broaden] [--tiers core,near,wide] [--min-kept N] [--only a,b] [--workers N] [--details N]`; `sources`; `employers build\|pull\|check [--csv me/employers.csv]` |
 | /score | `score [--limit N] [--show-dropped]` (writes selected.json, rejected.json, dropped.json) |
-| /tailor | `tailor <id> [--posting file] [--style classic\|modern\|compact] [--pages N] [--no-pdf]`; `ats <file> [--posting f] [--record me/record.md] [--pdf f] [--expect a,b] [--json]`; `ats --templates` |
+| /tailor | `tailor <id> [--posting file] [--style classic\|modern\|compact] [--pages N] [--no-pdf]`; `tailor <id> --cover-edited` (after editing cover.md: claims check again, remake cover files); `ats <file> [--posting f] [--record me/record.md] [--pdf f] [--expect a,b] [--json]`; `ats --templates` |
 | /portfolio | `proof [--no-pdf]` (rows with "Cleared for sharing: yes" only) |
 | /answers | `answers "<question>" [--kind] [--options "a\|b"] [--country] [--region] [--lane] [--company] [--pay] [--referrer]` |
 | /fill | `fill kit <id> [--route online\|email\|phone\|walk_in\|paper\|agency]`; `fill [run] [ids] [--max N] [--yes]` (L4); `fill status`; `fill refill`; `fill done <id>`; `fill accounts` |

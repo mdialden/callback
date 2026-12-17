@@ -317,6 +317,8 @@ def _forms(term: str) -> list[str]:
     for f in list(forms):
         if len(f) > 3 and not f.endswith("s"):
             forms.add(f + "s")
+        elif len(f) > 4 and f.endswith("s") and not f.endswith("ss") and f[-2:] != "us" and not f.isupper():
+            forms.add(f[:-1])  # "specimens" in a posting is "specimen" in a record
     return sorted(forms, key=len, reverse=True)
 
 

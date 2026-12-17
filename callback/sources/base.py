@@ -140,6 +140,18 @@ def normalize(row: dict, source: str | None = None) -> dict:
                     kind=known.get("kind") or "job", **r)
 
 
+REQ_TAIL = re.compile(r"\s*[-–|]?\s*(?:#|req(?:uisition)?\s*(?:id|#)?:?\s*)\s*[A-Z]{0,4}[-\d]{3,}[\w-]*\s*(?:\(req\s*id\))?\s*$"
+                      r"|\s*\(req\s*id\)\s*$", re.I)
+
+
+def clean_title(title: str | None) -> str:
+    """'Clinical Lab Assistant - #2026-12232 (reqID)' -> 'Clinical Lab Assistant'. Requisition numbers stay in req_id."""
+    t = re.sub(r"\s+", " ", title or "").strip()
+    for _ in range(2):
+        t = REQ_TAIL.sub("", t).strip(" -–|")
+    return t or re.sub(r"\s+", " ", title or "").strip()
+
+
 def make_row(source: str, *, company: str, title: str, url: str, location: str = "", apply_url: str | None = None,
              posted_at: Any = None, description: str = "", ats: str | None = None, remote: bool | None = None,
              country: str | None = None, req_id: Any = None, pay: str | None = None, kind: str = "job",
@@ -153,7 +165,7 @@ def make_row(source: str, *, company: str, title: str, url: str, location: str =
     row = {
         "source": source,
         "company": (company or "").strip(),
-        "title": re.sub(r"\s+", " ", title or "").strip(),
+        "title": clean_title(title),
         "location": location,
         "url": url or "",
         "apply_url": apply_url or url or "",

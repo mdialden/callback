@@ -577,12 +577,15 @@ def cover_parts(prof: Profile, plan: dict, job: dict, research_line: str = "") -
     why = ow.get("why_this_work") or ow.get("why") or ""
     proofs = []
     for i, j in enumerate(plan["jobs"][:2]):
-        for b in j["bullets"][: 2 if i == 0 else 1]:
+        for b in j["bullets"][: 3 if i == 0 else 2]:
             proofs.append((j, b))
     opening = f"I am applying for the {job.get('title')} role at {job.get('company')}."
     if why:
         opening += f" {str(why).strip()}"
     blocks: list[dict] = [{"text": opening}]
+    summary = str(getattr(prof.record, "summary", "") or "").strip().strip('"').strip()
+    if summary and summary.lower() not in opening.lower():
+        blocks.append({"text": summary if summary.endswith((".", "!", "?")) else summary + "."})
     groups: dict[tuple, list[str]] = {}
     for j, b in proofs:
         groups.setdefault((j["title"], j["employer"]), []).append(b)
@@ -595,6 +598,10 @@ def cover_parts(prof: Profile, plan: dict, job: dict, research_line: str = "") -
         blocks.append({"text": f"Of the skills in your posting, I have: {listed}.", "sourced": "skills"})
     if plan.get("certs"):
         blocks.append({"text": "I hold: " + "; ".join(cert_text(c) for c in plan["certs"][:4]) + ".", "sourced": "certifications"})
+    for label, key in (("What I am proudest of", "proudest_of"), ("How I work", "short_bio")):
+        val = str(ow.get(key) or "").strip()
+        if val:
+            blocks.append({"text": f"{label}: {val[0].upper() + val[1:]}" + ("" if val.endswith((".", "!", "?")) else ".")})
     if research_line:
         blocks.append({"text": research_line})
     start = (prof.answers.get("schedule") or {}).get("earliest_start")
@@ -862,6 +869,81 @@ def tailor(prof: Profile, job: dict, out_dir: Path, research_line: str = "", tod
               "headline_warnings": final_plan["headline_warnings"], "engine": fit["engine"]}
     (out_dir / "pack.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
     return result
+
+
+def parts_from_text(text: str) -> dict:
+    """Turn an edited cover.md back into template parts: greeting, paragraphs and bullet lists, closing."""
+    body = text[text.find("Dear"):] if "Dear" in text else text
+    lines = body.splitlines()
+    salutation = lines[0].strip() if lines else "Dear Hiring Team,"
+    closing, blocks, para, items = "Sincerely,", [], [], []
+
+    def flush():
+        nonlocal para, items
+        if para:
+            blocks.append({"text": " ".join(para)})
+        if items:
+            blocks.append({"is_list": True, "items": items})
+        para, items = [], []
+    for ln in lines[1:]:
+        t = ln.strip()
+        if re.match(r"^(sincerely|regards|kind regards|best regards|thank you),?$", t, re.I):
+            closing = t
+            break
+        if not t:
+            flush()
+        elif t.startswith(("- ", "* ")):
+            if para:
+                flush()
+            items.append(t[2:].strip())
+        else:
+            if items:
+                flush()
+            para.append(t)
+    flush()
+    return {"salutation": salutation, "blocks": blocks, "closing": closing}
+
+
+def rebuild_cover(prof: Profile, job: dict, out_dir: Path, today: date | None = None, make_pdf: bool = True) -> dict:
+    """After the cover letter text is edited in cover.md: check every claim again, then remake cover.txt, cover.html
+    and the PDFs from it. Returns {"errors": [...], "words": n, "pdf": bool}."""
+    out_dir = Path(out_dir)
+    text = (out_dir / "cover.md").read_text(encoding="utf-8")
+    pf = out_dir / "posting.txt"
+    posting = pf.read_text(encoding="utf-8") if pf.is_file() else ""
+    from . import yamlite as _y
+    said = (_y.dump(prof.answers) if prof.answers else "") + "\n" + " ".join(extra_tools(prof))
+    said += " " + " ".join(clean_name(c.get("issuer", "")) + " " + clean_name(c.get("name", "")) for c in prof.record.certs)
+    rf = out_dir / "research.md"
+    research = rf.read_text(encoding="utf-8") if rf.is_file() else ""
+    body = text.split("Dear", 1)[-1]
+    found = claims.check(body, prof.record, prof.facts, posting=posting, target_company=job.get("company", ""),
+                         cited=bool(research), today=today, extra_text=said, research=research)
+    found = [f for f in found if not (f.rule == "posting_only" and f.match in claims.tokens(f"{job.get('title')} {job.get('company')}"))]
+    errors = [f"{f.rule}: {f.match} ({f.message})" for f in found if f.severity == "error"]
+    words = len(re.findall(r"\b\w+\b", body))
+    (out_dir / "cover.txt").write_text(cover_paste_text(text), encoding="utf-8")
+    paper = paper_for(prof)
+    style = "classic"
+    pj = out_dir / "pack.json"
+    if pj.is_file():
+        try:
+            style = json.loads(pj.read_text()).get("style") or style
+        except ValueError:
+            pass
+    parts = parts_from_text(text)
+    (out_dir / "cover.html").write_text(cover_html(text, display_name(prof), prof, job, style, paper, parts, today), encoding="utf-8")
+    ok = False
+    if make_pdf and not errors:
+        ok, _ = html_to_pdf(out_dir / "cover.html", out_dir / "cover.pdf")
+        if ok:
+            first, last = (display_name(prof).split(" ", 1) + [""])[:2]
+            shutil.copy(out_dir / "cover.pdf", out_dir / f"{safe(first)}-{safe(last)}-Cover-{safe(job.get('company'))}.pdf")
+    elif errors:
+        for stale in list(out_dir.glob("*Cover*.pdf")) + [out_dir / "cover.pdf"]:
+            if stale.is_file():
+                stale.unlink()  # never leave an old PDF that no longer matches the text
+    return {"errors": errors, "words": words, "pdf": ok}
 
 
 # ---------------------------------------------------------------- template check

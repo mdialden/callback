@@ -16,6 +16,7 @@ The interview is in `blocks/` (or "Block scripts" below). This core must never b
 
 - No example answers: never "for example", "e.g.", "such as", sample values or suggested wording in a question. If stuck, ask a smaller question. Listing a setting's choices is fine.
 - Nothing invented; a missing fact becomes a question.
+- No emoji or warning symbols; write "Note:".
 - "Explain more" / "less detail" changes the level; confirm in one line.
 
 ## Pinned rules (repeat them in every state pack)

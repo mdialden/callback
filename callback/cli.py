@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -229,8 +230,27 @@ def _countries(prof) -> list[str]:
 
 
 def _regions(prof) -> list[str]:
+    """Province or state codes: as given, or read from the places the person named ("Hamilton, ON", "Ontario")."""
     pl = prof.answers.get("places") or {}
-    return [str(r) for r in (pl.get("states_or_provinces") or pl.get("regions") or []) if r]
+    given = [str(r) for r in (pl.get("states_or_provinces") or pl.get("regions") or []) if r]
+    if given:
+        return given
+    from .sources.base import US_STATES
+    from .sources.boards import province_of
+    texts = [str(c) for c in (pl.get("regions_cities") or []) if c] if isinstance(pl.get("regions_cities"), list) \
+        else [str(pl.get("regions_cities") or "")]
+    texts += [str((p or {}).get("center") or (p or {}).get("label") or "") for p in (prof.search or {}).get("places") or []
+              if isinstance(p, dict)]
+    out: list[str] = []
+    for t in texts:
+        for part in [t] + re.split(r"[:;]", t):
+            code = province_of(part.strip())
+            if not code:
+                m = re.search(r",\s*([A-Z]{2})\s*$", part.strip())
+                code = m.group(1) if m and m.group(1) in US_STATES else None
+            if code and code not in out:
+                out.append(code)
+    return out
 
 
 def load_country_pack(cc: str) -> dict:
@@ -515,6 +535,20 @@ def cmd_tailor(a) -> int:
         return 1
     if a.posting:
         job["description"] = Path(a.posting).read_text()
+    if a.cover_edited:
+        from .build import rebuild_cover
+        d = paths.me("packs", a.id)
+        if not (d / "cover.md").is_file():
+            out(f"No cover letter yet for #{a.id}. Run: python3 -m callback tailor {a.id}")
+            return 1
+        r = rebuild_cover(prof, job, d, make_pdf=not a.no_pdf)
+        if r["errors"]:
+            out("Not ready: these lines in cover.md are not backed by your record. Fix them, then run this again.")
+            for e in r["errors"]:
+                out(f"- {e}")
+            return 1
+        out(f"Cover letter remade from cover.md: {r['words']} words, claims check clean" + (", PDF made." if r["pdf"] else "."))
+        return 0
     if not job["description"] and job.get("url"):
         job["description"] = _fetch_posting(job)
         if job["description"]:
@@ -676,7 +710,7 @@ def cmd_digest(a) -> int:
     prof = _profile()
     fd = int((prof.answers.get("preferences") or {}).get("follow_up_days") or 7)
     text = notify.digest(open_tracker(prof.answers.get("tracker")).rows(), dashboard.latest_matches(),
-                         follow_days=fd, guidance=prof.guidance)
+                         follow_days=fd, guidance=prof.guidance, blanks=prof.answers.get("needs_you") or [])
     p = notify.write_digest(text)
     out(text if a.print else f"Digest: {p}")
     return 0
@@ -1034,6 +1068,7 @@ def build_parser() -> argparse.ArgumentParser:
     t.add_argument("--posting", help="file with the posting text")
     t.add_argument("--research", help="one cited line about the employer")
     t.add_argument("--no-pdf", action="store_true")
+    t.add_argument("--cover-edited", action="store_true", help="after editing packs/<id>/cover.md: check it again and remake the cover files")
     t.add_argument("--style", choices=["classic", "modern", "compact"])
     t.add_argument("--pages", type=int, help="most pages allowed (default from answers.yaml, else 1)")
     p["proof"].add_argument("--no-pdf", action="store_true")
