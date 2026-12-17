@@ -1,0 +1,33 @@
+id: finance-accounting
+name: Bookkeeping, accounting and finance support
+covers: [bookkeeper, accounts payable clerk, accounts receivable clerk, payroll administrator, accounting clerk, junior accountant, billing specialist, collections, bank teller]
+title_families:
+  - {name: bookkeeping, titles: [bookkeeper, full charge bookkeeper, accounting clerk, accounting assistant, finance assistant]}
+  - {name: ap-ar, titles: [accounts payable clerk, accounts receivable clerk, AP specialist, AR specialist, billing specialist, billing clerk, collections specialist, credit and collections]}
+  - {name: payroll, titles: [payroll administrator, payroll clerk, payroll specialist, payroll and benefits administrator]}
+  - {name: accountant, titles: [junior accountant, staff accountant, accounting technician, financial analyst]}
+  - {name: banking, titles: [bank teller, member service representative, financial services representative]}
+exclude_titles: [chief financial officer, controller, audit partner, actuary, investment banker]
+level_signals:
+  entry: [clerk, assistant, junior, entry level]
+  experienced: [specialist, full charge, intermediate, staff]
+  lead: [senior, supervisor, manager, lead]
+keyword_weights: {quickbooks: 2, xero: 2, sage: 1, excel: 2, accounts payable: 2, accounts receivable: 2, payroll: 2, reconciliation: 2, month end: 2, gst: 1, sales tax: 1, sap: 1, netsuite: 1}
+licences:
+  - {name: "Payroll certification (PCP, CPP, FPC)", where: varies, required_for: some payroll roles, re: '\b(pcp|cpp|fpc|payroll compliance practitioner|certified payroll)\b'}
+  - {name: "Accounting designation or progress (CPA, ACCA, CMA, enrolled)", where: varies, required_for: accountant roles, re: '\b(cpa|acca|cma|chartered accountant)\b'}
+  - {name: Bookkeeping certificate, where: varies, required_for: some bookkeeping roles, re: '\bbookkeeping (certificate|certification)\b'}
+  - {name: Credit and background check, where: varies, required_for: banking and payroll, re: '\b(credit|background) check\b'}
+screening_questions:
+  - {key: software_years, ask: "Which accounting and payroll software have you used, for how many years each?", match: '\b(quickbooks|xero|sage|netsuite|sap|adp|ceridian|dayforce)\b'}
+  - {key: month_end, ask: "Have you done month-end close or reconciliations on your own?", match: '\b(month[- ]end|reconcil\w*)\b'}
+  - {key: volume, ask: "About how many invoices or employees did you process, and where does that number come from?", match: '\b(invoices|employees|transactions) (per|a) (month|week|pay period)\b'}
+  - {key: designation_status, ask: "Are you working toward an accounting designation? Which level?", match: '\b(cpa|acca|designation)\b'}
+  - {key: excel_level, ask: "Which Excel features do you use: lookups, pivot tables, macros?", match: '\b(excel|vlookup|xlookup|pivot)\b'}
+physical: []
+physical_notes: [desk work at a computer]
+schedule_norms: [office hours, longer hours at month end and year end, hybrid common]
+proof_formats: [certificates, software certifications, references, a work sample with numbers removed]
+channels: [company careers sites, accounting firms, staffing agencies for finance, banks and credit unions, government job banks, LinkedIn, Indeed]
+interview_topics: [accuracy, a reconciliation that did not balance, confidentiality, deadlines, software]
+resume_notes: [software per job, volumes only with a source, designation status stated exactly]

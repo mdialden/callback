@@ -1,33 +1,37 @@
 id: healthcare-lab
 name: Medical laboratory support
-covers: [medical laboratory assistant, lab assistant, phlebotomist, specimen processor, accessioning, lab clerk]
+covers: [medical laboratory assistant, lab assistant, phlebotomist, specimen processor, accessioning, lab clerk, ECG technician]
 title_families:
-  - {name: mla, titles: [medical laboratory assistant, medical lab assistant, MLA, laboratory assistant]}
-  - {name: phlebotomy, titles: [phlebotomist, phlebotomy technician, specimen collector, patient service technician]}
-  - {name: processing, titles: [specimen processor, accessioning technician, lab processing assistant, central processing]}
-  - {name: clerical, titles: [laboratory clerk, lab reception, patient registration]}
-exclude_titles: [technologist, medical laboratory scientist, research associate, veterinary, dental]
+  - {name: mla, titles: [medical laboratory assistant, medical lab assistant, MLA, laboratory assistant, lab assistant]}
+  - {name: phlebotomy, titles: [phlebotomist, phlebotomy technician, specimen collector, patient service technician, lab collector]}
+  - {name: processing, titles: [specimen processor, accessioning technician, lab processing assistant, central processing, specimen accessioner]}
+  - {name: ecg, titles: [ECG technician, EKG technician, cardiology technician assistant]}
+  - {name: clerical, titles: [laboratory clerk, lab reception, patient registration, lab aide]}
+exclude_titles: [technologist, medical laboratory scientist, clinical laboratory scientist, research associate, veterinary, dental assistant, pathologist, histotechnologist, cytotechnologist]
 level_signals:
-  entry: [assistant, clerk, casual, entry, new graduate]
-  experienced: [experienced, senior assistant]
-  lead: [lead, supervisor, coordinator]
-keyword_weights: {venipuncture: 3, phlebotomy: 3, specimen: 2, accessioning: 2, ecg: 2, centrifuge: 1, urinalysis: 1, infection control: 2, lis: 1, patient identification: 2, capillary: 1, pediatric draws: 1}
+  entry: [assistant, clerk, casual, entry, new graduate, trainee]
+  experienced: [experienced, senior assistant, level 2, ii]
+  lead: [lead, supervisor, coordinator, charge]
+keyword_weights: {venipuncture: 3, phlebotomy: 3, specimen: 2, accessioning: 2, ecg: 2, centrifuge: 1, urinalysis: 1, infection control: 2, lis: 1, patient identification: 2, capillary: 1, pediatric: 1, cpr: 1, bls: 1}
 licences:
-  - {name: MLA or lab assistant certificate, where: CA, required_for: most MLA roles}
-  - {name: Phlebotomy certification (state or national), where: US, required_for: phlebotomy roles in some states}
-  - {name: Professional society membership (for example a provincial lab society), where: CA, required_for: some employers}
-  - {name: CPR or BLS, where: all, required_for: many roles}
-  - {name: Immunization record, where: all, required_for: hospital roles}
+  - {name: MLA or lab assistant certificate, where: CA, required_for: most MLA roles, re: '\b(mla|medical lab(oratory)? assistant) (certificate|certification|diploma)\b'}
+  - {name: Phlebotomy certification, where: US, required_for: phlebotomy roles in some states, re: '\b(cpt|phlebotomy (technician )?certif\w*|nha|ascp)\b'}
+  - {name: Professional society membership, where: CA, required_for: some employers, re: '\b(csmls|bcsla|society (membership|member))\b'}
+  - {name: CPR or BLS, where: all, required_for: many roles, re: '\b(cpr|bls|basic life support)\b'}
+  - {name: Immunization record, where: all, required_for: hospital roles, re: '\b(immuni[sz]ation|vaccination) (record|status|history)\b'}
 screening_questions:
-  - {key: draws_completed, ask: "About how many blood draws have you done, and on which patient groups?"}
-  - {key: practicum, ask: "Where did you do your practicum, and for how long?"}
-  - {key: ecg, ask: "Have you done ECGs? Holter hook-ups?"}
-  - {key: lis, ask: "Which lab information systems have you used?"}
-  - {key: immunizations, ask: "Are your immunizations up to date, and can you show a record?"}
-  - {key: casual_ok, ask: "Will you accept casual or on-call positions?"}
+  - {key: draws_completed, ask: "About how many blood draws have you done, and on which patient groups?", match: '\b(how many|number of) (blood )?(draws|venipunctures|collections)\b'}
+  - {key: pediatric_draws, ask: "Have you drawn blood from children or infants?", match: '\b(pediatric|paediatric|infant|children)\b.*\b(draw|collect|venipuncture)'}
+  - {key: practicum, ask: "Where did you do your practicum, and for how long?", match: '\b(practicum|clinical placement)\b'}
+  - {key: ecg, ask: "Have you done ECGs? Holter hook-ups?", match: '\b(ecg|ekg|holter)\b'}
+  - {key: lis, ask: "Which lab information systems have you used?", match: '\b(lis|lab(oratory)? information system)\b'}
+  - {key: immunizations, ask: "Are your immunizations up to date, and can you show a record?", match: '\b(immuni[sz]ation|vaccinat\w*)\b'}
+  - {key: casual_ok, ask: "Will you accept casual or on-call positions?", match: '\b(casual|relief|on-?call) (position|role|work|basis)\b'}
+  - {key: drive_between_sites, ask: "Can you travel between collection sites during a shift?", match: '\b(travel|rotate) (between|to) (sites|locations|clinics)\b'}
 physical: [standing_hours, body_fluids_biohazards, chemicals, lift_limit, own_ppe_uniform]
+physical_notes: [standing or walking most of a shift, contact with blood and body fluids, lifting specimen boxes up to about 25 lb or 10 kg]
 schedule_norms: [casual and on-call starts are common, early morning draws, weekends and holidays at hospitals, rotating shifts]
 proof_formats: [certificate, practicum evaluation, reference from supervisor, immunization record, CPR card]
 channels: [health authority careers sites, private lab chains, hospital job portals, government job banks, Indeed, college job boards, professional society job boards]
-interview_topics: [patient identification, infection control, difficult draws, handling an upset patient, specimen labelling errors]
+interview_topics: [patient identification, infection control, difficult draws, handling an upset or fainting patient, specimen labelling errors]
 resume_notes: [certificate and practicum near the top, list procedures done, include casual availability]

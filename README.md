@@ -1,6 +1,6 @@
 # Callback
 
-A job search system you link to your AI (Claude Code, Codex, Gemini, Cursor, or a Claude.ai, ChatGPT or Gemini project). It runs the whole search with you, for any kind of work, and you press Submit.
+Fork or link this repo to your AI, say "start", and it runs your whole job search with you. Any kind of work: trades, care, retail, warehouse, driving, public sector, office, tech, a first job or a new country. It works in Claude Code, Codex, Gemini CLI, Antigravity, Cursor, or a Claude.ai, ChatGPT or Gemini project. You press Submit.
 
 ## What it does
 
@@ -22,38 +22,42 @@ Get your own private copy first: on GitHub press **Use this template**, then **C
 
 | Your tool | One line |
 |---|---|
-| Claude Code (desktop, terminal or web) | Open your copy and say "start". The `/` commands are already in `.claude/`. Your files go in `me/`. |
-| Codex CLI or Codex cloud | Open your copy and say "start". It reads `AGENTS.md`. |
-| Gemini CLI or Antigravity | Open your copy and say "start". It reads `GEMINI.md`. |
-| Cursor, Windsurf, Aider | Open the folder and say "start" in the agent chat. It reads `AGENTS.md`. |
-| Claude.ai | Make a Project, add your repo with the GitHub integration, paste `adapters/claude-ai/PROJECT-INSTRUCTIONS.md`, say "start". Your files go in project files or an artifact. |
-| ChatGPT | Make a Project, connect GitHub and pick your repo (or upload the files), paste `adapters/chatgpt/INSTRUCTIONS.md`, say "start". Your files go in project files or a canvas. |
-| Gemini app | Make a Gem from `adapters/gemini/`, add the repo files, say "start". Your files go in a Google Doc or Sheet. |
-| Any other chat, phone | Last resort: sign in (a free account is enough), paste `ONBOARDING.md`, and keep the state pack it prints after each block. See `adapters/plain-chat/COPY-PASTE.md`. |
+| Claude Code | `git clone <your copy> && cd callback && claude "start"` (the `/` commands are already in `.claude/`) |
+| Codex CLI | `git clone <your copy> && cd callback && codex "start"` (reads `AGENTS.md`) |
+| Gemini CLI or Antigravity | `git clone <your copy> && cd callback && gemini "start"`, or open the folder in Antigravity and say "start" (reads `GEMINI.md`) |
+| Cursor, Windsurf, Aider | Open your copy as a folder and say "start" in the agent chat (reads `AGENTS.md`) |
+| Claude.ai | Project -> add your repo with the GitHub integration -> paste `adapters/claude-ai/PROJECT-INSTRUCTIONS.md` -> "start" |
+| ChatGPT | Project -> connect GitHub and pick your repo (or upload the files) -> paste `adapters/chatgpt/INSTRUCTIONS.md` -> "start" |
+| Gemini app | New Gem from `adapters/gemini/` -> add the repo files -> "start" |
+| Any other chat, phone | Sign in, paste `ONBOARDING.md`, keep the state pack it prints after each block (`adapters/plain-chat/COPY-PASTE.md`) |
 
-Where it can write files, it saves after every step to `me/` (record, answers, policy, tracker, progress, packs with resume and cover files) and reads them back at the start of every command and session, so nothing drifts and nothing is lost.
+Where it can write files, it saves after every step to `me/` (`record.md`, `answers.yaml`, `policy.yaml`, `search.yaml`, `facts.yaml`, the tracker, progress, and a pack per role with resume and cover files). The engine reads exactly these files and reads them back at the start of every command and session, so nothing drifts and nothing is lost.
 
 It begins by asking how comfortable you are with tech, then shows a capability card: what it can do in your tool, every command, and which ones need your permission. Then it starts the setup interview, about 25 minutes.
 
 ## The engine (when your AI can run code)
 
 `python3 -m callback <command>` (or `scripts/cb <command>`) does the mechanical work; the slash commands call it and fall
-back to the playbooks when code cannot run. Python 3.9+, standard library only. Optional: `pip install pyyaml pytest`,
-`python-jobspy` (Indeed, LinkedIn, Glassdoor), Chrome or Edge (PDFs and tab filling), `pdftotext` (PDF read-back).
+back to the playbooks when code cannot run. Python 3.9+, standard library only. Every command has `--help`. Optional:
+`pip install pyyaml pytest`, `python-jobspy` (Indeed, LinkedIn, Glassdoor, Google), `weasyprint` or Chrome/Edge (PDFs),
+Chrome (tab filling), `pdftotext` or `pypdf` (PDF read-back), free keys for Adzuna, Jooble and USAJOBS.
 
 | Command | Does |
 |---|---|
-| `init`, `doctor` | Make `me/`; check what works on this computer |
-| `search`, `score` | Public job APIs and boards (polite, capped, blocked hosts never retried) -> scored, picked, tracked |
-| `tailor <#>` | Resume + cover letter from your record only; claims table; PDF; ATS gate. Not "ready" unless every check passes |
-| `track`, `status`, `dashboard`, `digest` | Tracker (CSV or SQLite), status tables, `me/dashboard.html`, `me/digest/<date>.md` |
-| `fill` | Opens ready applications in a separate browser profile and fills them. Never presses Submit, never ticks consent boxes, stops at bot checks |
-| `inbox`, `replies` | Reads job email read-only (IMAP, Gmail API or .eml files): confirmations become proof, replies sorted, login codes found |
-| `notify`, `schedule`, `daily` | Your own phone or email; a daily timer (launchd, cron, Task Scheduler) with a kill switch (`schedule stop`) |
-| `outreach` | Drafts by default; sends only what you approved, capped and spaced minutes apart |
-| `interview`, `offer`, `network`, `pace`, `measure` | Interview sheet, offer table, network list, weekly pace, reply rates |
+| `init`, `doctor`, `packs`, `sources` | Make `me/`; check what works here; list profession packs; list sources for your countries and places to check by hand |
+| `search [--broaden]` | 20 employer job systems, 20 named boards and any careers, agency or union page; title families widened step by step (polite, cached, blocked sites never retried) |
+| `employers build\|pull\|check` | Your own employer list: find each employer's job system, read its openings, flag dead boards |
+| `score` | Profession-pack scoring, deal breakers, pay floors, caps, 2 per employer in 30 days; picked and passed-over lists with reasons |
+| `tailor <#>`, `proof`, `ats` | Resume (3 one-column templates, one-page fit) and cover letter from your record only; claims table; PDF; ATS gate with PDF read-back. Proof-of-work page |
+| `answers` | Screening questions from your answer bank and the pack; consents, bot checks and judgement calls go to you |
+| `fill` | Apply sheet and route kit (online, email, phone, walk-in, paper, agency); or filled browser tabs (L4). Never presses Submit or ticks consent boxes; stops at bot checks |
+| `track`, `status`, `dashboard`, `digest` | Tracker (CSV, SQLite, Excel; sync to Sheets, Notion, Airtable), proof-based verification, status, `me/dashboard.html` |
+| `inbox`, `replies` | Job email read-only (IMAP, Gmail API or .eml): confirmations become proof, replies sorted with next steps, login codes, reply drafts |
+| `notify`, `schedule`, `daily` | Alerts to your own phone or email; daily timers (launchd, systemd, cron, Task Scheduler) with a kill switch |
+| `outreach` | Drafts by default; sends only what you approved, capped, spaced, weekday hours |
+| `interview`, `offer`, `network`, `pace`, `measure` | Interview pack, offer comparison and counter draft, referral asks, weekly pace, reply rates |
 
-Tests: `python3 tests/check.py` (runs the unit tests in `tests/unit` when pytest is installed).
+Full list: `COMMANDS.md`. Tests: `python3 -m pytest -q tests/unit` and `python3 tests/check.py`.
 
 ## Permissions
 
@@ -89,8 +93,9 @@ Click Submit or Send for you, accept legal terms for you, solve CAPTCHAs, invent
 | packs/ | Profession and country packs (data, easy to add to) |
 | adapters/ | Setup for Claude Code, ChatGPT, Gemini, Claude.ai, plain chat and other agents |
 | examples/ | Synthetic people, for testing |
-| scripts/ | Optional speed-ups (later phases) |
-| tests/ | Repo checks |
+| callback/ | The engine (`python3 -m callback`) |
+| scripts/ | `cb`, `init_me.py`, `ats_check.py`, `build_adapters.py` |
+| tests/ | Repo checks and unit tests |
 
 Your own data goes in `me/` (gitignored) or wherever you choose. The repo itself never holds personal details.
 

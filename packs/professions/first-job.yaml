@@ -1,0 +1,33 @@
+id: first-job
+name: First job, students and career starters
+covers: [first job, student job, summer job, part-time job, entry level, returning to work, youth employment, co-op and internship]
+title_families:
+  - {name: food-retail, titles: [crew member, team member, cashier, sales associate, barista, host, dishwasher, stock associate, grocery clerk]}
+  - {name: recreation, titles: [lifeguard, camp counsellor, recreation leader, swim instructor, sports coach assistant, day camp leader]}
+  - {name: general-labour, titles: [general labourer, warehouse associate, landscaping labourer, mover, farm worker, packer]}
+  - {name: office-entry, titles: [office assistant, receptionist, data entry clerk, administrative assistant, mail clerk]}
+  - {name: student-programs, titles: [summer student, student assistant, co-op student, intern, junior associate, apprentice]}
+exclude_titles: [manager, senior, supervisor, director, commission only, door to door, independent contractor]
+level_signals:
+  entry: [no experience, entry level, student, junior, trainee, will train, summer]
+  experienced: [experienced, senior]
+  lead: [supervisor, lead, manager]
+keyword_weights: {no experience: 2, will train: 2, customer service: 1, teamwork: 1, first aid: 1, food safe: 1, cash handling: 1, bilingual: 1}
+licences:
+  - {name: Work permit for minors or youth employment form, where: varies, required_for: workers under the local age limit, re: '\b(work permit|working papers|youth employment (certificate|form))\b'}
+  - {name: Lifeguard or swim instructor certificate, where: varies, required_for: aquatics, re: '\b(lifeguard|nls|national lifeguard|bronze cross|wsi|swim instructor) (certif\w*|award)?\b'}
+  - {name: First aid, where: all, required_for: camps and recreation, re: '\bfirst aid\b'}
+  - {name: Food handler certificate, where: varies, required_for: food service, re: '\bfood (handler|safe)\b'}
+screening_questions:
+  - {key: school_schedule, ask: "Which days and hours can you work around school?", match: '\b(school|class) (schedule|hours)\b|\bavailability\b'}
+  - {key: volunteer, ask: "Which volunteer work, clubs, teams or chores at home show you are reliable?", match: '\b(volunteer|clubs?|teams?|extracurricular)\b'}
+  - {key: student_status, ask: "Are you a student now, and will you return to school in the fall?", match: '\b(returning (to )?(school|studies)|full[- ]time student|enrolled)\b'}
+  - {key: transport_to_work, ask: "How will you get to work, and how long can the trip be?", match: '\b(transportation|get to work|commute)\b'}
+  - {key: references_first, ask: "Who can speak for you: a teacher, coach, volunteer lead or neighbour you worked for?", match: '\breferences?\b'}
+physical: [standing_hours, lift_limit]
+physical_notes: [standing for a full shift, lifting boxes, outdoor work for camps and landscaping]
+schedule_norms: [after school, weekends, summer, part-time]
+proof_formats: [references from teachers or coaches, volunteer letters, certificates, school awards]
+channels: [youth employment centres, summer student programs, school career centres, municipal recreation jobs, walk-in with resume, Indeed, government job banks, hiring events]
+interview_topics: [why this job, school and work balance, a time you were responsible, teamwork, availability]
+resume_notes: [skills and volunteer work in place of job history, availability near the top, one page]

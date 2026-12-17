@@ -7,6 +7,9 @@ selection:
   max_per_employer_30d: 2
   daily_cap:
   reselect_days: 14
+  tier_a_per_day:
+
+conflict_employers: []    # employers never picked (facts.yaml employer_conflicts are added)
 
 blocklist:
   employers: []
@@ -19,6 +22,10 @@ employer_conflict:
   rule:
 
 scoring:                  # points; the total is scaled to 0-10
+  hard_exclude_title:     # regular expression; a match is dropped
+  pack_family_pts: 7      # title families from the profession pack (your own families score 10)
+  missing_licence_pts: -2
+  ats_bonus: {}           # e.g. greenhouse: 1
   title_families: []      # each: {name: , re: , pts: }
   adjacent_title: {re: , pts: }
   level:
@@ -26,14 +33,22 @@ scoring:                  # points; the total is scaled to 0-10
     over_level: {re: , pts: }
   years:
     have:
+    sweet_spot: []        # [min, max] years asked
+    sweet_spot_pts:
     over_ask_penalty_per_year:
+    drop_over_by:
   must_have_skills: {}    # skill or ticket: pts
   skill_cap:
   lanes: []               # each: {name: , country: , re: , pts: , address_label: , pay_region: }
   off_lane: drop          # drop | penalize
-  schedule_fit: {pts: }
+  off_lane_pts:
+  schedule_fit: {conflict_pts: -2, on_conflict: penalize}   # penalize | drop
   pay:
     below_floor: drop
+    floors: {}            # per currency, e.g. CAD: , USD:
+    by_lane: {}
+    below_pts:
+    target:
     at_or_above_target_pts:
   recency:
     - {max_hours: 72, pts: }
@@ -43,7 +58,9 @@ scoring:                  # points; the total is scaled to 0-10
 outreach:
   daily_caps: {}          # per platform and message type
   gap_minutes: [8, 25]
-  hours:
+  hours: "09:00-17:00"
+  days: [mon, tue, wed, thu, fri]
+  timezone:
   kill_switch_file: me/OUTREACH-OFF
 
 measure:

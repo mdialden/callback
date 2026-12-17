@@ -1,0 +1,34 @@
+id: security
+name: Security and loss prevention
+covers: [security guard, security officer, concierge security, loss prevention officer, patrol officer, event security, alarm response, door supervisor]
+title_families:
+  - {name: guard, titles: [security guard, security officer, unarmed security officer, site security, access control officer, gatehouse officer]}
+  - {name: mobile, titles: [mobile patrol officer, patrol officer, alarm response officer, mobile security]}
+  - {name: concierge, titles: [concierge security, front desk security, lobby attendant]}
+  - {name: loss-prevention, titles: [loss prevention officer, loss prevention associate, store detective, asset protection associate]}
+  - {name: events, titles: [event security, crowd control, door supervisor, bouncer]}
+  - {name: lead, titles: [security supervisor, site supervisor, shift lead]}
+exclude_titles: [cybersecurity, security engineer, security analyst, information security, armed, police officer]
+level_signals:
+  entry: [officer, guard, no experience, trainee]
+  experienced: [experienced, licensed, level 2]
+  lead: [supervisor, lead, manager]
+keyword_weights: {security licence: 3, guard card: 3, first aid: 2, cpr: 1, report writing: 2, access control: 2, cctv: 2, patrol: 1, de-escalation: 2, sia: 2}
+licences:
+  - {name: "Security worker licence (provincial licence, state guard card, SIA licence)", where: varies, required_for: all guard roles, re: '\b(security (worker |guard )?licen[cs]e|guard card|bsis|sia licen[cs]e|security licen[cs]e)\b'}
+  - {name: First aid and CPR, where: all, required_for: many sites, re: '\b(first aid|cpr)\b'}
+  - {name: Driver's licence, where: all, required_for: mobile patrol, re: '\bdriver.?s licen[cs]e\b'}
+  - {name: Clean criminal record, where: all, required_for: licensing, re: '\b(criminal record|background) check\b'}
+screening_questions:
+  - {key: security_licence, ask: "Do you hold a security licence? Its number, where issued and expiry?", match: '\b(security|guard) (licen[cs]e|card)\b|\bsia\b'}
+  - {key: site_types, ask: "Which kinds of sites have you worked: retail, residential, construction, hospital, events?", match: '\b(retail|residential|construction|hospital|event|corporate) (sites?|security)\b'}
+  - {key: report_writing, ask: "Have you written incident reports?", match: '\b(incident reports?|report writing)\b'}
+  - {key: use_of_force, ask: "Have you had de-escalation or use-of-force training?", match: '\b(de-?escalation|use of force|non-?violent crisis)\b'}
+  - {key: patrol_vehicle, ask: "Can you drive a patrol vehicle?", match: '\bpatrol (vehicle|car)\b'}
+physical: [standing_hours, outdoors_heat_cold, own_ppe_uniform]
+physical_notes: [standing or walking patrols for a full shift, outdoor posts in all weather, stairs]
+schedule_norms: [nights, weekends, holidays, 12-hour shifts, on-call relief]
+proof_formats: [licence copy, training certificates, references from site supervisors]
+channels: [security company careers sites, hospitals and campuses, property managers, event companies, Indeed, government job banks]
+interview_topics: [handling a confrontation, writing a report, staying alert on nights, following post orders]
+resume_notes: [licence number and expiry near the top, sites worked, training]

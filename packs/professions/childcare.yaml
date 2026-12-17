@@ -1,0 +1,33 @@
+id: childcare
+name: Childcare and early years
+covers: [early childhood educator, childcare worker, preschool teacher, nanny, daycare assistant, before and after school care, camp counsellor, youth worker]
+title_families:
+  - {name: ece, titles: [early childhood educator, ECE, early childhood assistant, infant toddler educator, preschool teacher, kindergarten assistant]}
+  - {name: childcare, titles: [childcare worker, child care assistant, daycare assistant, daycare teacher, child care provider, responsible adult]}
+  - {name: school-age, titles: [before and after school care, school age care, out of school care, recreation leader, camp counsellor, youth worker, youth leader]}
+  - {name: in-home, titles: [nanny, babysitter, au pair, mother's helper, family caregiver]}
+  - {name: lead, titles: [lead educator, program supervisor, centre supervisor, daycare manager]}
+exclude_titles: [teacher on call, principal, social worker, child psychologist]
+level_signals:
+  entry: [assistant, helper, responsible adult, no experience, camp]
+  experienced: [educator, certified, licensed]
+  lead: [lead, supervisor, manager, director]
+keyword_weights: {ece certificate: 3, infant toddler: 2, special needs: 2, first aid: 2, child cpr: 2, emergent curriculum: 1, documentation: 1, food safe: 1, behaviour guidance: 2}
+licences:
+  - {name: "Early childhood educator certificate or registration", where: varies, required_for: ECE roles, re: '\b(ece|early childhood educat\w*) (certificate|certification|licen[cs]e|registration|diploma)\b|\bcda credential\b'}
+  - {name: Criminal record or vulnerable sector check, where: all, required_for: all roles, re: '\b(vulnerable sector|criminal record|background|child abuse registry) check\b'}
+  - {name: First aid with child and infant CPR, where: all, required_for: all roles, re: '\b(first aid|cpr)\b'}
+  - {name: Food safe, where: varies, required_for: some centres, re: '\bfood ?safe|food handler'}
+screening_questions:
+  - {key: ece_status, ask: "Are you certified or registered as an early childhood educator, and at which level?", match: '\b(ece|early childhood)\b'}
+  - {key: age_groups, ask: "Which age groups have you cared for?", match: '\b(infants?|toddlers?|preschool|school[- ]age)\b'}
+  - {key: special_needs, ask: "Have you supported children with extra support needs?", match: '\b(special needs|extra support|additional needs|inclusion)\b'}
+  - {key: references_childcare, ask: "Which of your references saw you care for children?", match: '\breferences?\b.*\bchild'}
+  - {key: immunizations, ask: "Are your immunizations up to date?", match: '\bimmuni[sz]ation|vaccin'}
+physical: [lift_limit, standing_hours, outdoors_heat_cold, body_fluids_biohazards]
+physical_notes: [lifting children up to about 40 lb, sitting on the floor and getting up often, outdoor play in all weather, diaper changes]
+schedule_norms: [early mornings, split shifts in school-age care, summer camps, part-time common]
+proof_formats: [certificate, practicum report, references from families or supervisors, first aid card]
+channels: [licensed childcare centres, school districts, community centres and YMCAs, nanny agencies, government job banks, Indeed, community boards]
+interview_topics: [child safety, guiding behaviour, working with parents, a hard day, a planned activity]
+resume_notes: [certificates and checks first, age groups and settings]

@@ -17,3 +17,6 @@ channels:
   education: [Teaching Vacancies (gov.uk), TES]
 notes:
   - NHS and civil service forms use supporting statements against the person specification.
+sources:                 # read automatically by search when search.yaml chooses no channels
+  general_boards: [indeed, linkedin, google, adzuna]
+  government_banks: [findajob, nhsjobs]

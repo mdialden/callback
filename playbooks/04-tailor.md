@@ -7,9 +7,11 @@ A one-page resume (two pages only where the field or country expects a CV) and a
 - `record.md`, `facts.yaml`, `answers.yaml` (written answers in their own words).
 - The posting text.
 - Research brief from /research, if done.
-- `templates/resume.html`, `templates/cover.md`, country pack (CV vs resume norms, photo and date-of-birth norms).
+- `templates/resume/*.html`, `templates/cover-letter.html`, `templates/resume.html` (hand-fill guide), `templates/cover.md`, country pack (CV vs resume norms, photo and date-of-birth norms).
 
 ## Steps
+**Engine.** `python3 -m callback tailor <id>` writes `me/packs/<id>/`: `resume.html` and `.pdf` (templates `templates/resume/classic|modern|compact.html`, one-page fit), `cover.md`, `cover.txt`, `cover.html` (`templates/cover-letter.html`), `claims.md` and `ats.txt`, and fails if a line has no source in the record or the ATS gate fails. `--style` and `--pages` override the person's preferences. If Python cannot run here, do the steps below by hand; the result is the same files.
+
 0. **Source of truth.** Build only from the latest state pack printed in this chat (or the saved files). If no pack is in view, ask the person to paste it. Never rebuild facts from memory of the conversation.
 1. **Pull the must-haves** from the posting: required skills, tickets, years, tools, schedule. List them.
 2. **Map** each must-have to a fact in the record. Mark covered, partly covered, or missing. Missing items are never added; they are listed as "missing, not added".
@@ -54,7 +56,7 @@ Also check, and fix if found: dates in a parseable form (Mon YYYY to Mon YYYY, o
 
 **Part 3. Keyword coverage.** List the posting's must-have terms as covered, rephrased (a synonym the parser may miss), or missing. For rephrased terms, use the posting's word where a true fact backs it. For missing terms, never add them: tell the person what is missing and whether /record could close the gap. Report coverage as a percentage of must-haves.
 
-The stdlib checker for parts 1 to 3 is `scripts/ats_check.py` (a later phase finishes it). Until then the AI runs the checks by hand from this list and shows the result table.
+The stdlib checker for parts 1 to 3 is `scripts/ats_check.py`: `python3 scripts/ats_check.py me/packs/<id>/resume.html --pdf me/packs/<id>/resume.pdf --posting posting.txt --record me/record.md`. `python3 -m callback tailor` runs the PDF build, one-page fit and this gate for every pack. With no Python, the AI runs the checks by hand from this list and shows the result table.
 
 ## Outputs
 - With files: `me/packs/<id>/resume.html`, `cover.md`, `claims.md` (the claims table) and `ats.txt` (output of `python3 scripts/ats_check.py me/packs/<id>/resume.html --keywords "<must-haves>"`). The tracker row points at them.
@@ -65,7 +67,7 @@ The stdlib checker for parts 1 to 3 is `scripts/ats_check.py` (a later phase fin
 ## Minimal vs Full
 - **Minimal (L0):** Markdown to copy into their own document; the AI gives the structure rules for their editor and reads back an uploaded PDF for the parse test.
 - **L1:** HTML from `templates/resume.html` saved and printed to PDF.
-- **Full (scripts, later phase):** PDF build, `ats_check.py`, keyword mapping and claims check run automatically for every pack.
+- **Full (engine):** `python3 -m callback tailor <id>` runs the PDF build, one-page fit, `ats_check.py`, keyword mapping and claims check for every pack.
 
 ## Rules that apply
 - Facts only (RULES.md): held titles, verified numbers, keywords rephrased never added.

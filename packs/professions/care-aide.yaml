@@ -1,29 +1,33 @@
 id: care-aide
 name: Nursing support and care work
-covers: [health care aide, personal support worker, care aide, CNA, nursing assistant, home support worker, residential care]
+covers: [health care aide, personal support worker, care aide, CNA, nursing assistant, home support worker, residential care, hospital support]
 title_families:
-  - {name: care-aide, titles: [health care aide, care aide, personal support worker, PSW, resident care aide]}
-  - {name: cna, titles: [certified nursing assistant, CNA, nursing assistant, patient care technician]}
-  - {name: home-support, titles: [home support worker, home health aide, caregiver, companion]}
-  - {name: unit-support, titles: [unit clerk, patient porter, dietary aide, activity aide]}
-exclude_titles: [registered nurse, licensed practical nurse, nurse practitioner]
+  - {name: care-aide, titles: [health care aide, care aide, personal support worker, PSW, resident care aide, community health worker]}
+  - {name: cna, titles: [certified nursing assistant, CNA, nursing assistant, patient care technician, patient care assistant, nursing aide]}
+  - {name: home-support, titles: [home support worker, home health aide, caregiver, companion, direct support professional, personal care assistant]}
+  - {name: unit-support, titles: [unit clerk, patient porter, dietary aide, activity aide, recreation aide, housekeeping aide]}
+exclude_titles: [registered nurse, licensed practical nurse, nurse practitioner, LPN, RN, physician, physiotherapist]
 level_signals:
-  entry: [entry, new graduate, casual]
-  experienced: [experienced, senior]
-  lead: [lead, coordinator, team lead]
-keyword_weights: {personal care: 3, dementia care: 2, mobility: 2, lift transfers: 2, palliative: 1, infection control: 2, cpr: 2, first aid: 1, documentation: 1, medication assist: 1}
+  entry: [entry, new graduate, casual, trainee, aide]
+  experienced: [experienced, senior, level 2]
+  lead: [lead, coordinator, team lead, supervisor]
+keyword_weights: {personal care: 3, dementia: 2, mobility: 2, transfers: 2, mechanical lift: 2, palliative: 1, infection control: 2, cpr: 2, first aid: 1, documentation: 1, medication assist: 1, food safe: 1}
 licences:
-  - {name: "Care aide, PSW or CNA certificate and registry", where: varies, required_for: most roles}
-  - {name: CPR and first aid, where: all, required_for: most roles}
-  - {name: Criminal record or vulnerable sector check, where: all, required_for: all roles}
-  - {name: Food safe, where: varies, required_for: some home and residential roles}
+  - {name: "Care aide, PSW or CNA certificate and registry", where: varies, required_for: most roles, re: '\b(health care aide|hca|psw|personal support worker|cna|nursing assistant) (certificate|certification|registry|registration)\b|\bregistry\b'}
+  - {name: CPR and first aid, where: all, required_for: most roles, re: '\b(cpr|first aid|bls)\b'}
+  - {name: Criminal record or vulnerable sector check, where: all, required_for: all roles, re: '\b(vulnerable sector|criminal record check|background check)\b'}
+  - {name: Food safe, where: varies, required_for: some home and residential roles, re: '\bfood ?safe|food handler'}
+  - {name: Driver's licence and insured vehicle, where: varies, required_for: community and home support, re: '\b(driver.?s licen[cs]e|reliable vehicle|own vehicle|business insurance)\b'}
 screening_questions:
-  - {key: registry, ask: "Are you on your region's care aide or nursing assistant registry? What is your number?"}
-  - {key: settings, ask: "Which settings have you worked in?"}
-  - {key: transfers, ask: "Are you trained in mechanical lifts and transfers?"}
-  - {key: vulnerable_sector, ask: "Will you get a vulnerable sector check, or do you have a current one?"}
-  - {key: car_for_clients, ask: "For home support roles, do you have a car you can use between clients?"}
+  - {key: registry, ask: "Are you on your region's care aide or nursing assistant registry? What is your number?", match: '\bregist(ry|ered|ration)\b'}
+  - {key: settings, ask: "Which settings have you worked in?", match: '\b(long[- ]term care|acute care|home (care|support)|assisted living|residential care)\b'}
+  - {key: transfers, ask: "Are you trained in mechanical lifts and transfers?", match: '\b(mechanical lift|hoyer|transfers?|ceiling lift)\b'}
+  - {key: dementia, ask: "Have you cared for people living with dementia?", match: '\bdementia\b'}
+  - {key: vulnerable_sector, ask: "Will you get a vulnerable sector check, or do you have a current one?", match: '\bvulnerable sector\b'}
+  - {key: car_for_clients, ask: "For home support roles, do you have a car you can use between clients?", match: '\b(vehicle|car)\b.*\b(clients?|visits?)\b'}
+  - {key: tb_test, ask: "Do you have a recent TB test and immunization record?", match: '\b(tb|tuberculosis) (test|screen)'}
 physical: [lift_limit, standing_hours, body_fluids_biohazards, own_ppe_uniform]
+physical_notes: [helping people move and transfer, standing and walking most of a shift, contact with body fluids, lifting with equipment]
 schedule_norms: [rotating shifts, nights, weekends, casual pools, split shifts in home support]
 proof_formats: [certificate, registry number, practicum evaluation, references, CPR card]
 channels: [health authority careers sites, care home operators, home care agencies, government job banks, Indeed, college boards, newcomer services]

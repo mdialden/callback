@@ -18,3 +18,6 @@ channels:
 notes:
   - Many remote roles are limited to listed states; check before filling and leave the residence question for the person.
   - Federal applications follow USAJOBS resume rules (hours per week, supervisor, exact dates).
+sources:                 # read automatically by search when search.yaml chooses no channels
+  general_boards: [indeed, linkedin, google, ziprecruiter, adzuna]
+  government_banks: [usajobs]

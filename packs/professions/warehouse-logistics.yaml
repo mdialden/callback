@@ -1,32 +1,30 @@
 id: warehouse-logistics
-name: Warehouse, logistics and driving
-covers: [warehouse associate, picker, packer, forklift operator, shipper receiver, inventory clerk, driver, delivery, dispatcher, warehouse lead]
+name: Warehouse and logistics
+covers: [warehouse associate, picker, packer, forklift operator, shipper receiver, inventory clerk, dispatcher, warehouse lead, fulfilment, distribution centre]
 title_families:
-  - {name: warehouse, titles: [warehouse associate, picker packer, order selector, material handler, general warehouse]}
-  - {name: equipment, titles: [forklift operator, reach truck operator, order picker operator]}
-  - {name: shipping, titles: [shipper receiver, inventory clerk, logistics coordinator, dispatcher]}
-  - {name: driving, titles: [delivery driver, class 5 driver, CDL driver, courier, truck driver]}
+  - {name: warehouse, titles: [warehouse associate, warehouse worker, picker packer, order picker, order selector, material handler, general warehouse, fulfillment associate, fulfilment associate, package handler]}
+  - {name: equipment, titles: [forklift operator, reach truck operator, order picker operator, pallet jack operator, equipment operator]}
+  - {name: shipping, titles: [shipper receiver, shipping and receiving clerk, inventory clerk, inventory control, stock clerk, logistics coordinator, dispatcher]}
   - {name: lead, titles: [warehouse lead, team lead, shift supervisor, warehouse supervisor]}
-exclude_titles: [logistics engineer, supply chain analyst]
+exclude_titles: [logistics engineer, supply chain analyst, supply chain manager, sales]
 level_signals:
-  entry: [associate, general labour, no experience]
-  experienced: [operator, experienced]
+  entry: [associate, general labour, no experience, entry level, seasonal]
+  experienced: [operator, experienced, clerk]
   lead: [lead, supervisor, manager]
-keyword_weights: {forklift: 3, reach truck: 2, rf scanner: 2, wms: 2, shipping and receiving: 2, inventory: 2, cycle count: 1, whmis: 1, osha: 1, cdl: 3, clean abstract: 2}
+keyword_weights: {forklift: 3, reach truck: 2, rf scanner: 2, wms: 2, shipping and receiving: 2, inventory: 2, cycle count: 1, whmis: 1, osha: 1, pallet jack: 1, sap: 1, picking: 1}
 licences:
-  - {name: Forklift or powered industrial truck certificate, where: all, required_for: equipment roles}
-  - {name: Commercial driver's licence by class, where: varies, required_for: driving roles}
-  - {name: Driver's abstract or motor vehicle record, where: varies, required_for: driving roles}
-  - {name: "Safety training (WHMIS, OSHA)", where: varies, required_for: many sites}
+  - {name: Forklift or powered industrial truck certificate, where: all, required_for: equipment roles, re: '\b(forklift|reach truck|order picker|powered industrial truck|pit) (certif\w*|licen[cs]e|ticket|operator card)\b|\bforklift certified\b'}
+  - {name: "Safety training (WHMIS, OSHA)", where: varies, required_for: many sites, re: '\b(whmis|osha)\b'}
 screening_questions:
-  - {key: equipment, ask: "Which equipment are you certified on, and when do the certificates expire?"}
-  - {key: wms, ask: "Which scanners or warehouse systems have you used?"}
-  - {key: pick_rate, ask: "Do you know your pick or productivity rate from past jobs, and where does that number come from?"}
-  - {key: driving_record, ask: "For driving roles, can you get a clean driving record or abstract?"}
-  - {key: temp_to_perm, ask: "Will you take temp-to-hire roles through an agency?"}
+  - {key: equipment, ask: "Which equipment are you certified on, and when do the certificates expire?", match: '\b(forklift|reach truck|pallet jack|order picker|equipment)\b'}
+  - {key: wms, ask: "Which scanners or warehouse systems have you used?", match: '\b(rf|scanner|wms|warehouse management)\b'}
+  - {key: pick_rate, ask: "Do you know your pick or productivity rate from past jobs, and where does that number come from?", match: '\b(pick|productivity) rate\b'}
+  - {key: temp_to_perm, ask: "Will you take temp-to-hire roles through an agency?", match: '\btemp[- ]to[- ](hire|perm)\b'}
+  - {key: cold_storage, ask: "Can you work in a freezer or cold storage area?", match: '\b(freezer|cold storage|refrigerated)\b'}
 physical: [lift_limit, standing_hours, outdoors_heat_cold, noise, own_ppe_uniform]
+physical_notes: [lifting 50 lb or 23 kg repeatedly, standing and walking 8 to 10 hours, cold or hot warehouses, steel-toe boots]
 schedule_norms: [shifts including nights, weekends, peak-season overtime, early starts]
-proof_formats: [equipment certificates, driving record, references, safety awards]
+proof_formats: [equipment certificates, references, safety awards]
 channels: [staffing agencies, logistics company careers sites, retailer distribution centres, Indeed, government job banks, hiring events]
 interview_topics: [safety, meeting rates, handling a damaged or wrong order, teamwork on a busy shift]
 resume_notes: [certificates and equipment first, shift availability, any rates with sources]

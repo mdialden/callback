@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<title>{{name}} Proof of Work</title>
+<!--
+  Callback proof-of-work one-pager, for fields without a portfolio: trades, care, warehouse, retail, hospitality,
+  lab and clinic work, public service. It shows what the person can prove: tickets, results with sources,
+  references, photos or logbooks they have cleared for sharing. Attach it after the resume, print it for a
+  walk-in, or send it when an employer asks for more.
+  Every line comes from me/record.md (Proof of work table, results, certifications). Nothing is added.
+-->
+<style>
+  @page { size: {{paper}}; margin: 0.6in 0.65in; }
+  body { font-family: Arial, Helvetica, sans-serif; font-size: 10.5pt; line-height: 1.38; color: #1f2328; margin: 0; font-variant-ligatures: none; }
+  h1 { font-size: 20pt; color: #12324f; margin: 0; }
+  .headline { font-size: 11.5pt; font-weight: bold; color: #2b5d85; margin: 1pt 0 2pt 0; }
+  .contact { font-size: 9.5pt; color: #3d444d; margin: 0 0 2pt 0; }
+  h2 { font-size: 10.3pt; text-transform: uppercase; letter-spacing: 1pt; color: #12324f; border-bottom: 1.2pt solid #9fb6c9; margin: 12pt 0 5pt 0; padding-bottom: 1.5pt; }
+  h3 { font-size: 10.5pt; margin: 6pt 0 0 0; }
+  .meta { font-size: 9.3pt; color: #57606a; margin: 0 0 2pt 0; }
+  .where { font-size: 9.3pt; color: #57606a; }
+  p { margin: 0 0 3pt 0; }
+  ul { margin: 2pt 0 2pt 15pt; padding: 0; }
+  li { margin: 0 0 3pt 0; }
+</style>
+{{{tighten_css}}}
+</head>
+<body>
+
+<h1>{{name}}</h1>
+<p class="headline">{{headline}}</p>
+<p class="contact">{{#city}}{{city}} | {{/city}}{{#phone}}{{phone}} | {{/phone}}{{email}}{{#links}} | {{.}}{{/links}}</p>
+
+{{#summary}}<h2>Summary</h2>
+<p>{{summary}}</p>{{/summary}}
+
+{{#has_proof}}<h2>Work I Can Show</h2>
+<ul>
+{{#proof}}  <li><strong>{{item}}</strong>{{#shows}}: {{shows}}{{/shows}}{{#link}} <span class="where">({{link}})</span>{{/link}}</li>
+{{/proof}}</ul>{{/has_proof}}
+
+{{#certs_row}}<h2>Certifications and Licences</h2>
+<p>{{certs_row}}</p>{{/certs_row}}
+
+<h2>Experience Highlights</h2>
+{{#jobs}}<h3>{{title}}, {{employer}}</h3>
+<p class="meta">{{start}} – {{end}}{{#city}} | {{city}}{{/city}}</p>
+{{#has_bullets}}<ul>
+{{#bullets}}  <li>{{.}}</li>
+{{/bullets}}</ul>{{/has_bullets}}
+{{/jobs}}
+
+{{#skills_row}}<h2>Skills and Equipment</h2>
+<p>{{skills_row}}</p>{{/skills_row}}
+
+{{#has_education}}<h2>Education and Training</h2>
+{{#education}}<p><strong>{{credential}}</strong>{{#school}}, {{school}}{{/school}}{{#end}} | {{end}}{{/end}}</p>
+{{/education}}{{/has_education}}
+
+</body>
+</html>

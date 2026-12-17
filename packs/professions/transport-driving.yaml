@@ -1,0 +1,37 @@
+id: transport-driving
+name: Driving and transport
+covers: [delivery driver, courier, truck driver, bus driver, school bus driver, taxi or rideshare, tow truck driver, dispatcher, driver helper, transit operator]
+title_families:
+  - {name: delivery, titles: [delivery driver, courier, van driver, route driver, parcel delivery driver, food delivery driver, driver helper]}
+  - {name: truck, titles: [truck driver, class 1 driver, class 3 driver, CDL driver, CDL-A driver, long haul driver, local truck driver, dump truck driver, tanker driver]}
+  - {name: passenger, titles: [bus driver, school bus driver, transit operator, shuttle driver, paratransit driver, chauffeur, limousine driver]}
+  - {name: specialty, titles: [tow truck driver, forklift driver, yard jockey, hostler, mover]}
+  - {name: dispatch, titles: [dispatcher, transport dispatcher, fleet coordinator, logistics dispatcher]}
+exclude_titles: [owner operator, lease operator, fleet manager, transportation engineer, mechanic]
+level_signals:
+  entry: [helper, trainee, no experience, entry level, will train]
+  experienced: [experienced, class 1, cdl-a, long haul]
+  lead: [lead driver, driver trainer, supervisor]
+keyword_weights: {class 1: 3, class 3: 2, class 5: 1, cdl: 3, air brakes: 2, clean abstract: 3, clean driving record: 3, dot medical: 2, hazmat: 2, tdg: 2, log book: 1, eld: 1, defensive driving: 1}
+licences:
+  - {name: "Driver's licence of the right class (Class 1/3/5, CDL A/B/C, HGV)", where: varies, required_for: all driving roles, re: '\b(class [1-7]\w?|cdl(-?[abc])?|hgv|lgv|commercial driver.?s licen[cs]e)\b'}
+  - {name: Air brake endorsement, where: CA, required_for: trucks and buses, re: '\bair ?brakes?\b'}
+  - {name: Clean driving record or abstract, where: all, required_for: all driving roles, re: '\b(clean (driving )?(record|abstract)|driver.?s abstract|mvr|motor vehicle record)\b'}
+  - {name: DOT medical card or commercial medical, where: US, required_for: CDL roles, re: '\b(dot (medical|physical)|medical card|medical certificate)\b'}
+  - {name: "Dangerous goods or hazmat (TDG, HazMat endorsement)", where: varies, required_for: some loads, re: '\b(tdg|hazmat|dangerous goods)\b'}
+  - {name: Passenger or school bus endorsement, where: varies, required_for: bus roles, re: '\b(passenger|school bus|p endorsement|s endorsement)\b'}
+screening_questions:
+  - {key: licence_class, ask: "Which licence class and endorsements do you hold, and where were they issued?", match: '\b(licen[cs]e class|class of licen[cs]e|endorsements?)\b'}
+  - {key: driving_record, ask: "How many tickets, at-fault accidents or suspensions are on your record in the last 3 years?", match: '\b(tickets|violations|accidents|abstract|driving record|points)\b'}
+  - {key: years_driving, ask: "How many years have you driven professionally, and in which kinds of vehicles?", match: '\byears\b.*\b(driving|driver)\b|\bdriving experience\b'}
+  - {key: routes, ask: "Which kinds of routes have you driven: local, regional, long haul, cross-border?", match: '\b(long haul|cross[- ]border|regional|local routes?|otr)\b'}
+  - {key: cross_border, ask: "Can you cross the border for work, and do you hold a FAST card or passport?", match: '\b(cross[- ]border|fast card|passport)\b'}
+  - {key: manual_transmission, ask: "Can you drive a manual transmission?", match: '\b(manual|standard) transmission\b|\bstick shift\b'}
+  - {key: home_time, ask: "How often do you need to be home?", match: '\bhome time\b|\b(days|nights) (out|away)\b'}
+physical: [lift_limit, outdoors_heat_cold, standing_hours]
+physical_notes: [loading and unloading up to 50 to 150 lb with a dolly, many stops a day in all weather, sitting for long hours]
+schedule_norms: [early starts, long days, overnight and multi-day trips for long haul, weekends in peak season]
+proof_formats: [driver's abstract, licence copy, training certificates, references from dispatch or fleet managers]
+channels: [carrier and courier careers sites, transit agencies, school districts, staffing agencies for drivers, trucking job boards, Indeed, government job banks]
+interview_topics: [safety record, pre-trip inspections, a delivery that went wrong, customer contact, route planning]
+resume_notes: [licence class and endorsements first, clean record stated only when true, vehicle types and routes]

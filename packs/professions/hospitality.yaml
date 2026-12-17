@@ -1,0 +1,35 @@
+id: hospitality
+name: Food service and hotels
+covers: [server, cook, barista, host, bartender, dishwasher, housekeeper, front desk agent, banquet server, catering, kitchen manager, room attendant, night auditor]
+title_families:
+  - {name: front-of-house, titles: [server, host, hostess, barista, bartender, food runner, busser, banquet server, cafe attendant, counter attendant]}
+  - {name: kitchen, titles: [line cook, prep cook, cook, dishwasher, kitchen helper, kitchen porter, sous chef, chef de partie, pizza cook, short order cook]}
+  - {name: quick-service, titles: [crew member, team member, sandwich artist, food service worker, cashier crew]}
+  - {name: hotel, titles: [front desk agent, guest services agent, housekeeper, room attendant, night auditor, bellperson, concierge, houseperson, laundry attendant]}
+  - {name: catering-institutional, titles: [catering assistant, food service assistant, dietary aide, cafeteria worker, camp cook]}
+  - {name: supervisor, titles: [shift supervisor, shift lead, assistant manager, restaurant manager, kitchen manager, front office supervisor, housekeeping supervisor]}
+exclude_titles: [executive chef, general manager, director of food and beverage, sommelier, door to door]
+level_signals:
+  entry: [crew, team member, helper, attendant, no experience, trainee, seasonal]
+  experienced: [experienced, senior, cook ii, line cook]
+  lead: [supervisor, lead, manager, sous chef, captain]
+keyword_weights: {food safe: 3, food handler: 3, serving it right: 2, smart serve: 2, rsa: 2, tips: 1, pos: 2, cash handling: 2, upselling: 1, opsuite: 1, opera: 1, knife skills: 2, line: 1}
+licences:
+  - {name: Food handler or food safety certificate, where: varies, required_for: food service, re: '\b(food ?safe|food handler|food safety|servsafe)\b'}
+  - {name: Responsible alcohol service certificate, where: varies, required_for: serving alcohol, re: '\b(serving it right|smart serve|rsa|tips (certified|certification)|responsible (beverage|alcohol) service)\b'}
+  - {name: Age minimum for serving alcohol, where: varies, required_for: bartending and some server roles, re: '\b(19|18|21) (years of age|or older)\b.*\balcohol\b'}
+screening_questions:
+  - {key: food_handler, ask: "Do you hold a food handler certificate? When does it expire?", match: '\bfood (handler|safe|safety)\b'}
+  - {key: alcohol_service, ask: "Do you hold a responsible alcohol service certificate?", match: '\b(serving it right|smart serve|rsa|alcohol service|liquor)\b'}
+  - {key: pos_systems, ask: "Which point-of-sale or hotel systems have you used?", match: '\b(pos|point[- ]of[- ]sale|opera|property management system)\b'}
+  - {key: kitchen_stations, ask: "Which kitchen stations have you worked?", match: '\b(stations?|grill|fryer|saute|garde manger|pastry)\b'}
+  - {key: high_volume, ask: "Have you worked in a high-volume place, and about how many covers or rooms a shift?", match: '\b(high[- ]volume|covers|rooms per shift)\b'}
+  - {key: peak_seasons, ask: "Can you work holiday and peak seasons?", match: '\b(holiday|peak|summer) (season|period|rush)\b'}
+  - {key: staff_housing, ask: "For resort jobs, do you need staff housing?", match: '\bstaff (housing|accommodation)\b'}
+physical: [standing_hours, lift_limit, own_ppe_uniform, outdoors_heat_cold, chemicals]
+physical_notes: [standing and walking a full shift, hot kitchens, carrying trays and lifting up to 50 lb, cleaning chemicals, non-slip shoes]
+schedule_norms: [evenings, weekends, holidays, split shifts, seasonal hiring, early breakfast shifts]
+proof_formats: [certificates, references from managers, recognition or awards]
+channels: [restaurant and hotel careers sites, walk-in with resume, hiring events, Indeed, Culinary Agents, Poached, seasonal resort job boards, staffing agencies for events]
+interview_topics: [handling a difficult guest, a busy rush, teamwork, availability, food safety, a mistake on an order]
+resume_notes: [availability and certificates near the top, short and plain]

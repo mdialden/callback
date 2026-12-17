@@ -1,25 +1,30 @@
 id: software
 name: Software and IT
-covers: [software developer, web developer, QA, IT support, data analyst, DevOps]
+covers: [software developer, web developer, QA, IT support, data analyst, DevOps, systems administrator, network technician]
 title_families:
-  - {name: developer, titles: [software developer, software engineer, web developer, full stack developer]}
-  - {name: it-support, titles: [IT support, help desk, desktop support, systems administrator]}
-  - {name: qa, titles: [QA analyst, test engineer, quality assurance]}
-  - {name: data, titles: [data analyst, BI analyst, analytics engineer]}
-exclude_titles: []
+  - {name: developer, titles: [software developer, software engineer, web developer, full stack developer, frontend developer, backend developer, mobile developer]}
+  - {name: it-support, titles: [IT support, help desk, desktop support, IT technician, systems administrator, network technician, field technician]}
+  - {name: qa, titles: [QA analyst, test engineer, quality assurance, QA tester]}
+  - {name: data, titles: [data analyst, BI analyst, analytics engineer, reporting analyst]}
+  - {name: devops, titles: [DevOps engineer, site reliability engineer, cloud engineer, platform engineer]}
+exclude_titles: [sales engineer, account executive, recruiter]
 level_signals:
-  entry: [junior, associate, new grad, entry]
-  experienced: [intermediate, engineer ii]
-  lead: [senior, staff, lead, principal, manager]
-keyword_weights: {}
-licences: []
+  entry: [junior, associate, new grad, entry, tier 1, level 1]
+  experienced: [intermediate, engineer ii, tier 2]
+  lead: [senior, staff, lead, principal, manager, architect]
+keyword_weights: {python: 2, javascript: 2, typescript: 2, java: 2, sql: 2, aws: 2, azure: 1, linux: 1, active directory: 2, networking: 1, react: 1, docker: 1}
+licences:
+  - {name: "IT certifications (CompTIA A+, Network+, Security+, cloud certificates)", where: all, required_for: some support roles, re: '\b(a\+|network\+|security\+|comptia|ccna|aws certified|azure (fundamentals|administrator))\b'}
+  - {name: Security clearance, where: varies, required_for: government work, re: '\b(security clearance|secret clearance|public trust)\b'}
 screening_questions:
-  - {key: stack_years, ask: "Which languages, frameworks and tools do you use, for how many years each?"}
-  - {key: code_links, ask: "Which code or projects can employers see, and where?"}
-  - {key: on_call_ok, ask: "Will you take on-call rotations?"}
+  - {key: stack_years, ask: "Which languages, frameworks and tools do you use, for how many years each?", match: '\b(python|javascript|typescript|java|c#|react|sql|aws|azure)\b'}
+  - {key: code_links, ask: "Which code or projects can employers see, and where?", match: '\b(github|code samples?|portfolio)\b'}
+  - {key: on_call_ok, ask: "Will you take on-call rotations?", match: '\bon[- ]call\b'}
+  - {key: hardware, ask: "For support roles, have you set up hardware, imaging and accounts?", match: '\b(imaging|hardware|active directory|onboarding devices)\b'}
 physical: []
+physical_notes: [desk work; field and desktop support can mean lifting equipment up to 50 lb]
 schedule_norms: [remote and hybrid common, on-call in some roles]
-proof_formats: [GitHub or code samples, shipped projects, case studies]
-channels: [company ATS boards (Greenhouse, Lever, Ashby), remote boards, LinkedIn, local tech boards]
-interview_topics: [technical screen, take-home, system design for senior, past project walkthrough]
+proof_formats: [GitHub or code samples, shipped projects, case studies, certifications]
+channels: [company ATS boards (Greenhouse, Lever, Ashby), remote boards, LinkedIn, local tech boards, staffing agencies for IT]
+interview_topics: [technical screen, take-home, system design for senior, past project walkthrough, a support ticket you solved]
 resume_notes: [stack per job, results with sources, links to code]

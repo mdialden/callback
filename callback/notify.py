@@ -1,59 +1,156 @@
-"""Alerts and the daily digest.
+"""Alerts and the daily digest. Everything here goes only to the person themselves.
 
-Channels: the digest file (always), ntfy push (CALLBACK_NTFY_TOPIC, optional CALLBACK_NTFY_SERVER),
-and email to the person themselves over SMTP (CALLBACK_SMTP_HOST, _USER, _PASSWORD, _TO). These only go
-to the person; messages to anyone else go through /outreach and its approved queue.
+Channels (each optional; values come from the environment or the OS keychain via `keyring`, never from files):
+- file: me/digest/<date>.md, always written.
+- ntfy: CALLBACK_NTFY_TOPIC, optional CALLBACK_NTFY_SERVER (default https://ntfy.sh) and CALLBACK_NTFY_TOKEN.
+- email: to themselves over SMTP. CALLBACK_SMTP_HOST, _USER, _PASSWORD, _TO, optional _PORT (465 SSL, 587 STARTTLS).
+- slack: CALLBACK_SLACK_WEBHOOK (an incoming-webhook URL).
+- discord: CALLBACK_DISCORD_WEBHOOK.
+- telegram: CALLBACK_TELEGRAM_TOKEN and CALLBACK_TELEGRAM_CHAT_ID (their own chat with their own bot).
+Messages to anyone else go through /outreach and its approved queue.
+
+A 403 or 429 from a channel marks it failed for this run; it is not retried.
 """
 from __future__ import annotations
 
+import json
 import os
 import smtplib
+import urllib.error
 import urllib.request
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
 from email.message import EmailMessage
 from pathlib import Path
 
 from . import paths
 
+CHANNELS = ("file", "ntfy", "email", "slack", "discord", "telegram")
+ALIASES = {"push": "ntfy", "phone": "ntfy", "ntfy": "ntfy", "mail": "email", "email": "email", "e-mail": "email",
+           "slack": "slack", "discord": "discord", "telegram": "telegram", "file": "file", "chat": "file", "digest": "file"}
+LIMITS = {"ntfy": 4000, "slack": 39000, "discord": 1900, "telegram": 4000, "email": 200000}
+POSITIVE = ("interview", "offer", "assessment", "request")
+OPEN_STATUSES = ("submitted", "confirmed")
+
+
+def secret(name: str) -> str | None:
+    v = os.environ.get(name)
+    if v:
+        return v
+    try:
+        import keyring  # type: ignore
+        return keyring.get_password("callback", name)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+# ---------------------------------------------------------------- what is due
+
+def _d(s) -> date | None:
+    try:
+        return datetime.fromisoformat(str(s)[:10]).date()
+    except (TypeError, ValueError):
+        return None
+
 
 def due_follow_ups(rows: list[dict], today: date | None = None, days: int = 7) -> list[dict]:
+    """Submitted or confirmed applications with no reply whose follow-up date has come."""
     today = today or date.today()
     out = []
     for r in rows:
-        if r.get("status") not in ("submitted", "confirmed") or r.get("reply_at"):
+        if r.get("status") not in OPEN_STATUSES or r.get("reply_at"):
             continue
-        due = r.get("follow_up_at")
+        due = _d(r.get("follow_up_at"))
         if not due and r.get("submitted_at"):
-            try:
-                due = (datetime.fromisoformat(r["submitted_at"][:10]).date() + timedelta(days=days)).isoformat()
-            except ValueError:
-                continue
-        if due and due[:10] <= today.isoformat():
-            out.append({**r, "follow_up_at": due[:10]})
+            start = _d(r["submitted_at"])
+            due = start + timedelta(days=days) if start else None
+        if due and due <= today:
+            out.append({**r, "follow_up_at": due.isoformat()})
     return out
 
 
-def digest(rows: list[dict], matches: list[dict] | None = None, replies: list[dict] | None = None,
-           today: date | None = None, follow_days: int = 7) -> str:
+def closing_soon(rows: list[dict], today: date | None = None, days: int = 3) -> list[dict]:
     today = today or date.today()
-    lines = [f"# Callback digest, {today.strftime('%A %d %B %Y')}", ""]
+    out = []
+    for r in rows:
+        c = _d(r.get("closes_at"))
+        if c and today <= c <= today + timedelta(days=days) and r.get("status") in ("found", "packed", "ready", "needs_you"):
+            out.append(r)
+    return sorted(out, key=lambda r: r.get("closes_at", ""))
+
+
+def channels_from(answers: dict | None) -> list[str]:
+    """The person's alert channels from answers.yaml (preferences.alert_channel or alert_channels; text or list)."""
+    pref = (answers or {}).get("preferences") or {}
+    raw = pref.get("alert_channels") or pref.get("alert_channel") or []
+    if isinstance(raw, str):
+        raw = [x for x in raw.replace(" and ", ",").replace("/", ",").split(",")]
+    out = []
+    for x in raw:
+        words = str(x).strip().lower().split()
+        c = ALIASES.get(" ".join(words)) or next((ALIASES[w] for w in words if w in ALIASES), None)
+        if c and c not in out:
+            out.append(c)
+    return out
+
+
+# ---------------------------------------------------------------- digest
+
+_HELP = {
+    "matches": "These scored highest today. Pick the ones you want and say /tailor with the number.",
+    "replies": "An employer wrote back. Answer these first, ideally today.",
+    "follow": "No reply yet. A short, polite follow-up is normal now. Say /inbox to get drafts.",
+    "closing": "These close soon. Apply or skip them before the date.",
+    "needs": "Callback stopped here and needs an answer or a click from you.",
+}
+
+
+def digest(rows: list[dict], matches: list[dict] | None = None, replies: list[dict] | None = None,
+           today: date | None = None, follow_days: int = 7, guidance: str = "some_help") -> str:
+    """The daily digest as Markdown. guidance: step_by_step adds one plain line per section; just_do_it is terse."""
+    today = today or date.today()
+    step = guidance == "step_by_step"
+    terse = guidance == "just_do_it"
     m = matches or []
-    lines += ["## New top matches", ""]
-    if m:
-        lines += ["| Fit | Employer | Role | Place | Pay |", "|---|---|---|---|---|"]
-        lines += [f"| {r.get('fit_score')} | {r.get('company')} | {r.get('title')} | {r.get('location') or ''} | {r.get('pay') or ''} |" for r in m[:10]]
-    else:
-        lines.append("None today.")
-    good = [x for x in (replies or []) if x.get("kind") in ("interview", "offer", "assessment")]
-    lines += ["", "## Replies that need you", ""]
-    lines += [f"- {x['kind']}: {x.get('company') or x.get('from')} ({x.get('subject')})" for x in good] or ["None."]
+    good = [x for x in (replies or []) if x.get("kind") in POSITIVE]
     fu = due_follow_ups(rows, today, follow_days)
-    lines += ["", "## Follow-ups due", ""]
-    lines += [f"- {r.get('company')}, {r.get('title')} (applied {(r.get('submitted_at') or '')[:10]})" for r in fu] or ["None."]
-    needs = [r for r in rows if r.get("status") == "needs_you" or r.get("needs_you")]
-    lines += ["", "## Needs you", ""]
-    lines += [f"- {r.get('company')}, {r.get('title')}: {r.get('needs_you') or 'open the tab and finish it'}" for r in needs] or ["Nothing."]
-    return "\n".join(lines) + "\n"
+    cs = closing_soon(rows, today)
+    needs = [r for r in rows if r.get("status") == "needs_you" or (r.get("needs_you") and r.get("status") not in
+                                                                    ("rejected", "withdrawn", "closed"))]
+    lines = [f"# Callback digest, {today.strftime('%A %d %B %Y')}", ""]
+    if not terse:
+        lines += [f"{len(m)} new matches, {len(good)} replies that need you, {len(fu)} follow-ups due, "
+                  f"{len(cs)} closing soon, {len(needs)} waiting on you.", ""]
+
+    def section(title, key, body, empty):
+        lines.extend([f"## {title}", ""])
+        if step and body:
+            lines.extend([_HELP[key], ""])
+        lines.extend(body or [empty])
+        lines.append("")
+
+    section("New top matches", "matches",
+            (["| Fit | Employer | Role | Place | Pay |", "|---|---|---|---|---|"] +
+             [f"| {r.get('fit_score', '')} | {r.get('company', '')} | {r.get('title', '')} | {r.get('location') or ''} | "
+              f"{r.get('pay') or ''} |" for r in m[:10]]) if m else [], "None today.")
+    section("Replies that need you", "replies",
+            [f"- {x['kind']}: {x.get('company') or x.get('from')} ({x.get('subject')})" for x in good], "None.")
+    section("Follow-ups due", "follow",
+            [f"- {r.get('company')}, {r.get('title')} (applied {(r.get('submitted_at') or '')[:10]})" for r in fu], "None.")
+    section("Closing soon", "closing",
+            [f"- {r.get('company')}, {r.get('title')} (closes {r.get('closes_at', '')[:10]})" for r in cs], "None.")
+    section("Needs you", "needs",
+            [f"- {r.get('company')}, {r.get('title')}: {r.get('needs_you') or 'open the tab and finish it'}" for r in needs],
+            "Nothing.")
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def short_summary(text: str) -> str:
+    """A one-screen version of a digest for push channels: the count line and section heads with their first items."""
+    out = []
+    for line in text.splitlines():
+        if line.startswith("# ") or line.startswith("## ") or line.startswith("- ") or (line and line[0].isdigit()):
+            out.append(line.lstrip("# "))
+    return "\n".join(out[:40])
 
 
 def write_digest(text: str, today: date | None = None) -> Path:
@@ -64,39 +161,156 @@ def write_digest(text: str, today: date | None = None) -> Path:
     return p
 
 
-def push_ntfy(title: str, message: str) -> bool:
-    topic = os.environ.get("CALLBACK_NTFY_TOPIC")
+# ---------------------------------------------------------------- channels
+
+class ChannelBlocked(RuntimeError):
+    pass
+
+
+def _post(url: str, data: bytes, headers: dict, opener=None) -> None:
+    req = urllib.request.Request(url, data=data, headers={"User-Agent": "callback-notify", **headers}, method="POST")
+    try:
+        with (opener or urllib.request.urlopen)(req, timeout=15) as r:
+            r.read()
+    except urllib.error.HTTPError as e:
+        if e.code in (401, 403, 404, 429):
+            raise ChannelBlocked(f"refused with {e.code}; not retried") from e
+        raise
+
+
+def _json(obj) -> bytes:
+    return json.dumps(obj).encode("utf-8")
+
+
+def push_ntfy(title: str, message: str, opener=None, priority: str = "default") -> bool:
+    topic = secret("CALLBACK_NTFY_TOPIC")
     if not topic:
         return False
-    server = os.environ.get("CALLBACK_NTFY_SERVER", "https://ntfy.sh").rstrip("/")
-    req = urllib.request.Request(f"{server}/{topic}", data=message.encode()[:4000], headers={"Title": title[:200]}, method="POST")
-    urllib.request.urlopen(req, timeout=15).read()
+    server = (secret("CALLBACK_NTFY_SERVER") or "https://ntfy.sh").rstrip("/")
+    headers = {"Title": title[:200].encode("ascii", "replace").decode(), "Priority": priority}
+    tok = secret("CALLBACK_NTFY_TOKEN")
+    if tok:
+        headers["Authorization"] = f"Bearer {tok}"
+    _post(f"{server}/{topic}", message.encode("utf-8")[:LIMITS["ntfy"]], headers, opener)
     return True
 
 
-def email_self(subject: str, text: str) -> bool:
-    host, user, pw, to = (os.environ.get(k) for k in ("CALLBACK_SMTP_HOST", "CALLBACK_SMTP_USER", "CALLBACK_SMTP_PASSWORD", "CALLBACK_SMTP_TO"))
+def post_slack(title: str, message: str, opener=None) -> bool:
+    url = secret("CALLBACK_SLACK_WEBHOOK")
+    if not url:
+        return False
+    _post(url, _json({"text": f"*{title}*\n{message}"[:LIMITS["slack"]]}), {"Content-Type": "application/json"}, opener)
+    return True
+
+
+def post_discord(title: str, message: str, opener=None) -> bool:
+    url = secret("CALLBACK_DISCORD_WEBHOOK")
+    if not url:
+        return False
+    _post(url, _json({"content": f"**{title}**\n{message}"[:LIMITS["discord"]], "allowed_mentions": {"parse": []}}),
+          {"Content-Type": "application/json"}, opener)
+    return True
+
+
+def post_telegram(title: str, message: str, opener=None) -> bool:
+    tok, chat = secret("CALLBACK_TELEGRAM_TOKEN"), secret("CALLBACK_TELEGRAM_CHAT_ID")
+    if not (tok and chat):
+        return False
+    _post(f"https://api.telegram.org/bot{tok}/sendMessage",
+          _json({"chat_id": chat, "text": f"{title}\n\n{message}"[:LIMITS["telegram"]], "disable_web_page_preview": True}),
+          {"Content-Type": "application/json"}, opener)
+    return True
+
+
+def email_self(subject: str, text: str, smtp_factory=None) -> bool:
+    host, user, pw, to = (secret(k) for k in ("CALLBACK_SMTP_HOST", "CALLBACK_SMTP_USER", "CALLBACK_SMTP_PASSWORD", "CALLBACK_SMTP_TO"))
     if not (host and user and pw and to):
         return False
     msg = EmailMessage()
     msg["Subject"], msg["From"], msg["To"] = subject, user, to
-    msg.set_content(text)
-    with smtplib.SMTP_SSL(host, int(os.environ.get("CALLBACK_SMTP_PORT", "465")), timeout=30) as s:
+    msg.set_content(text[:LIMITS["email"]])
+    port = int(os.environ.get("CALLBACK_SMTP_PORT", "465"))
+    if smtp_factory:
+        s = smtp_factory(host, port)
+    elif port == 465:
+        s = smtplib.SMTP_SSL(host, port, timeout=30)
+    else:
+        s = smtplib.SMTP(host, port, timeout=30)
+        s.starttls()
+    with s:
         s.login(user, pw)
         s.send_message(msg)
     return True
 
 
-def send(title: str, text: str, channels: list[str] | None = None) -> dict:
-    """Send to the person's own channels. Returns which ones went."""
-    done = {"file": True}
+SENDERS = {"ntfy": push_ntfy, "slack": post_slack, "discord": post_discord, "telegram": post_telegram}
+
+
+def in_quiet_hours(now: datetime, quiet: str | None) -> bool:
+    """quiet like "21:00-07:30". Empty means never quiet."""
+    if not quiet or "-" not in str(quiet):
+        return False
+    try:
+        a, b = (datetime.strptime(x.strip(), "%H:%M").time() for x in str(quiet).split("-", 1))
+    except ValueError:
+        return False
+    t = now.time()
+    return (a <= t < b) if a < b else (t >= a or t < b)
+
+
+def send(title: str, text: str, channels: list[str] | None = None, quiet: str | None = None, urgent: bool = False,
+         now: datetime | None = None, opener=None, smtp_factory=None) -> dict:
+    """Send to the person's own channels. Returns {channel: True | False (not set up) | "failed: ..." | "held: ..."}.
+
+    In quiet hours nothing is pushed unless urgent; the digest file still holds everything.
+    """
+    done: dict = {"file": True}
+    if not urgent and in_quiet_hours(now or datetime.now(), quiet):
+        for ch in channels or []:
+            c = ALIASES.get(str(ch).lower())
+            if c and c != "file":
+                done[c] = "held: quiet hours"
+        return done
     for ch in channels or []:
-        c = ch.lower()
+        c = ALIASES.get(str(ch).strip().lower())
+        if not c:
+            done[str(ch)] = "unknown channel"
+            continue
+        if c == "file":
+            continue
         try:
-            if "ntfy" in c or "push" in c or "phone" in c:
-                done["ntfy"] = push_ntfy(title, text)
-            elif "email" in c:
-                done["email"] = email_self(title, text)
+            if c == "email":
+                done[c] = email_self(title, text, smtp_factory)
+            else:
+                body = short_summary(text) if c in ("ntfy", "discord", "telegram") and len(text) > LIMITS[c] else text
+                done[c] = SENDERS[c](title, body, opener)
+        except ChannelBlocked as e:
+            done[c] = f"failed: {e}"
         except Exception as e:  # noqa: BLE001
             done[c] = f"failed: {type(e).__name__}"
     return done
+
+
+def send_test(channels: list[str], opener=None, smtp_factory=None) -> dict:
+    """One short test message to each channel, for setup."""
+    return send("Callback test", "This is a test from Callback. If you can read it, alerts work here.", channels,
+                urgent=True, opener=opener, smtp_factory=smtp_factory)
+
+
+def setup_status() -> dict:
+    """Which channels have their settings present (names only, never values)."""
+    need = {"ntfy": ["CALLBACK_NTFY_TOPIC"], "email": ["CALLBACK_SMTP_HOST", "CALLBACK_SMTP_USER", "CALLBACK_SMTP_PASSWORD", "CALLBACK_SMTP_TO"],
+            "slack": ["CALLBACK_SLACK_WEBHOOK"], "discord": ["CALLBACK_DISCORD_WEBHOOK"],
+            "telegram": ["CALLBACK_TELEGRAM_TOKEN", "CALLBACK_TELEGRAM_CHAT_ID"]}
+    return {c: ("ready" if all(secret(k) for k in ks) else "missing " + ", ".join(k for k in ks if not secret(k)))
+            for c, ks in need.items()}
+
+
+def alert_replies(results: list[dict], channels: list[str], quiet: str | None = None, opener=None, now: datetime | None = None) -> dict | None:
+    """Push right away when the inbox sweep found a positive reply (interview, offer, assessment, request)."""
+    good = [r for r in results if r.get("kind") in POSITIVE and r.get("id")]
+    if not good:
+        return None
+    lines = [f"- {r['kind']}: {r.get('company') or r.get('from')} ({(r.get('subject') or '')[:80]})" for r in good]
+    return send(f"Callback: {len(good)} repl{'y' if len(good) == 1 else 'ies'} need you", "\n".join(lines), channels,
+                quiet=quiet, urgent=any(r["kind"] in ("interview", "offer") for r in good), opener=opener, now=now)

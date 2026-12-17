@@ -1,32 +1,38 @@
 id: trades
 name: Skilled trades and construction
-covers: [electrician, plumber, carpenter, welder, HVAC, millwright, heavy equipment operator, labourer, apprentice, maintenance]
+covers: [electrician, plumber, carpenter, welder, HVAC, millwright, heavy equipment operator, labourer, apprentice, maintenance, painter, roofer]
 title_families:
-  - {name: apprentice, titles: [apprentice, first-year apprentice, second-year apprentice, trades helper]}
-  - {name: journeyperson, titles: [journeyman, journeyperson, licensed tradesperson, red seal]}
-  - {name: maintenance, titles: [maintenance technician, building maintenance, facilities technician, millwright]}
-  - {name: labour, titles: [general labourer, construction labourer, site labourer, carpenter helper]}
+  - {name: apprentice, titles: [apprentice, first-year apprentice, second-year apprentice, trades helper, pre-apprentice]}
+  - {name: journeyperson, titles: [journeyman, journeyperson, licensed tradesperson, red seal, licensed electrician, licensed plumber]}
+  - {name: trade-named, titles: [electrician, plumber, carpenter, welder, pipefitter, HVAC technician, refrigeration mechanic, sheet metal worker, millwright, painter, drywaller, roofer, glazier, ironworker]}
+  - {name: maintenance, titles: [maintenance technician, building maintenance, facilities technician, maintenance mechanic, handyman]}
+  - {name: equipment, titles: [heavy equipment operator, excavator operator, loader operator, crane operator, skid steer operator]}
+  - {name: labour, titles: [general labourer, construction labourer, site labourer, carpenter helper, flagger, traffic control person]}
   - {name: lead, titles: [foreman, lead hand, site supervisor, crew lead]}
-exclude_titles: [engineer, estimator, project manager]
+exclude_titles: [engineer, estimator, project manager, sales representative, inspector, architect, drafter]
 level_signals:
-  entry: [apprentice, helper, labourer, entry level, no experience]
-  experienced: [journeyman, journeyperson, licensed, red seal, ticketed]
+  entry: [apprentice, helper, labourer, entry level, no experience, trainee, first-year]
+  experienced: [journeyman, journeyperson, licensed, red seal, ticketed, certified]
   lead: [foreman, lead hand, supervisor, superintendent]
-keyword_weights: {red seal: 3, journeyperson: 3, apprentice: 2, whmis: 2, fall protection: 2, first aid: 2, forklift: 1, scissor lift: 1, boom lift: 1, blueprint: 2, conduit: 1, commercial: 1, residential: 1, industrial: 1}
+keyword_weights: {red seal: 3, journeyperson: 3, apprentice: 2, whmis: 2, osha: 2, fall protection: 2, first aid: 2, forklift: 1, scissor lift: 1, boom lift: 1, blueprint: 2, conduit: 1, commercial: 1, residential: 1, industrial: 1, welding: 2, confined space: 1}
 licences:
-  - {name: "Trade certificate or licence (Red Seal, state or provincial licence)", where: varies, required_for: journeyperson roles}
-  - {name: Apprenticeship registration and hours, where: varies, required_for: apprentice roles}
-  - {name: "Safety tickets (WHMIS, OSHA 10/30, CSCS, White Card, fall protection, confined space)", where: varies, required_for: most sites}
-  - {name: First aid, where: all, required_for: many sites}
+  - {name: "Trade certificate or licence (Red Seal, state or provincial licence)", where: varies, required_for: journeyperson roles, re: '\b(red seal|journey(man|person) (licen[cs]e|ticket|certificate)|licensed (electrician|plumber)|certificate of qualification|c of q)\b'}
+  - {name: Apprenticeship registration and hours, where: varies, required_for: apprentice roles, re: '\b(registered apprentice|apprenticeship (registration|hours)|indentured)\b'}
+  - {name: "Safety tickets (WHMIS, OSHA 10/30, CSCS, White Card, fall protection, confined space)", where: varies, required_for: most sites, re: '\b(whmis|osha ?(10|30)|cscs|white card|fall protection|confined space)\b'}
+  - {name: First aid, where: all, required_for: many sites, re: '\bfirst aid\b'}
+  - {name: Aerial and forklift tickets, where: all, required_for: many sites, re: '\b(scissor lift|boom lift|aerial (work )?platform|mewp|forklift) (ticket|certificat\w*|licen[cs]e)\b'}
+  - {name: Welding tickets, where: all, required_for: welding roles, re: '\b(cwb|aws|asme) (ticket|certif\w*)|welding ticket'}
 screening_questions:
-  - {key: trade_and_level, ask: "Which trade are you in and what level or year are you at?"}
-  - {key: apprenticeship_hours, ask: "How many logged apprenticeship hours do you have?"}
-  - {key: safety_tickets, ask: "Which safety tickets do you hold, and when do they expire?"}
-  - {key: own_tools, ask: "Do you have your own hand tools? Your own power tools?"}
-  - {key: own_vehicle, ask: "Do you have your own vehicle for getting to different sites?"}
-  - {key: site_types, ask: "Which kinds of sites have you worked on?"}
-  - {key: union, ask: "Are you in a union, and would you join or leave one for a job?"}
+  - {key: trade_and_level, ask: "Which trade are you in and what level or year are you at?", match: '\b(which|what) (trade|level|year)\b|\bapprentice (level|year)\b'}
+  - {key: apprenticeship_hours, ask: "How many logged apprenticeship hours do you have?", match: '\b(apprenticeship )?hours (logged|completed)|\bhow many hours\b'}
+  - {key: safety_tickets, ask: "Which safety tickets do you hold, and when do they expire?", match: '\b(safety )?tickets?\b|\bwhmis\b|\bosha\b'}
+  - {key: own_tools, ask: "Do you have your own hand tools? Your own power tools?", match: '\bown (hand |power )?tools\b'}
+  - {key: own_vehicle, ask: "Do you have your own vehicle for getting to different sites?", match: '\b(own|reliable) (vehicle|transportation)\b.*\bsites?\b'}
+  - {key: site_types, ask: "Which kinds of sites have you worked on?", match: '\b(residential|commercial|industrial|institutional) (sites?|projects?|work)\b'}
+  - {key: union, ask: "Are you in a union, and would you join or leave one for a job?", match: '\bunion\b'}
+  - {key: read_drawings, ask: "Can you read drawings or blueprints?", match: '\b(blueprints?|drawings|schematics)\b'}
 physical: [lift_limit, standing_hours, heights, outdoors_heat_cold, confined_spaces, noise, own_ppe_uniform, own_tools]
+physical_notes: [lifting 50 lb or 23 kg is common, work at heights and outdoors in all weather, steel-toe boots and hard hat, kneeling and climbing]
 schedule_norms: [early starts, overtime, travel to sites, camp or rotation work in some regions]
 proof_formats: [photos of finished work, apprenticeship logbook, ticket copies, reference from foreman or journeyperson, pay stubs showing hours]
 channels: [union halls and dispatch, apprenticeship portals, trade associations, contractor careers pages, staffing agencies for trades, Indeed, government job banks, job site walk-ins]

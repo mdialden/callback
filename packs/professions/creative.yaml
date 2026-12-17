@@ -1,24 +1,28 @@
 id: creative
 name: Creative, media and design
-covers: [graphic designer, photographer, video editor, writer, social media, illustrator, content creator, production assistant]
+covers: [graphic designer, photographer, video editor, writer, social media, illustrator, content creator, production assistant, print production]
 title_families:
-  - {name: design, titles: [graphic designer, visual designer, production artist, junior designer]}
-  - {name: video-photo, titles: [video editor, videographer, photographer, motion designer]}
-  - {name: writing, titles: [copywriter, content writer, editor, communications assistant]}
-  - {name: social, titles: [social media coordinator, content creator, community coordinator]}
-  - {name: production, titles: [production assistant, production coordinator, studio assistant]}
-exclude_titles: []
+  - {name: design, titles: [graphic designer, visual designer, production artist, junior designer, layout artist, print production artist]}
+  - {name: video-photo, titles: [video editor, videographer, photographer, motion designer, camera operator, photo editor]}
+  - {name: writing, titles: [copywriter, content writer, editor, communications assistant, proofreader]}
+  - {name: social, titles: [social media coordinator, content creator, community coordinator, social media specialist]}
+  - {name: production, titles: [production assistant, production coordinator, studio assistant, stage hand]}
+exclude_titles: [creative director, art director, software engineer, sales]
 level_signals:
   entry: [junior, assistant, coordinator, intern]
   experienced: [designer, editor, specialist]
   lead: [senior, lead, art director, creative director]
-keyword_weights: {portfolio: 3, adobe: 2, figma: 2, premiere: 2, after effects: 1, photography: 2, copywriting: 2, brand: 1}
-licences: []
+keyword_weights: {portfolio: 3, adobe: 2, photoshop: 2, illustrator: 2, indesign: 2, figma: 2, premiere: 2, after effects: 1, photography: 2, copywriting: 2, brand: 1, canva: 1}
+licences:
+  - {name: Drone pilot certificate, where: varies, required_for: aerial photo and video, re: '\b(drone|rpas|part 107|uas) (pilot )?(certificate|licen[cs]e|certification)\b'}
+  - {name: Driver's licence, where: all, required_for: shoots on location, re: '\bdriver.?s licen[cs]e\b'}
 screening_questions:
-  - {key: portfolio_link, ask: "Where is your portfolio, and which pieces are you allowed to show publicly?"}
-  - {key: tools, ask: "Which creative tools do you use, and for how many years each?"}
-  - {key: freelance_ok, ask: "Will you take freelance or contract work?"}
+  - {key: portfolio_link, ask: "Where is your portfolio, and which pieces are you allowed to show publicly?", match: '\bportfolio\b|\bwork samples?\b'}
+  - {key: tools, ask: "Which creative tools do you use, and for how many years each?", match: '\b(adobe|photoshop|illustrator|indesign|figma|premiere|after effects|final cut|davinci)\b'}
+  - {key: freelance_ok, ask: "Will you take freelance or contract work?", match: '\b(freelance|contract) (work|basis|role)\b'}
+  - {key: own_gear, ask: "Do you have your own camera or editing gear?", match: '\bown (camera|gear|equipment)\b'}
 physical: []
+physical_notes: [shoots can mean carrying gear and long days standing]
 schedule_norms: [project deadlines, some events and shoots on evenings and weekends]
 proof_formats: [portfolio site, PDF portfolio, reels, published work links, client references]
 channels: [agency careers pages, creative job boards, studios and production companies, nonprofit and arts boards, LinkedIn, freelance platforms]

@@ -1,16 +1,24 @@
-"""A small Chrome DevTools Protocol client over a stdlib WebSocket. Enough to open tabs, run page
-scripts, set file inputs and read results. No third-party packages.
+"""A small Chrome DevTools Protocol client. Transport: a stdlib WebSocket (default, no packages), or a Node
+bridge (`cdp_bridge.mjs`, Node 22+ built-in WebSocket) when CALLBACK_CDP_TRANSPORT=node or the stdlib
+handshake fails. Enough to open tabs, run page scripts, click, type, set file inputs and read results.
+
+Every click and key press goes through guard.check_click / guard.check_key first.
 """
 from __future__ import annotations
 
 import base64
 import json
 import os
+import shutil
+import subprocess
 import socket
 import struct
 import time
 import urllib.request
+from pathlib import Path
 from urllib.parse import urlparse
+
+from . import guard
 
 
 class CDPError(Exception):
@@ -92,14 +100,60 @@ class WebSocket:
             pass
 
 
+class NodeBridge:
+    """Same send/recv interface as WebSocket, relayed through `node cdp_bridge.mjs <ws-url>` (JSON lines)."""
+
+    SCRIPT = Path(__file__).with_name("cdp_bridge.mjs")
+
+    def __init__(self, url: str, node: str | None = None):
+        node = node or shutil.which("node")
+        if not node:
+            raise CDPError("Node.js is not installed; the built-in Python transport is the only option here.")
+        self.proc = subprocess.Popen([node, str(self.SCRIPT), url], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                     stderr=subprocess.PIPE, text=True, bufsize=1)
+        first = self.proc.stdout.readline().strip()
+        if first != "open":
+            err = (self.proc.stderr.read() if self.proc.poll() is not None else "") or first
+            raise CDPError("node bridge could not connect: " + err[:200])
+
+    def send(self, text: str) -> None:
+        self.proc.stdin.write(text.replace("\n", " ") + "\n")
+        self.proc.stdin.flush()
+
+    def recv(self) -> str:
+        line = self.proc.stdout.readline()
+        if not line:
+            raise CDPError("node bridge closed")
+        return line
+
+    def close(self):
+        try:
+            self.proc.terminate()
+        except OSError:
+            pass
+
+
+def connect(url: str, transport: str | None = None):
+    t = (transport or os.environ.get("CALLBACK_CDP_TRANSPORT") or "python").lower()
+    if t == "node":
+        return NodeBridge(url)
+    try:
+        return WebSocket(url)
+    except (OSError, CDPError) as e:
+        if shutil.which("node"):
+            return NodeBridge(url)
+        raise CDPError(f"could not reach the browser: {e}") from e
+
+
 class Browser:
     """Connected to one Chrome on a debugging port. Each Tab is a page target."""
 
-    def __init__(self, port: int, host: str = "127.0.0.1"):
+    def __init__(self, port: int, host: str = "127.0.0.1", transport: str | None = None):
         self.base = f"http://{host}:{port}"
         info = json.load(urllib.request.urlopen(self.base + "/json/version", timeout=5))
-        self.ws = WebSocket(info["webSocketDebuggerUrl"])
+        self.ws = connect(info["webSocketDebuggerUrl"], transport)
         self.mid = 0
+        self.events: list[dict] = []
 
     def call(self, method: str, params: dict | None = None, session: str | None = None, timeout: float = 30) -> dict:
         self.mid += 1
@@ -114,10 +168,23 @@ class Browser:
                 if "error" in data:
                     raise CDPError(f"{method}: {data['error'].get('message')}")
                 return data.get("result", {})
+            if "method" in data and len(self.events) < 500:
+                self.events.append(data)
         raise CDPError(f"{method}: timed out")
+
+    def targets(self) -> list[dict]:
+        """Open page targets: [{id, url, title}] (used to find tabs lost since the last run)."""
+        try:
+            rows = json.load(urllib.request.urlopen(self.base + "/json/list", timeout=5))
+        except OSError:
+            return []
+        return [{"id": r.get("id"), "url": r.get("url"), "title": r.get("title")} for r in rows if r.get("type") == "page"]
 
     def new_tab(self, url: str = "about:blank") -> "Tab":
         tid = self.call("Target.createTarget", {"url": url})["targetId"]
+        return self.attach(tid)
+
+    def attach(self, tid: str) -> "Tab":
         sid = self.call("Target.attachToTarget", {"targetId": tid, "flatten": True})["sessionId"]
         t = Tab(self, tid, sid)
         t.call("Page.enable")
@@ -128,9 +195,37 @@ class Browser:
         self.ws.close()
 
 
+# Finds an element tagged data-cb=<uid> in the page or a same-origin iframe, with the frame's offset.
+FIND_JS = r"""
+const __cbDocs = () => { const out = [{doc: document, ox: 0, oy: 0}];
+  document.querySelectorAll('iframe').forEach(f => { try { const d = f.contentDocument; if (d && d.body) {
+    const r = f.getBoundingClientRect(); out.push({doc: d, ox: r.left, oy: r.top}); } } catch (e) {} });
+  return out; };
+const __cbFind = (sel) => { for (const D of __cbDocs()) { const els = D.doc.querySelectorAll(sel);
+  if (els.length) return {els: Array.from(els), D}; } return null; };
+const __cbDesc = (el, D) => { el.scrollIntoView({block: 'center'}); const r = el.getBoundingClientRect();
+  const lab = (el.id && el.ownerDocument.querySelector(`label[for="${CSS.escape(el.id)}"]`)) || el.closest('label');
+  return {text: (el.innerText || el.value || '').replace(/\s+/g, ' ').trim().slice(0, 120), tag: el.tagName.toLowerCase(),
+    type: (el.getAttribute('type') || (el.tagName === 'BUTTON' ? 'submit' : '') || '').toLowerCase(),
+    role: el.getAttribute('role') || '', aria: el.getAttribute('aria-label') || '',
+    label: lab ? lab.innerText.replace(/\s+/g, ' ').trim().slice(0, 200) : '',
+    x: D.ox + r.left + r.width / 2, y: D.oy + r.top + r.height / 2, w: r.width, h: r.height}; };
+"""
+
+ACTIVE_JS = r"""
+(() => { let a = document.activeElement; try { while (a && a.tagName === 'IFRAME' && a.contentDocument) a = a.contentDocument.activeElement; } catch (e) {}
+  if (!a) return {};
+  return {tag: a.tagName.toLowerCase(), role: a.getAttribute('role') || '', autocomplete: a.getAttribute('aria-autocomplete') || '',
+          combo: !!(a.closest && a.closest('[role=combobox],[class*=select__control],[class*=-control]')) || /react-select/.test(a.id || '')}; })()
+"""
+
+KEYS = {"Enter": (13, "\r"), "Escape": (27, ""), "ArrowDown": (40, ""), "ArrowUp": (38, ""), "Tab": (9, ""), "Backspace": (8, "")}
+
+
 class Tab:
     def __init__(self, browser: Browser, target_id: str, session: str):
         self.b, self.target_id, self.session = browser, target_id, session
+        self.next_re = None  # set by the filler from the ATS quirks
 
     def call(self, method: str, params: dict | None = None, timeout: float = 30) -> dict:
         return self.b.call(method, params, self.session, timeout)
@@ -156,13 +251,72 @@ class Tab:
             raise CDPError("page script failed: " + str(r["exceptionDetails"].get("text") or r["exceptionDetails"])[:300])
         return (r.get("result") or {}).get("value")
 
+    def url(self) -> str:
+        return self.eval("location.href") or ""
+
+    def describe(self, selector: str) -> dict | None:
+        return self.eval("{" + FIND_JS + f"(() => {{ const f = __cbFind({json.dumps(selector)}); return f ? __cbDesc(f.els[0], f.D) : null; }})()" + "}")
+
+    def click(self, selector: str) -> str:
+        """A real (trusted) mouse click, after the guard has checked what the element is."""
+        d = self.describe(selector)
+        if not d:
+            return "missing"
+        guard.check_click(d, self.next_re)
+        if not d.get("w") or not d.get("h"):
+            return "hidden"
+        self.mouse(d["x"], d["y"])
+        return "ok"
+
+    def mouse(self, x: float, y: float) -> None:
+        for t in ("mouseMoved", "mousePressed", "mouseReleased"):
+            p = {"type": t, "x": x, "y": y}
+            if t != "mouseMoved":
+                p.update(button="left", clickCount=1)
+            self.call("Input.dispatchMouseEvent", p)
+            time.sleep(0.03)
+
+    def type_text(self, text: str) -> None:
+        self.call("Input.insertText", {"text": text})
+
+    def press(self, key: str) -> None:
+        guard.check_key(key, self.eval(ACTIVE_JS) or {})
+        code, txt = KEYS.get(key, (0, ""))
+        for t in ("keyDown", "keyUp"):
+            p = {"type": t, "key": key, "code": key, "windowsVirtualKeyCode": code, "nativeVirtualKeyCode": code}
+            if t == "keyDown" and txt:
+                p["text"] = txt
+            self.call("Input.dispatchKeyEvent", p)
+
     def set_files(self, selector: str, files: list[str]) -> bool:
         doc = self.call("DOM.getDocument", {"depth": -1, "pierce": True})
         node = self.call("DOM.querySelector", {"nodeId": doc["root"]["nodeId"], "selector": selector}).get("nodeId")
+        if not node:
+            node = self._find_in_frames(doc["root"], selector)
         if not node:
             return False
         self.call("DOM.setFileInputFiles", {"nodeId": node, "files": files})
         return True
 
+    def _find_in_frames(self, root: dict, selector: str) -> int | None:
+        stack = [root]
+        while stack:
+            n = stack.pop()
+            cd = n.get("contentDocument")
+            if cd:
+                hit = self.call("DOM.querySelector", {"nodeId": cd["nodeId"], "selector": selector}).get("nodeId")
+                if hit:
+                    return hit
+                stack.append(cd)
+            stack.extend(n.get("children") or [])
+            stack.extend(n.get("shadowRoots") or [])
+        return None
+
     def set_title_prefix(self, prefix: str) -> None:
         self.eval(f"document.title = {json.dumps(prefix)} + ' ' + document.title.replace(/^\\[[^\\]]*\\]\\s*/, '')")
+
+    def close(self) -> None:
+        try:
+            self.b.call("Target.closeTarget", {"targetId": self.target_id})
+        except CDPError:
+            pass

@@ -7,6 +7,8 @@ Find what is working and steer: more of what gets replies, less of what does not
 - Tracker rows with submitted dates, family, source, route, resume variant, replies.
 
 ## Steps
+**Engine.** `python3 -m callback measure` gives reply rates by family, source, lane, tier, resume variant and job system on matured applications only. If Python cannot run here, do the steps below by hand; the result is the same files.
+
 1. **Count only mature applications:** submitted at least 10 business days ago.
 2. **Reply rate** by role family, place lane, source, route (online, email, walk-in, agency) and resume variant.
 3. **Only steer on enough data:** a grow or cut call needs at least 20 mature applications in that group. Below that, say "too early, n = X".

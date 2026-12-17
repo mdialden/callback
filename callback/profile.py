@@ -243,6 +243,52 @@ class Profile:
             c["links"] = [v for v in links.values() if v] or c.get("links", [])
         return c
 
+    @property
+    def pack_ids(self) -> list[str]:
+        """Profession packs the person picked (answers.field.pack or goal.field_pack; one id or a list)."""
+        v = (self.answers.get("field") or {}).get("pack") or (self.answers.get("goal") or {}).get("field_pack")
+        ids = v if isinstance(v, list) else [v] if v else []
+        return [str(i).strip() for i in ids if str(i or "").strip()]
+
+    def pack(self) -> dict:
+        """The person's profession pack, or several merged into one (lists joined, maps combined)."""
+        return merge_packs([load_pack(i) for i in self.pack_ids])
+
+    def credentials(self) -> list[str]:
+        """Every licence, ticket and certificate on file: record table, job licences, answers, facts."""
+        out = [str(c.get("name") or "") for c in self.record.certs if isinstance(c, dict)]
+        for j in self.record.jobs:
+            out += j.licences
+        for c in (self.answers.get("training") or {}).get("certifications") or []:
+            out.append(str(c.get("name") or "") if isinstance(c, dict) else str(c or ""))
+        for c in self.facts.get("credentials") or []:
+            out.append(" ".join(str(v) for v in c.values() if v) if isinstance(c, dict) else str(c or ""))
+        seen, uniq = set(), []
+        for c in out:
+            c = c.strip()
+            if c and c.lower() not in seen:
+                seen.add(c.lower())
+                uniq.append(c)
+        return uniq
+
+    def scoring_policy(self) -> dict:
+        """policy.yaml filled from the person's answers, record and profession pack; facts.yaml employer
+        conflicts become selection conflicts."""
+        from .score import effective_policy
+        pol = effective_policy(self.policy, self.search, self.answers, self.skills(), pack=self.pack(),
+                               credentials=self.credentials())
+        conf = [c for c in self.facts.get("employer_conflicts") or [] if c]
+        if conf:
+            pol["conflict_employers"] = list(pol.get("conflict_employers") or []) + [
+                c for c in conf if not isinstance(c, dict) or c.get("employer") or c.get("name")]
+            pats = [c.get("company_pattern") for c in conf if isinstance(c, dict) and c.get("company_pattern")]
+            if pats:
+                ec = dict(pol.get("employer_conflict") or {})
+                ec["active"] = True
+                ec["company_patterns"] = list(ec.get("company_patterns") or []) + pats
+                pol["employer_conflict"] = ec
+        return pol
+
     def skills(self) -> list[str]:
         out = [s.get("skill", "") for s in self.record.skills if s.get("skill")]
         for j in self.record.jobs:
@@ -253,6 +299,50 @@ class Profile:
                 seen.add(s.lower())
                 uniq.append(s)
         return uniq
+
+
+def load_pack(pack_id: str, kind: str = "professions", _depth: int = 0) -> dict:
+    """packs/<kind>/<id>.yaml, or {} when there is no such pack."""
+    pid = re.sub(r"[^a-z0-9-]", "", str(pack_id or "").lower())
+    p = paths.ROOT / "packs" / kind / f"{pid}.yaml"
+    if not pid or not p.is_file():
+        return {}
+    pack = yamlite.load_file(p)
+    inc = [i for i in pack.get("includes") or [] if i and i != pid] if isinstance(pack, dict) else []
+    if inc and _depth < 3:
+        merged = merge_packs([pack] + [load_pack(i, kind, _depth + 1) for i in inc])
+        merged.update({k: pack[k] for k in ("id", "name", "covers") if pack.get(k)})
+        return merged
+    return pack
+
+
+def list_packs(kind: str = "professions") -> list[str]:
+    d = paths.ROOT / "packs" / kind
+    return sorted(p.stem for p in d.glob("*.yaml") if not p.stem.startswith("_")) if d.is_dir() else []
+
+
+def merge_packs(packs: list[dict]) -> dict:
+    packs = [p for p in packs if p]
+    if len(packs) <= 1:
+        return packs[0] if packs else {}
+    out: dict = {"id": "+".join(str(p.get("id")) for p in packs), "name": " and ".join(str(p.get("name")) for p in packs)}
+    for p in packs:
+        for k, v in p.items():
+            if k in ("id", "name"):
+                continue
+            if isinstance(v, list):
+                out.setdefault(k, [])
+                out[k] += [x for x in v if x not in out[k]]
+            elif isinstance(v, dict):
+                cur = out.setdefault(k, {})
+                for kk, vv in v.items():
+                    if isinstance(vv, list):
+                        cur[kk] = list(cur.get(kk) or []) + [x for x in vv if x not in (cur.get(kk) or [])]
+                    else:
+                        cur.setdefault(kk, vv)
+            else:
+                out.setdefault(k, v)
+    return out
 
 
 def parse_progress(text: str) -> dict:

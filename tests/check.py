@@ -13,6 +13,8 @@
    Terms are stored only as SHA-256 hashes of their normalized tokens, so the
    repo never contains them. Extra terms: tests/denylist.local.txt (gitignored),
    one per line, or the CALLBACK_DENYLIST env var (comma-separated).
+8. Engine wiring: playbooks name the CLI with a by-hand fallback, blocks and CORE.md save to every me/ file
+   the engine reads, COMMANDS.md engine commands exist, every CLI command answers --help, templates pass ATS.
 """
 from __future__ import annotations
 
@@ -76,7 +78,7 @@ def check_playbooks() -> int:
 def load_commands() -> list[tuple[str, str]]:
     rows = []
     for line in (ROOT / "COMMANDS.md").read_text().splitlines():
-        m = re.match(r"^\| (/[a-z]+) \| ([^|]+) \|", line.strip())
+        m = re.match(r"^\| (/[a-z]+) \| ([^|]+) \| [^|]+ \| L\d \| L\d \|$", line.strip())
         if m:
             rows.append((m.group(1), m.group(2).strip()))
     return rows
@@ -123,6 +125,10 @@ def check_ats() -> None:
         r = subprocess.run([py, str(ROOT / "scripts/ats_check.py"), str(ROOT / rel), *extra], capture_output=True, text=True)
         if r.returncode != 0:
             fail(f"ATS check failed for {rel}: {r.stdout.strip()}")
+    # every resume template x every demo persona, rendered, must pass (95+)
+    r = subprocess.run([py, str(ROOT / "scripts/ats_check.py"), "--templates"], capture_output=True, text=True)
+    if r.returncode != 0:
+        fail(f"ATS template self-check failed: {(r.stdout + r.stderr).strip()[-600:]}")
 
 
 def check_examples_and_emails() -> None:
@@ -271,6 +277,36 @@ def check_file_first() -> None:
             fail("init_me.py: overwrote an existing file")
 
 
+ME_FILES = ["me/record.md", "me/answers.yaml", "me/policy.yaml", "me/search.yaml", "me/facts.yaml"]
+
+
+def check_engine_wiring() -> None:
+    """Playbooks call the real CLI (with a by-hand fallback); onboarding writes the files the engine reads;
+    every engine command in COMMANDS.md exists in callback/cli.py."""
+    sys.path.insert(0, str(ROOT))
+    from callback import cli  # noqa: E402
+    for p in sorted((ROOT / "playbooks").glob("*.md")):
+        t = p.read_text()
+        if "**Engine.**" not in t or "by hand" not in t:
+            fail(f"playbook {p.name}: needs an **Engine.** line naming the CLI and the by-hand fallback")
+    blocks = "\n".join(b.read_text() for b in sorted((ROOT / "blocks").glob("*.md")))
+    for f in ME_FILES:
+        if f"`{f}`" not in blocks:
+            fail(f"blocks/: no block says it saves to {f}")
+    core = (ROOT / "CORE.md").read_text()
+    for f in ME_FILES:
+        if f"`{f}`" not in core:
+            fail(f"CORE.md: saving does not name {f}")
+    cmds_md = (ROOT / "COMMANDS.md").read_text()
+    for name in re.findall(r"`([a-z]+)[ `\[]", cmds_md.split("## Engine commands", 1)[-1].split("## Talking style")[0]):
+        if name not in cli.COMMANDS and name not in ("scripts", "python3"):
+            fail(f"COMMANDS.md: engine command '{name}' is not in callback/cli.py")
+    for name in cli.COMMANDS:
+        r = subprocess.run([sys.executable, "-m", "callback", name, "--help"], cwd=ROOT, capture_output=True, text=True)
+        if r.returncode != 0:
+            fail(f"python -m callback {name} --help failed: {r.stderr[-200:]}")
+
+
 def check_engine() -> int:
     """The package imports, every CLI command answers --help, and the unit tests pass when pytest is installed."""
     py = sys.executable
@@ -299,6 +335,7 @@ def main() -> int:
     check_examples_and_emails()
     check_onboarding_v2()
     check_file_first()
+    check_engine_wiring()
     n_files = check_personal_data()
     n_unit = check_engine()
     if failures:
@@ -307,7 +344,7 @@ def main() -> int:
             print(f"  - {f}")
         return 1
     print(f"PASS: {n_pb} playbooks with all sections, {n_cmd} commands in 7 harness surfaces, "
-          f"instruction sizes ok, ATS gate ok, onboarding v2 rules ok, file-first bootstrap ok, examples synthetic, personal-data scan clean over {n_files} files, "
+          f"instruction sizes ok, ATS gate and templates ok, engine wiring ok, onboarding v2 rules ok, file-first bootstrap ok, examples synthetic, personal-data scan clean over {n_files} files, "
           f"engine ok ({'unit tests skipped' if n_unit < 0 else str(n_unit) + ' unit tests passed'})")
     return 0
 

@@ -11,7 +11,7 @@ import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-COPY = ["record.md", "answers.yaml", "policy.yaml", "search.yaml", "facts.yaml", "tracker.csv", "tracker-events.csv"]
+COPY = ["record.md", "answers.yaml", "policy.yaml", "search.yaml", "facts.yaml", "tracker.csv", "tracker-events.csv", "employers.csv"]
 PROGRESS = """# Progress
 SYNTHETIC-SAFE: this file holds no personal facts, only where onboarding stands.
 

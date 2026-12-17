@@ -8,6 +8,8 @@ Get each chosen application to the point where the person only has to check it a
 - `answers.yaml`, tracker.
 
 ## Steps
+**Engine.** `python3 -m callback fill kit <id>` writes the apply sheet and route kit to `me/packs/<id>/apply/` (works at every level). `python3 -m callback fill run [ids]` (L4) opens and fills browser tabs and prints the Just Submit / Needs you / Blocked table; `fill status`, `fill refill`, `fill done <id>` and `fill accounts` manage the session. It refuses to run on a timer. If Python cannot run here, do the steps below by hand; the result is the same files.
+
 1. **Check the posting is still open** before any work. Closed postings often redirect to the job board or show an error page; mark them `skipped: closed`.
 2. **Pick the route** from the posting:
    - **Online ATS form:** see "Online forms" below.
@@ -28,6 +30,10 @@ Get each chosen application to the point where the person only has to check it a
 - After filling, read every field back and fix anything the page changed (parsers and auto-complete often rewrite fields).
 
 ### ATS notes (from real forms)
+The filler reads these as data from `callback/fill/quirks.json` (hosts, iframe, bot check, account, consent gate, unlabeled files, parser junk, multi-step, next buttons, signed-in session, closed signals). Add a new quirk there, not in code. Progress log: `me/runs/<date>/_fill/PROGRESS.md` (refill lost tabs with `fill refill`). Kits: `me/packs/<id>/apply/`. Every click and key press passes the guard in `callback/fill/guard.py`: final and legal buttons, terms boxes, submit-type buttons that are not Next or Continue, and Enter outside a dropdown are refused.
+- **Paycor:** form in an iframe; the resume parser ticks "current employer" on every job, so check each one.
+- **SmartRecruiters:** a page-2 "pick the answer that follows these instructions" question is a human check; it is the person's.
+- **Airtable forms:** the drop zone refuses automated upload; the person attaches the file.
 - **Greenhouse:** forms often sit inside an iframe (`?gh_jid=` pages); work inside the frame. Closed jobs redirect to the board with `?error=true`.
 - **Lever:** often rejects automated browsers; give the apply sheet for the person's regular browser. hCaptcha may show at Submit.
 - **Ashby:** button-style yes/no questions; click the exact option.

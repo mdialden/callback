@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<title>{{name}} Resume</title>
+<!--
+  Callback resume template: Classic. Serif, centred header, ruled section headings.
+  Suits most fields, public sector, education, healthcare, office work.
+  ATS rules: one column, real text, standard headings, contact in the body, no tables, images or text boxes.
+  Rendered by callback/build.py; every value comes from me/record.md.
+-->
+<style>
+  @page { size: {{paper}}; margin: 0.6in 0.65in; }
+  body { font-family: Georgia, "Times New Roman", serif; font-size: 10.5pt; line-height: 1.34; color: #1b1b1b; margin: 0; font-variant-ligatures: none; }
+  h1 { font-size: 21pt; font-weight: normal; letter-spacing: 1.2pt; text-align: center; margin: 0; }
+  .headline { text-align: center; font-size: 11pt; font-style: italic; margin: 2pt 0 1pt 0; }
+  .contact { text-align: center; font-size: 9.5pt; color: #333; margin: 0 0 2pt 0; }
+  h2 { font-size: 9.8pt; text-transform: uppercase; letter-spacing: 1.6pt; border-bottom: 0.75pt solid #1b1b1b; margin: 12pt 0 5pt 0; padding-bottom: 2pt; }
+  h3 { font-size: 10.5pt; margin: 7pt 0 0 0; }
+  .meta { font-size: 9.5pt; font-style: italic; color: #444; margin: 0 0 2pt 0; }
+  p { margin: 0 0 3pt 0; }
+  ul { margin: 2pt 0 2pt 14pt; padding: 0; }
+  li { margin: 0 0 1.5pt 0; padding-left: 2pt; }
+  .job { break-inside: avoid; }
+</style>
+{{{tighten_css}}}
+</head>
+<body>
+
+<h1>{{name}}</h1>
+<p class="headline">{{headline}}</p>
+<p class="contact">{{#city}}{{city}} | {{/city}}{{#phone}}{{phone}} | {{/phone}}{{email}}{{#links}} | {{.}}{{/links}}</p>
+
+{{#summary}}<h2>Summary</h2>
+<p>{{summary}}</p>{{/summary}}
+
+{{#certs_top}}<h2>Certifications and Licences</h2>
+<p>{{certs_row}}</p>{{/certs_top}}
+
+<h2>Experience</h2>
+{{#jobs}}<div class="job">
+<h3>{{title}}, {{employer}}</h3>
+<p class="meta">{{#city}}{{city}} | {{/city}}{{start}} – {{end}}</p>
+{{#has_bullets}}<ul>
+{{#bullets}}  <li>{{.}}</li>
+{{/bullets}}</ul>{{/has_bullets}}
+</div>
+{{/jobs}}
+
+{{#has_education}}<h2>Education</h2>
+{{#education}}<p><strong>{{credential}}</strong>{{#school}}, {{school}}{{/school}}{{#place}}, {{place}}{{/place}}{{#end}} | {{end}}{{/end}}</p>
+{{/education}}{{/has_education}}
+
+{{#certs_bottom}}<h2>Certifications and Licences</h2>
+<p>{{certs_row}}</p>{{/certs_bottom}}
+
+{{#skills_row}}<h2>Skills</h2>
+<p>{{skills_row}}</p>{{/skills_row}}
+
+{{#languages_row}}<h2>Languages</h2>
+<p>{{languages_row}}</p>{{/languages_row}}
+
+</body>
+</html>

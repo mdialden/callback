@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<title>{{name}} Cover Letter</title>
+<!--
+  Callback cover letter template. Same header as the resume so the two read as a set.
+  150 to 250 words, built only from record.md, facts.yaml and the person's own words (answers.yaml own_words).
+  Rendered by callback/build.py; the style override sets the font of the chosen resume template.
+-->
+<style>
+  @page { size: {{paper}}; margin: 0.9in 1in; }
+  body { font-family: Arial, Helvetica, sans-serif; font-size: 11pt; line-height: 1.45; color: #1b1b1b; margin: 0; font-variant-ligatures: none; }
+  h1 { font-size: 18pt; margin: 0; }
+  .contact { font-size: 9.5pt; color: #444; margin: 1pt 0 0 0; border-bottom: 0.75pt solid #999; padding-bottom: 8pt; }
+  .date { margin: 18pt 0 12pt 0; }
+  .to { margin: 0; }
+  .re { font-weight: bold; margin: 12pt 0 12pt 0; }
+  p { margin: 0 0 9pt 0; }
+  ul { margin: 0 0 9pt 16pt; padding: 0; }
+  li { margin: 0 0 3pt 0; }
+  .sign { margin-top: 14pt; }
+</style>
+{{{tighten_css}}}
+</head>
+<body>
+
+<h1>{{name}}</h1>
+<p class="contact">{{#city}}{{city}} | {{/city}}{{#phone}}{{phone}} | {{/phone}}{{email}}</p>
+
+<p class="date">{{date}}</p>
+{{#recipient}}<p class="to">{{recipient}}</p>{{/recipient}}
+<p class="to">{{company}}</p>
+<p class="re">Re: {{role}}</p>
+
+{{#blocks}}{{#text}}<p>{{text}}</p>
+{{/text}}{{#is_list}}<ul>
+{{#items}}  <li>{{.}}</li>
+{{/items}}</ul>
+{{/is_list}}{{/blocks}}
+<p class="sign">{{closing}}<br>{{name}}</p>
+
+</body>
+</html>

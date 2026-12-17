@@ -16,3 +16,5 @@ Then, for every job, one job at a time:
 - Which licences, tickets or certificates did you use in this job? When does each one expire?
 
 A fact is `verified` only after they confirm it. Flag any licence or ticket whose expiry date has already passed as expired. Show the finished record and ask them to confirm each section.
+
+Saves to: `me/record.md` (jobs, titles held, results with sources, tools, licences, education, certifications, skills, proof of work, never mention); `me/facts.yaml` titles_held, years_experience, allowed_numbers, schools, credentials.

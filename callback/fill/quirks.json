@@ -1,0 +1,201 @@
+{
+  "_about": "ATS quirks seen on real forms (playbook 08). The filler reads this file. Keys per ATS: hosts (regex on the URL), form_in_iframe, iframe_hosts, open_iframe_directly, bot_check (none|at_submit|before_form), bot_kind, needs_account (per_employer|shared|none), login (password|email_code|session), consent_gate, unlabeled_files, parser_junk, multi_step, next_buttons (regex), signed_in_session, slow_pages, closed_signals (regex on URL or text), employer_address_questions, notes (shown to the person).",
+  "greenhouse": {
+    "hosts": "greenhouse\\.io|gh_jid=",
+    "form_in_iframe": true,
+    "iframe_hosts": "greenhouse\\.io/embed/job_app|job-boards\\.greenhouse\\.io/embed",
+    "open_iframe_directly": true,
+    "bot_check": "none",
+    "closed_signals": "[?&]error=true",
+    "notes": "Form often sits in an iframe on the company site; Callback opens the form page itself. Closed jobs redirect to the board with ?error=true. New boards use searchable dropdowns."
+  },
+  "lever": {
+    "hosts": "jobs\\.lever\\.co",
+    "bot_check": "at_submit",
+    "bot_kind": "hCaptcha",
+    "notes": "hCaptcha may show when you press Submit; that part is yours. If the form refuses the dedicated browser, use the apply sheet in your regular browser."
+  },
+  "ashby": {
+    "hosts": "ashbyhq\\.com",
+    "bot_check": "none",
+    "notes": "Yes/No questions are buttons (pills), not radios; check each one by eye. Location is a searchable dropdown."
+  },
+  "workday": {
+    "hosts": "myworkdayjobs\\.com|myworkday\\.com",
+    "needs_account": "per_employer",
+    "login": "password",
+    "multi_step": true,
+    "next_buttons": "^(next|save and continue|continue)$",
+    "parser_junk": true,
+    "notes": "One account per employer. Callback creates it only with your yes, and the password goes straight to your password manager. Several pages; Callback stops at Review. Dropdowns are button lists."
+  },
+  "successfactors": {
+    "hosts": "successfactors\\.(com|eu)|jobs\\.sap\\.com",
+    "needs_account": "per_employer",
+    "login": "password",
+    "multi_step": true,
+    "notes": "Account per employer; consent page before the form is yours."
+  },
+  "peoplesoft": {
+    "hosts": "peoplesoft|/psp/[A-Za-z]|/psc/[A-Za-z]",
+    "needs_account": "per_employer",
+    "login": "password",
+    "multi_step": true,
+    "notes": "Account per employer; slow pages."
+  },
+  "taleo": {
+    "hosts": "taleo\\.net",
+    "needs_account": "per_employer",
+    "login": "password",
+    "multi_step": true,
+    "consent_gate": true,
+    "notes": "Account per employer; a privacy agreement page comes first and is yours to accept."
+  },
+  "oracle": {
+    "hosts": "oraclecloud\\.com/hcmUI|fa\\.[a-z0-9.-]+\\.oraclecloud\\.com",
+    "needs_account": "per_employer",
+    "login": "email_code",
+    "consent_gate": true,
+    "multi_step": true,
+    "notes": "Signs in with an emailed code (needs email access, L3); a consent box comes first and is yours."
+  },
+  "icims": {
+    "hosts": "icims\\.com",
+    "form_in_iframe": true,
+    "iframe_hosts": "icims\\.com",
+    "open_iframe_directly": true,
+    "bot_check": "before_form",
+    "bot_kind": "hCaptcha",
+    "multi_step": true,
+    "consent_gate": true,
+    "notes": "Loads in an iframe; hCaptcha often shows after the email step. The privacy 'I accept' is yours."
+  },
+  "paycom": {
+    "hosts": "paycomonline\\.(net|com)",
+    "bot_check": "before_form",
+    "bot_kind": "hCaptcha",
+    "notes": "Callback fills 'Getting started'; hCaptcha shows at 'Continue To Application' and is yours, then the full form opens."
+  },
+  "workable": {
+    "hosts": "apply\\.workable\\.com|workable\\.com/j/",
+    "bot_check": "at_submit",
+    "bot_kind": "Turnstile",
+    "notes": "Cloudflare Turnstile at Submit; if it fails in this browser, submit from your regular browser with the apply sheet. Workable keeps drafts."
+  },
+  "jazzhr": {
+    "hosts": "applytojob\\.com",
+    "bot_check": "at_submit",
+    "bot_kind": "Turnstile",
+    "notes": "Turnstile at Submit."
+  },
+  "paylocity": {
+    "hosts": "recruiting\\.paylocity\\.com",
+    "bot_check": "at_submit",
+    "bot_kind": "Turnstile",
+    "multi_step": true,
+    "next_buttons": "^(next|continue|save and continue)$",
+    "parser_junk": true,
+    "employer_address_questions": true,
+    "notes": "Several steps; the resume parser puts junk into work history (city in the street line): fix it. Asks each past employer's street, postal code and reason for leaving. Turnstile at the end."
+  },
+  "rippling": {
+    "hosts": "ats\\.rippling\\.com|rippling\\.com/.*/jobs",
+    "bot_check": "at_submit",
+    "bot_kind": "Turnstile",
+    "unlabeled_files": true,
+    "notes": "File inputs have no label: first is the resume, second the cover letter. Turnstile at Submit."
+  },
+  "clearcompany": {
+    "hosts": "clearcompany\\.com|hrmdirect\\.com",
+    "bot_check": "at_submit",
+    "bot_kind": "Turnstile",
+    "notes": "Turnstile at Submit."
+  },
+  "bamboohr": {
+    "hosts": "bamboohr\\.com",
+    "bot_check": "at_submit",
+    "bot_kind": "reCAPTCHA",
+    "unlabeled_files": true,
+    "notes": "Field ids change on every load, so labels are used. reCAPTCHA checkbox at Submit is yours."
+  },
+  "adp": {
+    "hosts": "workforcenow\\.adp\\.com|myjobs\\.adp\\.com",
+    "login": "email_code",
+    "needs_account": "shared",
+    "consent_gate": true,
+    "multi_step": true,
+    "notes": "Signs in with an emailed code (needs L3). A privacy 'Consent & Continue' comes first and is yours. Drafts restore, but re-check every text box."
+  },
+  "ukg": {
+    "hosts": "ultipro\\.(com|ca)|ukg\\.(com|net)|saashr\\.com",
+    "consent_gate": true,
+    "multi_step": true,
+    "notes": "A consent and privacy page before the form is yours to accept. Some tenants show a text captcha after the resume upload."
+  },
+  "paycor": {
+    "hosts": "paycor\\.com|recruitingbypaycor\\.com",
+    "form_in_iframe": true,
+    "iframe_hosts": "paycor\\.com",
+    "open_iframe_directly": true,
+    "bot_check": "at_submit",
+    "bot_kind": "reCAPTCHA",
+    "parser_junk": true,
+    "employer_address_questions": true,
+    "notes": "Often in an iframe on the company site. Parser may tick 'current employer' on every job: fix it. Signature and privacy acknowledgement are yours."
+  },
+  "dayforce": {
+    "hosts": "dayforcehcm\\.com",
+    "needs_account": "shared",
+    "multi_step": true,
+    "parser_junk": true,
+    "employer_address_questions": true,
+    "notes": "Asks for past employers' addresses and supervisors; parser entries need cleaning."
+  },
+  "breezy": {
+    "hosts": "breezy\\.hr",
+    "parser_junk": true,
+    "notes": "Resume parser can add a junk entry; delete it."
+  },
+  "smartrecruiters": {
+    "hosts": "smartrecruiters\\.com",
+    "multi_step": true,
+    "next_buttons": "^(next|continue)$",
+    "notes": "Resume first, then it pre-fills from it: review the parsed fields. Page 2 may include a 'pick the answer that follows these instructions' bot check: that is yours."
+  },
+  "airtable": {
+    "hosts": "airtable\\.com/(app|shr)",
+    "unlabeled_files": true,
+    "notes": "The file drop zone may refuse automated upload; attach the file yourself."
+  },
+  "discovered": {
+    "hosts": "discovered\\.ai",
+    "parser_junk": true,
+    "notes": "Parser re-adds old entries after each upload; remove them. 'By continuing you accept' text at Send is yours."
+  },
+  "neogov": {
+    "hosts": "governmentjobs\\.com|schooljobs\\.com",
+    "needs_account": "shared",
+    "slow_pages": true,
+    "notes": "Government banks: slow pages; stop at any firewall page."
+  },
+  "linkedin": {
+    "hosts": "linkedin\\.com",
+    "signed_in_session": true,
+    "notes": "Easy Apply needs your own signed-in session. Sign in once in the dedicated browser profile, or apply from the company's own site."
+  },
+  "indeed": {
+    "hosts": "indeed\\.com",
+    "signed_in_session": true,
+    "notes": "Indeed apply needs your own signed-in session."
+  },
+  "wellfound": {
+    "hosts": "wellfound\\.com|angel\\.co",
+    "signed_in_session": true,
+    "notes": "Needs your own signed-in session."
+  },
+  "_generic": {
+    "closed_signals": "no longer (available|accepting)|position has been filled|job (is )?(not found|closed|expired)|this (job|posting) (has )?(expired|closed)|page not found",
+    "next_buttons": "^(next|continue|save and continue|save & continue|next step)$",
+    "notes": ""
+  }
+}

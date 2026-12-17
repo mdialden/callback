@@ -1,27 +1,32 @@
 id: public-sector
 name: Government and public sector
-covers: [government clerk, program officer, municipal worker, policy analyst, public works, corrections, parks]
+covers: [government clerk, program officer, municipal worker, policy analyst, public works, corrections, parks, transit, library]
 title_families:
-  - {name: clerical, titles: [clerk, office assistant, administrative assistant, records clerk]}
-  - {name: program, titles: [program officer, program coordinator, case worker, eligibility worker]}
-  - {name: operations, titles: [public works, maintenance worker, parks worker, utility worker]}
-  - {name: analyst, titles: [policy analyst, research officer, analyst]}
-exclude_titles: []
+  - {name: clerical, titles: [clerk, office assistant, administrative assistant, records clerk, clerk typist, customer service clerk]}
+  - {name: program, titles: [program officer, program coordinator, case worker, eligibility worker, benefits officer, intake worker]}
+  - {name: operations, titles: [public works, maintenance worker, parks worker, utility worker, equipment operator, recreation programmer]}
+  - {name: library, titles: [library assistant, library technician, page]}
+  - {name: corrections-enforcement, titles: [correctional officer, bylaw officer, parking enforcement officer, border services officer]}
+  - {name: analyst, titles: [policy analyst, research officer, analyst, program analyst]}
+exclude_titles: [deputy minister, director general, elected, police constable]
 level_signals:
-  entry: [clerk, assistant, trainee, level 1]
-  experienced: [officer, analyst, level 2]
-  lead: [supervisor, manager, lead]
-keyword_weights: {public service: 1, policy: 2, case management: 2, records management: 2, customer service: 1}
+  entry: [clerk, assistant, trainee, level 1, grade 1, gs-4, gs-5]
+  experienced: [officer, analyst, level 2, gs-7, gs-9]
+  lead: [supervisor, manager, lead, gs-12]
+keyword_weights: {public service: 1, policy: 2, case management: 2, records management: 2, customer service: 1, bilingual: 2, french: 1}
 licences:
-  - {name: Security screening or clearance, where: varies, required_for: many roles}
+  - {name: Security screening or clearance, where: varies, required_for: many roles, re: '\b(security (screening|clearance)|reliability status|secret clearance|public trust)\b'}
+  - {name: Second official language level, where: CA, required_for: bilingual roles, re: '\b(bilingual imperative|cbc|bbb|second language evaluation)\b'}
 screening_questions:
-  - {key: government_service, ask: "Have you worked in government before? Which level and when?"}
-  - {key: competency_examples, ask: "For competency-based applications, which past situations from your record do you want to use?"}
-  - {key: language_requirements, ask: "For bilingual positions, what is your level in each official language?"}
-  - {key: eligibility_lists, ask: "Are you on any current eligibility lists or pools?"}
+  - {key: government_service, ask: "Have you worked in government before? Which level and when?", match: '\b(government|public service|federal|municipal) (employ\w*|experience|service)\b'}
+  - {key: competency_examples, ask: "For competency-based applications, which past situations from your record do you want to use?", match: '\b(describe|provide an example|demonstrate)\b'}
+  - {key: language_requirements, ask: "For bilingual positions, what is your level in each official language?", match: '\b(official languages?|bilingual|second language)\b'}
+  - {key: eligibility_lists, ask: "Are you on any current eligibility lists or pools?", match: '\b(eligibility list|pool|inventory)\b'}
+  - {key: veterans_preference, ask: "Do you have veterans' preference or a priority entitlement?", match: '\b(veterans.? preference|priority entitlement)\b'}
 physical: []
+physical_notes: [office work for most roles; outdoor and lifting for public works and parks]
 schedule_norms: [fixed hours, some shift work in operations and corrections]
-proof_formats: [references, performance reviews, credentials]
-channels: [USAJOBS, NEOGOV and GovernmentJobs, provincial and state public service sites, municipal careers pages, Civil Service Jobs (UK), APS Jobs (AU), government job banks]
+proof_formats: [references, performance reviews, credentials, transcripts when asked]
+channels: [USAJOBS, NEOGOV and GovernmentJobs, provincial and state public service sites, municipal careers pages, GC Jobs, Civil Service Jobs (UK), APS Jobs (AU), government job banks]
 interview_topics: [competency questions, public service values, handling conflict, accuracy and confidentiality]
 resume_notes: [government resumes can run longer; follow the posting's format exactly; answer each listed qualification]

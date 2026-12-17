@@ -1,0 +1,32 @@
+id: manufacturing
+name: Manufacturing and production
+covers: [production worker, machine operator, assembler, CNC operator, quality inspector, packaging operator, food processing, plant labourer]
+title_families:
+  - {name: production, titles: [production worker, production associate, general labourer, plant worker, factory worker, line worker, packaging operator, packer]}
+  - {name: operator, titles: [machine operator, CNC operator, press operator, injection moulding operator, extrusion operator, process operator]}
+  - {name: assembly, titles: [assembler, electronics assembler, mechanical assembler, production assembler]}
+  - {name: food-processing, titles: [food processing worker, meat cutter, sanitation worker, bakery production worker]}
+  - {name: quality, titles: [quality inspector, quality control technician, QC inspector]}
+  - {name: lead, titles: [line lead, production supervisor, team leader]}
+exclude_titles: [manufacturing engineer, plant manager, process engineer, design engineer]
+level_signals:
+  entry: [labourer, associate, helper, no experience, entry level]
+  experienced: [operator, technician, experienced]
+  lead: [lead, supervisor, manager]
+keyword_weights: {forklift: 2, cnc: 3, gmp: 2, haccp: 2, lockout tagout: 2, iso 9001: 1, quality control: 2, blueprint: 1, calipers: 1, whmis: 1, osha: 1, lean: 1}
+licences:
+  - {name: Forklift certificate, where: all, required_for: some roles, re: '\bforklift (certif\w*|licen[cs]e|ticket)\b'}
+  - {name: "Safety training (WHMIS, OSHA, lockout/tagout)", where: varies, required_for: most plants, re: '\b(whmis|osha|lockout|loto)\b'}
+  - {name: "Food safety (HACCP, GMP)", where: all, required_for: food plants, re: '\b(haccp|gmp|food safety)\b'}
+screening_questions:
+  - {key: machines, ask: "Which machines have you run, and for how long?", match: '\b(machines?|cnc|press|lathe|mill)\b'}
+  - {key: measuring_tools, ask: "Can you read a tape, calipers or micrometer?", match: '\b(calipers|micrometers?|measuring tools)\b'}
+  - {key: food_plant, ask: "Have you worked in a food plant with GMP or HACCP rules?", match: '\b(gmp|haccp|food (plant|processing))\b'}
+  - {key: repetitive, ask: "Are you comfortable with repetitive work on a line for a full shift?", match: '\brepetitive\b'}
+physical: [lift_limit, standing_hours, noise, outdoors_heat_cold, chemicals, own_ppe_uniform, cleanroom]
+physical_notes: [standing at a line for a full shift, lifting 35 to 50 lb, noise, cold rooms in food plants, safety boots and glasses]
+schedule_norms: [rotating shifts, nights, weekends, 12-hour shifts, overtime]
+proof_formats: [certificates, references, safety training records]
+channels: [plant careers sites, staffing agencies, industrial park job boards, Indeed, government job banks, hiring events]
+interview_topics: [safety, quality, keeping pace, a machine problem, teamwork across shifts]
+resume_notes: [machines and certificates first, shift availability]

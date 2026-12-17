@@ -1,30 +1,32 @@
 id: education
-name: Education and childcare
-covers: [teacher, substitute teacher, education assistant, early childhood educator, tutor, school support staff]
+name: Schools and teaching
+covers: [teacher, substitute teacher, education assistant, tutor, school support staff, instructor, adult educator]
 title_families:
-  - {name: teacher, titles: [teacher, classroom teacher, teacher on call, substitute teacher]}
-  - {name: support, titles: [education assistant, teaching assistant, paraeducator, special education assistant]}
-  - {name: early-years, titles: [early childhood educator, ECE, childcare worker, preschool teacher]}
-  - {name: tutoring, titles: [tutor, learning coach, instructor]}
-exclude_titles: [professor, principal]
+  - {name: teacher, titles: [teacher, classroom teacher, teacher on call, substitute teacher, elementary teacher, secondary teacher, ESL teacher]}
+  - {name: support, titles: [education assistant, teaching assistant, paraeducator, special education assistant, learning support worker, school aide]}
+  - {name: tutoring, titles: [tutor, learning coach, instructor, adult educator, literacy instructor]}
+  - {name: school-operations, titles: [school secretary, library technician, lunch supervisor, noon hour supervisor, crossing guard]}
+exclude_titles: [professor, principal, vice principal, superintendent, school psychologist]
 level_signals:
-  entry: [assistant, substitute, on call]
-  experienced: [teacher, certified]
-  lead: [lead, coordinator, head]
-keyword_weights: {teaching certificate: 3, ece certificate: 3, special needs: 2, classroom management: 2, iep: 2, first aid: 1}
+  entry: [assistant, substitute, on call, aide]
+  experienced: [teacher, certified, continuing]
+  lead: [lead, coordinator, head, department head]
+keyword_weights: {teaching certificate: 3, special needs: 2, classroom management: 2, iep: 2, first aid: 1, esl: 2, literacy: 1, numeracy: 1}
 licences:
-  - {name: Teaching certificate or licence, where: varies, required_for: teacher roles}
-  - {name: Early childhood educator certificate, where: varies, required_for: ECE roles}
-  - {name: Vulnerable sector or child protection check, where: all, required_for: all roles}
-  - {name: First aid with child CPR, where: all, required_for: childcare}
+  - {name: Teaching certificate or licence, where: varies, required_for: teacher roles, re: '\b(teaching (certificate|licen[cs]e|credential)|certificate of qualification|qualified teacher status|qts|teacher registration)\b'}
+  - {name: Vulnerable sector or child protection check, where: all, required_for: all roles, re: '\b(vulnerable sector|criminal record|background|dbs|working with children) check\b'}
+  - {name: First aid, where: all, required_for: many roles, re: '\bfirst aid\b'}
+  - {name: Education assistant certificate, where: varies, required_for: EA roles, re: '\b(education|teaching) assistant (certificate|diploma)\b'}
 screening_questions:
-  - {key: certification, ask: "Which teaching or childcare certificates do you hold, issued where, and expiring when?"}
-  - {key: grades_subjects, ask: "Which grades or ages and which subjects can you teach?"}
-  - {key: special_education, ask: "Have you supported students with special needs?"}
-  - {key: on_call, ask: "Will you take substitute or on-call work?"}
+  - {key: certification, ask: "Which teaching certificates do you hold, issued where, and expiring when?", match: '\b(teaching|teacher) (certificate|licen[cs]e|credential|registration)\b'}
+  - {key: grades_subjects, ask: "Which grades or ages and which subjects can you teach?", match: '\b(grades?|subjects?|age groups?)\b'}
+  - {key: special_education, ask: "Have you supported students with special needs?", match: '\b(special (needs|education)|iep|inclusive)\b'}
+  - {key: on_call, ask: "Will you take substitute or on-call work?", match: '\b(substitute|on[- ]call|teacher on call)\b'}
+  - {key: french, ask: "For French programs, what is your French level?", match: '\bfrench\b'}
 physical: [standing_hours, lift_limit]
+physical_notes: [standing most of the day, supporting students physically in some EA roles]
 schedule_norms: [school-year contracts, on-call lists, summer programs]
 proof_formats: [certificates, practicum reports, reference letters, lesson samples]
-channels: [school district portals, Make a Future and similar regional boards, childcare operators, government job banks, college boards]
-interview_topics: [classroom management, a student who struggles, working with parents, safety]
+channels: [school district portals, Make a Future and similar regional boards, private and independent schools, tutoring companies, government job banks, college boards]
+interview_topics: [classroom management, a student who struggles, working with parents, safety, a lesson you taught]
 resume_notes: [certificates first, grades and subjects listed]

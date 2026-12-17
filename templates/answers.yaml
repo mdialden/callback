@@ -13,10 +13,42 @@ preferences:
     spreadsheets:
   language:
   device:
-  alert_channel:
+  resume_style:              # auto | classic | modern | compact
+  paper:                     # auto | letter | A4
+  resume_pages:              # 1 unless you choose 2
+  alert_channel:             # phone push (ntfy), email to myself, slack, discord, telegram, digest file
+  quiet_hours:               # e.g. 21:00-07:00; urgent replies still come through
+  inbox_source:              # files | imap | gmail
   daily_check_time:
   apply_days:
   follow_up_days:
+
+tracker:                     # csv | sqlite | excel | sheets | notion | airtable | artifact
+tracker_settings:            # names only, never secret values; tokens live in environment variables
+  sheet:                     # Google Sheet URL or key
+  credentials_file:          # service-account JSON path (optional)
+  notion_database_id:
+  notion_events_database_id:
+  notion_token_env: NOTION_TOKEN
+  airtable_base:
+  airtable_table: applications
+  airtable_events_table: events
+  airtable_token_env: AIRTABLE_TOKEN
+
+permissions:                 # Block 8: L1..L5 yes | no
+  L1:
+  L2:
+  L3:
+  L4:
+  L5:
+  linkedin_risk_accepted:    # blank unless they accept the risk in writing; LinkedIn sends also need a cap above 0
+accounts:                    # Block 8, L4: creating accounts on job sites
+  consent:                   # per_account | per_family | no
+  families: []               # job systems they said yes to
+  employers: []              # employers they said yes to
+secrets:                     # Block 9
+  password_manager:          # bitwarden | 1password | keychain | secret-tool | command
+  vault:                     # optional vault or collection name
 
 goal:
   target_work:               # their words
@@ -81,6 +113,8 @@ eligibility:
     class:
     issued_by:
   reliable_transport:
+  own_vehicle:
+  vulnerable_sector_ok:
   passport:
   security_clearance:
 
@@ -182,6 +216,8 @@ how_heard:
   name_referrer:             # yes | no | ask each time
 
 field:                       # questions added by the profession pack go here too
+  pack:                      # profession pack id, or a list (python3 -m callback packs)
+  years_total:
   lift_limit:
   standing_hours:
   heights:
@@ -204,7 +240,7 @@ self_id:
   transgender:
   sexual_orientation:
   race_ethnicity:
-  nearest_option_rule:       # pick_nearest | prefer_not_to_say
+  nearest_option_rule:       # pick_nearest (ask me) | prefer_not_to_say (pick the decline option)
   hispanic_latino:
   indigenous:
   visible_minority:

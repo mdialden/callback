@@ -1,0 +1,30 @@
+id: retail
+name: Retail and store work
+covers: [cashier, sales associate, stock associate, merchandiser, visual merchandiser, store keyholder, assistant store manager, pharmacy assistant, grocery clerk]
+title_families:
+  - {name: cashier, titles: [cashier, front end associate, checkout operator, customer service cashier]}
+  - {name: sales-floor, titles: [sales associate, retail associate, store associate, sales advisor, team member, brand ambassador]}
+  - {name: stock, titles: [stock associate, stocker, overnight stocker, receiver, merchandiser, replenishment associate, grocery clerk, produce clerk, deli clerk]}
+  - {name: specialty, titles: [pharmacy assistant, optical assistant, cosmetics advisor, electronics associate, bakery clerk]}
+  - {name: supervisor, titles: [keyholder, shift supervisor, department supervisor, assistant store manager, store manager]}
+exclude_titles: [commission only, door to door, outside sales, pharmacist, district manager]
+level_signals:
+  entry: [associate, team member, clerk, cashier, no experience, seasonal]
+  experienced: [senior, experienced, specialist]
+  lead: [keyholder, supervisor, assistant manager, manager]
+keyword_weights: {customer service: 2, pos: 2, cash handling: 2, merchandising: 2, inventory: 1, upselling: 1, opening and closing: 1, loss prevention: 1, planogram: 1}
+licences:
+  - {name: Food handler certificate (grocery and deli), where: varies, required_for: food counters, re: '\bfood (handler|safe)\b'}
+screening_questions:
+  - {key: cash_handling, ask: "Have you handled cash and closed out a till?", match: '\b(cash handling|handle cash|cash register|till|balance (a|the) (till|drawer))\b'}
+  - {key: pos_systems, ask: "Which point-of-sale systems have you used?", match: '\b(pos|point[- ]of[- ]sale)\b'}
+  - {key: peak_seasons, ask: "Can you work holiday and peak seasons?", match: '\b(holiday|peak|black friday|boxing day) (season|period|rush)\b'}
+  - {key: keyholder, ask: "Have you opened or closed a store as a keyholder?", match: '\b(keyholder|open(ing)? and clos(e|ing))\b'}
+  - {key: sales_targets, ask: "Have you worked to sales targets, and do you know your results from a store report?", match: '\b(sales (targets|goals)|kpis?)\b'}
+physical: [standing_hours, lift_limit, own_ppe_uniform]
+physical_notes: [standing for a full shift, lifting boxes up to 25 to 50 lb, ladders for stocking]
+schedule_norms: [evenings, weekends, holidays, seasonal hiring, overnight stocking]
+proof_formats: [references from managers, recognition or awards, sales reports where allowed]
+channels: [chain careers sites, walk-in with resume, hiring events, Indeed, local community boards, government job banks, mall job boards]
+interview_topics: [handling a difficult customer, a busy rush, teamwork, availability, cash handling, theft or a mistake at the till]
+resume_notes: [availability near the top, short and plain, customer service results only with a source]

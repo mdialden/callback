@@ -16,3 +16,5 @@ channels:
   education: [state education department job boards]
 notes:
   - Many roles require a White Card (construction) or RSA (alcohol service) by state.
+sources:                 # read automatically by search when search.yaml chooses no channels
+  general_boards: [indeed, linkedin, google, adzuna]

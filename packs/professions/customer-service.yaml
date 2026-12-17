@@ -1,0 +1,30 @@
+id: customer-service
+name: Customer service and contact centres
+covers: [customer service representative, call centre agent, contact centre, client services, help desk, bank teller, receptionist, appointment scheduler, chat support]
+title_families:
+  - {name: csr, titles: [customer service representative, customer service agent, customer care representative, customer support representative, customer success associate, client services representative]}
+  - {name: contact-centre, titles: [call centre agent, call center representative, contact centre agent, inbound sales representative, chat support agent, email support agent]}
+  - {name: front-line, titles: [bank teller, receptionist, front desk coordinator, patient service representative, appointment scheduler, booking agent]}
+  - {name: tier-1, titles: [help desk agent, technical support representative, product support specialist]}
+  - {name: lead, titles: [team lead, customer service supervisor, quality assurance specialist, workforce coordinator]}
+exclude_titles: [outbound sales, door to door, commission only, account executive, customer success manager]
+level_signals:
+  entry: [representative, agent, associate, no experience, entry level]
+  experienced: [senior, specialist, tier 2, ii]
+  lead: [lead, supervisor, manager, coach]
+keyword_weights: {customer service: 3, call centre: 2, call center: 2, crm: 2, zendesk: 2, salesforce: 1, de-escalation: 2, typing: 1, bilingual: 2, scheduling: 1, data entry: 1, chat support: 1}
+licences:
+  - {name: Bilingual testing where the role is bilingual, where: varies, required_for: bilingual roles, re: '\bbilingual\b'}
+screening_questions:
+  - {key: typing_speed, ask: "Do you know your typing speed, and from which test?", match: '\btyping|wpm|words per minute\b'}
+  - {key: call_volume, ask: "About how many calls or chats did you handle a day, and where does that number come from?", match: '\b(calls|chats|tickets) (per|a) (day|hour|shift)\b'}
+  - {key: systems, ask: "Which customer service systems have you used?", match: '\b(crm|zendesk|freshdesk|salesforce|ticketing system)\b'}
+  - {key: home_office, ask: "For remote roles, do you have a quiet room, a wired internet connection and a headset?", match: '\b(home office|wired (internet|connection)|internet speed|quiet (space|room))\b'}
+  - {key: sales_component, ask: "Will you take roles where you also sell or upsell?", match: '\b(sales|upsell\w*|quota)\b'}
+physical: []
+physical_notes: [sitting at a computer with a headset for a full shift]
+schedule_norms: [shifts across evenings and weekends, holidays, remote common, paid training periods]
+proof_formats: [references, quality scores from reports, typing test results, recognition]
+channels: [company careers sites, contact centre operators, banks and credit unions, staffing agencies, remote boards, Indeed, government job banks]
+interview_topics: [an angry customer, a problem you could not fix, multitasking, handling a long queue]
+resume_notes: [systems used, any measured results with a source, languages]

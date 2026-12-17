@@ -1,11 +1,16 @@
-"""Tab filling (playbook 08, level L4): open each ready application in a separate browser profile,
-fill what the answer bank covers, attach the resume and cover letter, and stop. The person presses Submit.
+"""Prepare and fill applications (playbook 08).
 
-    from callback.fill import run_fill
-    table = run_fill(prof, items, port=9333)
+Online forms (level L4): open each ready application in its own tab in a dedicated browser profile, fill
+what the answer bank covers, attach the resume and cover letter, step through multi-page forms, and stop.
+The person presses Submit. Every other route (email, phone, walk-in, paper, agency) gets a kit from
+routes.py, and every role gets a copy-paste apply sheet.
+
+    from callback.fill import run_fill, refill, table
+    results = run_fill(answers, items)
+    print(table(results))
 
 Chrome is started with its own profile in me/browser-profile (never the person's everyday profile)
-unless they point CALLBACK_CDP_PORT at a browser they opened themselves.
+unless CALLBACK_CDP_PORT points at a browser they opened themselves.
 """
 from __future__ import annotations
 
@@ -18,8 +23,11 @@ from pathlib import Path
 
 from .. import paths
 from ..build import find_chrome
-from . import forms
-from .cdp import Browser, CDPError
+from . import forms  # noqa: F401
+from .cdp import Browser, CDPError  # noqa: F401
+from .progress import Progress
+
+ORDER = {"Just Submit": 0, "Needs you": 1, "Blocked": 2}
 
 
 def launch(port: int = 9333, profile_dir: Path | None = None, headless: bool = False) -> subprocess.Popen | None:
@@ -31,11 +39,11 @@ def launch(port: int = 9333, profile_dir: Path | None = None, headless: bool = F
         pass
     chrome = find_chrome()
     if not chrome:
-        raise RuntimeError("No Chrome, Chromium or Edge found. Install one, or use /fill apply sheets instead (no browser needed).")
+        raise RuntimeError("No Chrome, Chromium or Edge found. Install one, or use the apply sheets instead (no browser needed).")
     prof = profile_dir or paths.me("browser-profile")
     prof.mkdir(parents=True, exist_ok=True)
     args = [chrome, f"--remote-debugging-port={port}", f"--user-data-dir={prof}", "--no-first-run",
-            "--no-default-browser-check", "--remote-allow-origins=*"]
+            "--no-default-browser-check", "--remote-allow-origins=http://127.0.0.1"]
     if headless:
         args.append("--headless=new")
     proc = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -56,61 +64,70 @@ def log(path: Path, **rec) -> None:
         f.write(json.dumps(rec) + "\n")
 
 
-def fill_one(browser: Browser, item: dict, answers: dict, log_path: Path) -> dict:
-    url = item.get("apply_url") or item.get("url")
-    direct = forms.greenhouse_direct(url)
-    if direct:
-        url = direct
-    tab = browser.new_tab("about:blank")
-    try:
-        tab.goto(url)
-        tab.eval(forms.GUARD_JS)
-        page = json.loads(tab.eval(forms.INSPECT_JS))
-        blocker = forms.detect_blockers(page) if not page.get("fields") or forms.CAPTCHA_RE.search(" ".join(page.get("frames") or [])) else None
-        ctx = {"country": item.get("country"), "company": item.get("company"), "source_label": item.get("source_label"),
-               "pay_range": item.get("pay_range")}
-        files = {k: v for k, v in (item.get("files") or {}).items() if v and Path(v).is_file()}
-        plan = forms.plan_fill(page.get("fields") or [], answers, ctx, files) if not blocker else []
-        filled = 0
-        for p in plan:
-            if p["action"] == "fill":
-                r = tab.eval(forms.fill_js(p["uid"], p["kind"], p["value"]))
-                p["result"] = r
-                filled += r == "ok"
-            elif p["action"] == "file":
-                p["result"] = "ok" if tab.set_files(f'[data-cb="{p["uid"]}"]', [str(Path(p["value"]).resolve())]) else "missing"
-                filled += p["result"] == "ok"
-        verdict, reasons = forms.outcome(plan, blocker)
-        if not page.get("fields") and not blocker:
-            verdict, reasons = "Needs you", ["no form fields found: the apply button may open a separate site or need an account"]
-        tab.set_title_prefix(f"[{verdict}]")
-        log(log_path, id=item.get("id"), company=item.get("company"), title=item.get("title"), url=url, verdict=verdict,
-            reasons=reasons, filled=filled, fields=len(plan), ats=item.get("ats"))
-        return {"id": item.get("id"), "company": item.get("company"), "title": item.get("title"), "verdict": verdict,
-                "reasons": reasons, "filled": filled, "fields": len(plan), "tab": tab.target_id,
-                "quirk": forms.QUIRKS.get((item.get("ats") or "").lower(), "")}
-    except (CDPError, OSError, ValueError) as e:
-        log(log_path, id=item.get("id"), url=url, verdict="Blocked", reasons=[str(e)])
-        return {"id": item.get("id"), "company": item.get("company"), "title": item.get("title"), "verdict": "Blocked",
-                "reasons": [f"could not open or read the form: {e}"], "filled": 0, "fields": 0, "tab": None, "quirk": ""}
+def fill_one(browser, item: dict, answers: dict, log_path: Path | None = None, progress=None, max_steps: int = 6, store=None) -> dict:
+    from .engine import fill_one as _f
+    return _f(browser, item, answers, log_path, progress, max_steps, store)
+
+
+def _port(port: int | None) -> int:
+    return port or int(os.environ.get("CALLBACK_CDP_PORT", "9333"))
 
 
 def run_fill(answers: dict, items: list[dict], port: int | None = None, headless: bool = False,
-             log_path: Path | None = None) -> list[dict]:
-    port = port or int(os.environ.get("CALLBACK_CDP_PORT", "9333"))
+             log_path: Path | None = None, progress: Progress | None = None, pause: float = 1.0, store=None) -> list[dict]:
+    """Fill each item in its own tab, one at a time, with a pause between roles. Stops if the kill switch exists."""
+    port = _port(port)
     launch(port, headless=headless)
     b = Browser(port)
-    log_path = log_path or paths.me("runs", datetime.now().strftime("%Y-%m-%d"), "fill-log.jsonl")
+    progress = progress or Progress()
+    out = []
     try:
-        return [fill_one(b, it, answers, log_path) for it in items]
+        for i, it in enumerate(items):
+            if paths.is_killed():
+                break
+            if i:
+                time.sleep(pause)
+            out.append(fill_one(b, it, answers, log_path, progress, store=store))
+        return out
     finally:
         b.close()
 
 
-def table(results: list[dict]) -> str:
-    order = {"Just Submit": 0, "Needs you": 1, "Blocked": 2}
-    lines = ["| # | Employer | Role | Status | What is left for you |", "|---|---|---|---|---|"]
-    for i, r in enumerate(sorted(results, key=lambda r: order.get(r["verdict"], 3)), 1):
-        left = "; ".join(r["reasons"]) or "check every field, then press Submit"
-        lines.append(f"| {i} | {r['company']} | {r['title']} | {r['verdict']} | {left} |")
+def refill(answers: dict, items_by_id: dict[str, dict], port: int | None = None, headless: bool = False,
+           progress: Progress | None = None, ids: list[str] | None = None, store=None) -> list[dict]:
+    """Reopen and refill roles whose tab was closed or lost (from the progress log), or the ids given."""
+    port = _port(port)
+    launch(port, headless=headless)
+    b = Browser(port)
+    progress = progress or Progress()
+    try:
+        open_ids = {t["id"] for t in b.targets()}
+        todo = [progress.latest()[str(i)] for i in ids if str(i) in progress.latest()] if ids else progress.lost(open_ids)
+        out = []
+        for e in todo:
+            if paths.is_killed():
+                break
+            item = {**{k: e.get(k) for k in ("id", "company", "title", "url", "ats")}, **(items_by_id.get(str(e.get("id"))) or {})}
+            out.append(fill_one(b, item, answers, None, progress, store=store))
+        return out
+    finally:
+        b.close()
+
+
+def table(results: list[dict], guidance: str = "some_help") -> str:
+    rows = sorted(results, key=lambda r: ORDER.get(r.get("verdict"), 3))
+    counts = {k: sum(r.get("verdict") == k for r in results) for k in ORDER}
+    lines = [f"Just Submit: {counts['Just Submit']}  Needs you: {counts['Needs you']}  Blocked: {counts['Blocked']}", "",
+             "| # | Employer | Role | Status | What is left for you | At Submit |", "|---|---|---|---|---|---|"]
+    for i, r in enumerate(rows, 1):
+        left = "; ".join(r.get("reasons") or []) or "check every field, then press Submit"
+        notes = "; ".join(r.get("notes") or []) or "-"
+        lines.append(f"| {i} | {r.get('company') or ''} | {r.get('title') or ''} | {r.get('verdict')} | "
+                     f"{left.replace('|', '/')} | {notes.replace('|', '/')} |")
+    if guidance == "step_by_step":
+        lines += ["", "How to finish each tab:", "1. Click the tab whose title starts with [Just Submit].",
+                  "2. Scroll through and read every answer; fix anything that looks wrong.",
+                  "3. Press the button outlined in orange (Submit). If a 'not a robot' check appears, do it yourself.",
+                  "4. Tell me 'submitted <number>' so I can track it.",
+                  "For [Needs you] tabs, answer the items listed, then press Submit. [Blocked] tabs say why and what to do next."]
     return "\n".join(lines)

@@ -153,11 +153,152 @@ def parse_workday(data: dict, tenant: str, wd: str, site: str, company: str) -> 
     return out
 
 
-FAMILIES = ("greenhouse", "lever", "ashby", "workable", "smartrecruiters", "recruitee", "teamtailor", "bamboohr", "workday")
+def parse_workday_detail(data: dict) -> str:
+    info = data.get("jobPostingInfo") or {}
+    return strip_html(info.get("jobDescription") or "")
+
+
+def parse_smartrecruiters_detail(data: dict) -> str:
+    secs = ((data.get("jobAd") or {}).get("sections") or {})
+    parts = [(secs.get(k) or {}).get("text") or "" for k in ("companyDescription", "jobDescription", "qualifications",
+                                                             "additionalInformation")]
+    return strip_html("\n".join(p for p in parts if p))
+
+
+def parse_pinpoint(data: dict, slug: str, company: str) -> list[dict]:
+    out = []
+    for j in data.get("data", []):
+        loc = j.get("location") or {}
+        loc_txt = loc.get("name") or ", ".join(x for x in [loc.get("city"), loc.get("province")] if x)
+        wp = (j.get("workplace_type") or "").lower()
+        desc = "\n".join(str(j.get(k) or "") for k in ("description", "key_responsibilities",
+                                                       "skills_knowledge_expertise", "benefits"))
+        url = j.get("url") or f"https://{slug}.pinpointhq.com/postings/{j.get('id')}"
+        pay = None
+        if j.get("compensation_minimum") and j.get("compensation_maximum"):
+            pay = f"{j.get('compensation_currency') or ''} {j['compensation_minimum']}-{j['compensation_maximum']}".strip()
+        out.append(make_row("pinpoint", company=company, title=j.get("title", ""), location=loc_txt, url=url,
+                            posted_at=j.get("published_at") or j.get("created_at"), description=desc, ats="pinpoint",
+                            remote=True if wp == "remote" else (False if wp == "onsite" else None),
+                            req_id=j.get("id"), pay=pay))
+    return out
+
+
+def parse_breezy(data: list, company: str) -> list[dict]:
+    out = []
+    for j in data if isinstance(data, list) else []:
+        loc = j.get("location") or {}
+        cc = ((loc.get("country") or {}).get("id") or "").upper() or None
+        out.append(make_row("breezy", company=(j.get("company") or {}).get("name") or company, title=j.get("name", ""),
+                            location=loc.get("name") or "", url=j.get("url", ""), posted_at=j.get("published_date"),
+                            description=j.get("description") or "", ats="breezy",
+                            remote=bool(loc.get("is_remote")) if loc.get("is_remote") is not None else None,
+                            country=cc, req_id=j.get("id"),
+                            employment_type=(j.get("type") or {}).get("name") if isinstance(j.get("type"), dict) else None))
+    return out
+
+
+def parse_personio(xml_text: str, slug: str, company: str) -> list[dict]:
+    root = ET.fromstring(xml_text.encode("utf-8"))
+    out = []
+    for p in root.iter("position"):
+        jid = p.findtext("id") or ""
+        desc = []
+        for jd in p.iter("jobDescription"):
+            desc.append((jd.findtext("name") or "") + "\n" + strip_html(jd.findtext("value") or ""))
+        offices = [p.findtext("office") or ""] + [o.text or "" for o in p.findall("additionalOffices/office")]
+        out.append(make_row("personio", company=p.findtext("subcompany") or company, title=p.findtext("name") or "",
+                            location="; ".join(o for o in offices if o), url=f"https://{slug}.jobs.personio.de/job/{jid}",
+                            posted_at=p.findtext("createdAt"), description="\n".join(desc), ats="personio", req_id=jid,
+                            employment_type=" ".join(x for x in [p.findtext("employmentType"), p.findtext("schedule")] if x) or None))
+    return out
+
+
+def parse_jibe(data: dict, host: str, company: str) -> list[dict]:
+    out = []
+    for item in data.get("jobs", []):
+        j = item.get("data") or item
+        url = (j.get("meta_data") or {}).get("canonical_url") or f"https://{host}/jobs/{j.get('slug')}"
+        loc = ", ".join(x for x in [j.get("city") or j.get("location_name"), j.get("state")] if x) or j.get("full_location", "")
+        desc = "\n".join(x for x in [j.get("description"), j.get("qualifications"), j.get("responsibilities")] if x)
+        out.append(make_row("jibe", company=j.get("hiring_organization") or company, title=j.get("title", ""), location=loc,
+                            url=url, apply_url=j.get("apply_url") or url, posted_at=j.get("posted_date"),
+                            description=desc, ats="icims", country=(j.get("country_code") or "") or None,
+                            req_id=j.get("req_id") or j.get("slug"),
+                            employment_type=(j.get("tags1") or [None])[0] if isinstance(j.get("tags1"), list) else None))
+    return out
+
+
+ULTI_CC = {"CAN": "CA", "USA": "US", "GBR": "GB", "AUS": "AU"}
+
+
+def ultipro_payload(skip: int, top: int = 50, query: str = "") -> dict:
+    return {"opportunitySearch": {"Top": top, "Skip": skip, "QueryString": query,
+                                  "OrderBy": [{"Value": "postedDateDesc", "PropertyName": "PostedDate", "Ascending": False}],
+                                  "Filters": []},
+            "matchCriteria": {"PreferredJobs": [], "Educations": [], "LicenseAndCertifications": [], "Skills": [],
+                              "hasNoLicenses": False, "SkippedSkills": []}}
+
+
+def parse_ultipro(data: dict, host: str, tenant: str, guid: str, company: str) -> list[dict]:
+    out = []
+    for o in data.get("opportunities", []):
+        locs, cc = [], None
+        for l in o.get("Locations") or []:
+            a = l.get("Address") or {}
+            parts = [a.get("City"), (a.get("State") or {}).get("Code"), (a.get("Country") or {}).get("Code")]
+            locs.append(", ".join(p for p in parts if p) or l.get("LocalizedName") or "")
+            cc = cc or ULTI_CC.get((a.get("Country") or {}).get("Code") or "")
+        url = f"https://{host}/{tenant}/JobBoard/{guid}/OpportunityDetail?opportunityId={o.get('Id')}"
+        out.append(make_row("ukg", company=company, title=o.get("Title", ""), location="; ".join(locs), url=url,
+                            posted_at=o.get("PostedDate"), description=o.get("BriefDescription") or "", ats="ukg",
+                            country=cc, req_id=o.get("RequisitionNumber") or o.get("Id")))
+    return out
+
+
+ADP_BASE = "https://workforcenow.adp.com/mascsr/default/careercenter/public/events/staffing/v1/job-requisitions"
+
+
+def parse_adp(data: dict, cid: str, company: str) -> list[dict]:
+    out = []
+    for j in data.get("jobRequisitions", []):
+        locs, cc = [], None
+        for l in j.get("requisitionLocations") or []:
+            nm = ((l.get("nameCode") or {}).get("shortName") or "").strip()
+            a = l.get("address") or {}
+            locs.append(nm or ", ".join(x for x in [a.get("cityName"),
+                                                     (a.get("countrySubdivisionLevel1") or {}).get("codeValue")] if x))
+            cc = cc or (((a.get("country") or {}).get("codeValue") or "").upper() or None)
+        url = (f"https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html"
+               f"?cid={cid}&jobId={j.get('itemID')}&source=CC2")
+        out.append(make_row("adp", company=company, title=j.get("requisitionTitle", ""),
+                            location="; ".join(l for l in locs if l), url=url, posted_at=j.get("postDate"), ats="adp",
+                            country=cc, req_id=j.get("clientRequisitionID") or j.get("itemID")))
+    return out
+
+
+# --------------------------------------------------------------------------- registry
+
+FAMILIES = ("greenhouse", "lever", "ashby", "workable", "smartrecruiters", "recruitee", "teamtailor", "bamboohr",
+            "workday", "pinpoint", "breezy", "personio", "jibe", "ukg", "adp",
+            "jobvite", "icims", "neogov", "hrsmart", "jazzhr")
+# Seen often, but there is no public feed a plain reader can use. The person checks these by hand.
+BY_HAND = {
+    "taleo": "Taleo boards need a browser session",
+    "successfactors": "SuccessFactors boards need a browser session",
+    "oracle": "Oracle Recruiting Cloud boards need a browser session",
+    "dayforce": "Dayforce portals refuse plain readers; check the board in a browser",
+    "peoplesoft": "PeopleSoft boards need a browser session",
+    "paycom": "Paycom boards need a browser session",
+    "paylocity": "Paylocity boards need a browser session",
+}
+ALIASES = {"ultipro": "ukg", "jazz": "jazzhr", "governmentjobs": "neogov", "bcps": "hrsmart", "icims-attract": "jibe"}
 
 
 def board(ats: str, slug: str, company: str, http, text: str = "") -> list[dict]:
     """Fetch one employer's open roles. Raises http.Blocked when the site refuses."""
+    from . import ats_html
+    ats = ALIASES.get(ats, ats)
     company = company or slug
     if ats == "greenhouse":
         return parse_greenhouse(http.get_json(f"https://boards-api.greenhouse.io/v1/boards/{slug}/jobs?content=true"), company)
@@ -175,16 +316,85 @@ def board(ats: str, slug: str, company: str, http, text: str = "") -> list[dict]
         return parse_teamtailor(http.get(f"https://{slug}.teamtailor.com/jobs.rss", check_bot=False).text, company)
     if ats == "bamboohr":
         return parse_bamboohr(http.get_json(f"https://{slug}.bamboohr.com/careers/list"), slug, company)
+    if ats == "pinpoint":
+        return parse_pinpoint(http.get_json(f"https://{slug}.pinpointhq.com/postings.json"), slug, company)
+    if ats == "breezy":
+        return parse_breezy(http.get_json(f"https://{slug}.breezy.hr/json"), company)
+    if ats == "personio":
+        return parse_personio(http.get(f"https://{slug}.jobs.personio.de/xml", check_bot=False).text, slug, company)
+    if ats == "jibe":
+        http.get(f"https://{slug}/jobs")  # the visitor page first, as a browser would
+        rows, seen = [], set()
+        for page in range(1, 4):
+            d = http.get_json(f"https://{slug}/api/jobs", params={"keywords": text, "page": page, "limit": 100})
+            got = [r for r in parse_jibe(d, slug, company) if r["req_id"] not in seen]
+            seen.update(r["req_id"] for r in got)
+            rows += got
+            if len(d.get("jobs") or []) < 100:
+                break
+        return rows
+    if ats == "ukg":
+        host, tenant, guid = slug.split("|")
+        url = f"https://{host}/{tenant}/JobBoard/{guid}/JobBoardView/LoadSearchResults"
+        rows, skip = [], 0
+        while skip < 300:
+            d = http.post_json(url, ultipro_payload(skip, query=text))
+            got = parse_ultipro(d, host, tenant, guid, company)
+            rows += got
+            skip += 50
+            if len(got) < 50 or skip >= (d.get("totalCount") or 0):
+                break
+        return rows
+    if ats == "adp":
+        rows = []
+        for lang in ("en_US", "en_CA"):  # Canadian tenants only answer with en_CA
+            d = http.get_json(ADP_BASE, params={"cid": slug, "ccId": "19000101_000001", "lang": lang, "locale": lang,
+                                                "$top": 100})
+            rows = parse_adp(d, slug, company)
+            if rows:
+                break
+        return rows
     if ats == "workday":
         tenant, wd, site = slug.split("|")
         url = f"https://{tenant}.{wd}.myworkdayjobs.com/wday/cxs/{tenant}/{site}/jobs"
         rows, off = [], 0
         while off < 200:
-            d = http.post_json(url, {"appliedFacets": {}, "limit": 20, "offset": off, "searchText": text})
+            d = http.post_json(url, {"appliedFacets": {}, "limit": 20, "offset": off, "searchText": text}, use_cache=False)
             got = parse_workday(d, tenant, wd, site, company)
             rows += got
             off += 20
             if not got or off >= (d.get("total") or 0):
                 break
         return rows
+    if ats in ats_html.FAMILIES:
+        return ats_html.board(ats, slug, company, http, text)
+    if ats in BY_HAND:
+        raise ByHand(BY_HAND[ats])
     raise ValueError(f"unknown ATS family: {ats}")
+
+
+class ByHand(Exception):
+    """The board exists but has no public feed; the person checks it in a browser."""
+
+
+def details(row: dict, http) -> str:
+    """Fetch the full description for one row whose list feed had none. Returns '' when it cannot."""
+    from . import ats_html
+    url = row.get("url") or ""
+    fam = row.get("ats")
+    try:
+        if fam == "workday":
+            m = re.match(r"https://([^.]+)\.(wd\d+)\.myworkdayjobs\.com/(?:[a-z]{2}-[A-Z]{2}/)?([^/]+)(/job/.+)$", url)
+            if m:
+                api = f"https://{m.group(1)}.{m.group(2)}.myworkdayjobs.com/wday/cxs/{m.group(1)}/{m.group(3)}{m.group(4)}"
+                return parse_workday_detail(http.get_json(api))
+        if fam == "smartrecruiters":
+            m = re.match(r"https://jobs\.smartrecruiters\.com/([^/]+)/(\w+)", url)
+            if m:
+                return parse_smartrecruiters_detail(
+                    http.get_json(f"https://api.smartrecruiters.com/v1/companies/{m.group(1)}/postings/{m.group(2)}"))
+        if fam in ats_html.DETAIL:
+            return ats_html.detail(fam, http.get(url).text)
+    except Exception:  # noqa: BLE001  (a missing description never stops the search)
+        return ""
+    return ""

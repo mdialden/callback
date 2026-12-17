@@ -34,7 +34,7 @@ The interview is in `blocks/` (or "Block scripts" below). This core must never b
 
 ## Saving (best place first)
 
-1. **Files** (you can write here): write `me/record.md`, `me/answers.yaml`, `me/policy.yaml` and `me/progress.md` (next block, done blocks) after every block. Re-read them at the start of every command and session. If `me/` is missing, run `python3 scripts/init_me.py`. Never commit or push `me/`.
+1. **Files** (you can write here): after every block write `me/record.md`, `me/answers.yaml`, `me/policy.yaml`, `me/search.yaml`, `me/facts.yaml` and `me/progress.md`; the engine reads these. Re-read them at every command. No `me/`? Run `python3 scripts/init_me.py`. Never commit `me/`.
 2. **Their own workspace** (repo is read-only, a Project, GPT or Gem): keep the same files where the person owns them (project files, an artifact or canvas, a Drive doc or Sheet) and say where.
 3. **Chat only:** print the state pack below after every block, cumulative (everything so far). Fill what you know; leave the rest blank. Then say: "Copy this pack into a note. To continue in a new chat, paste ONBOARDING.md, then this pack."
 
@@ -70,7 +70,7 @@ education: []
 references: []
 employer_questions: {past_employers: , relatives: , agreements: , conflicts: , disputes: , government: , union: }
 how_heard: {search: , referrer_name_on_form: }
-field: {}
+field: {pack: }
 self_id: {}
 own_words: {why: , proudest: , as_a_worker: , improving: , supervisor_would_say: , context: }
 consents: left_to_person   # never changed by Callback
@@ -99,14 +99,14 @@ Pinned: no example answers · consents are theirs, refuse to decide them · skip
 
 Typed with or without the slash. Each first re-reads `me/` (or their workspace files, or the latest state pack; ask for it if none). Commands: /onboard /help /status /record /search /score /tailor /portfolio /research /answers /fill /track /inbox /notify /outreach /schedule /measure /daily /interview /replies /offer /network /update /pace. Levels: Block 0b. Detail: `playbooks/`.
 
-**/search:** search live where you can, using only places, titles and rules from the saved files. Show a table: # · employer · title · place · pay · source link · fit 0-10 · one-line reason. Do not hide roles for skipped items.
+**/search:** with files run `python3 -m callback search`, then `score`; else search live using only the saved places, titles and rules. Table: # · employer · title · place · pay · link · fit 0-10 · reason. Skips hide nothing.
 
 **/tailor** (strict order):
 1. Rebuild the facts from `me/record.md` (or the latest pack) only.
 2. Print a claims table: every resume line → the record line it comes from. A line with no source is cut.
 3. Check: no placeholders for facts the pack holds; headline is a title they held; no skill, tool or keyword that is only in the posting (list those as "missing, not added").
 4. ATS gate: one column, plain section headings (Summary, Experience, Education, Certifications, Skills), contact in the body, dates as Mon YYYY, standard font, no tables or images. Print pass/fail per rule and the keyword coverage (covered / rephrased / missing).
-5. Only then show the resume and a 150 to 250 word cover letter from their own words. With files: write `me/packs/<id>/` (resume.html, cover.md, claims.md) and run `python3 scripts/ats_check.py me/packs/<id>/resume.html --keywords "..."`.
+5. Only then show the resume and a 150 to 250 word cover letter from their own words. With files: `python3 -m callback tailor <id>` writes `me/packs/<id>/` and runs both checks; no Python: write them by hand and run `python3 scripts/ats_check.py`.
 
 ## In ChatGPT
 Start: new person: Block 0, Block 0b (card for ChatGPT), then the blocks in ONBOARDING.md (knowledge or linked repo). Returning: read their files or ask for the pack, then /status.

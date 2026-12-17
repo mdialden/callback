@@ -10,6 +10,16 @@ from typing import Any
 
 ROW_KEYS = ("source", "company", "title", "location", "url", "apply_url", "posted_at", "description",
             "ats", "remote", "country", "req_id", "pay", "kind")
+# The one candidate schema every adapter returns (make_row builds it):
+#   source      adapter that found it (remotive, greenhouse:acme, jobbank, ...)
+#   company, title, location, url, apply_url
+#   posted_at   YYYY-MM-DD or None;  description  plain text, at most 6000 characters
+#   ats         system behind the posting (greenhouse, workday, neogov, site, pasted, ...)
+#   remote      True, False or None (unknown);  country  ISO-2 or None
+#   req_id      the employer's requisition id when shown;  pay  free text as posted
+#   kind        job | dispatch | agency | signal
+# Optional extras some adapters add: closes_at, employment_type, union, direct_apply, family, lane.
+KINDS = ("job", "dispatch", "agency", "signal")
 
 
 def strip_html(raw: str | None) -> str:
@@ -100,6 +110,36 @@ def iso_date(val: Any) -> str | None:
         return None
 
 
+def relative_date(txt: str | None, now: datetime | None = None) -> str | None:
+    """'Posted 3 days ago', 'today', '30+ days ago', '2 weeks ago' -> YYYY-MM-DD."""
+    from datetime import timedelta, timezone
+    if not txt:
+        return None
+    now = now or datetime.now(timezone.utc)
+    t = str(txt).lower()
+    if "today" in t or "just posted" in t or re.search(r"\d+\s*(hour|minute)s?", t):
+        return now.strftime("%Y-%m-%d")
+    if "yesterday" in t:
+        return (now - timedelta(days=1)).strftime("%Y-%m-%d")
+    m = re.search(r"(\d+)\+?\s*(day|week|month)s?", t)
+    if m:
+        mult = {"day": 1, "week": 7, "month": 30}[m.group(2)]
+        return (now - timedelta(days=int(m.group(1)) * mult)).strftime("%Y-%m-%d")
+    return iso_date(txt)
+
+
+def normalize(row: dict, source: str | None = None) -> dict:
+    """Bring a row from anywhere (a plugin, a pasted JSON file) into the candidate schema."""
+    r = dict(row or {})
+    known = {k: r.pop(k) for k in list(r) if k in ROW_KEYS}
+    return make_row(source or known.get("source") or "other", company=known.get("company") or "",
+                    title=known.get("title") or "", url=known.get("url") or "", location=known.get("location") or "",
+                    apply_url=known.get("apply_url"), posted_at=known.get("posted_at"),
+                    description=known.get("description") or "", ats=known.get("ats"), remote=known.get("remote"),
+                    country=known.get("country"), req_id=known.get("req_id"), pay=known.get("pay"),
+                    kind=known.get("kind") or "job", **r)
+
+
 def make_row(source: str, *, company: str, title: str, url: str, location: str = "", apply_url: str | None = None,
              posted_at: Any = None, description: str = "", ats: str | None = None, remote: bool | None = None,
              country: str | None = None, req_id: Any = None, pay: str | None = None, kind: str = "job",
@@ -124,7 +164,7 @@ def make_row(source: str, *, company: str, title: str, url: str, location: str =
         "country": norm_country(country) or infer_country(location, default_country),
         "req_id": str(req_id) if req_id not in (None, "") else None,
         "pay": pay or None,
-        "kind": kind,
+        "kind": kind if kind in KINDS else "job",
     }
     row.update({k: v for k, v in extra.items() if k not in row})
     return row

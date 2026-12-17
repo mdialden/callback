@@ -1,0 +1,31 @@
+id: newcomer
+name: Newcomers starting work in a new country
+covers: [newcomer, immigrant, refugee, international graduate, open work permit, survival job, bridging into a regulated profession]
+title_families:
+  - {name: entry-any-field, titles: [general labourer, warehouse associate, cleaner, kitchen helper, cashier, customer service representative, care aide, driver helper]}
+  - {name: bridging, titles: [assistant, technician, coordinator, junior analyst, lab assistant, accounting clerk, office assistant]}
+  - {name: language-based, titles: [interpreter, translator, settlement worker, multicultural liaison, bilingual customer service representative]}
+exclude_titles: [commission only, door to door, independent contractor, pay to work, training fee]
+level_signals:
+  entry: [no experience, entry level, will train, assistant, helper]
+  experienced: [experienced, specialist]
+  lead: [supervisor, manager, lead]
+keyword_weights: {bilingual: 2, multilingual: 2, interpreter: 2, will train: 2, no experience: 1, customer service: 1}
+licences:
+  - {name: Credential assessment (WES or a professional body), where: varies, required_for: degree-required and regulated roles, re: '\b(wes|credential (evaluation|assessment)|equivalency)\b'}
+  - {name: Licence from the local regulator for regulated professions, where: varies, required_for: "nurses, engineers, teachers, trades and others", re: '\b(registered with|licensed by|eligible for registration|professional licen[cs]e)\b'}
+  - {name: "Language test results (IELTS, CELPIP, CLB, TEF)", where: varies, required_for: some employers and regulators, re: '\b(ielts|celpip|clb|tef|toefl)\b'}
+screening_questions:
+  - {key: permit_type, ask: "Which work permit or status do you hold, and until when?", match: '\b(work permit|permit (type|expiry)|immigration status)\b'}
+  - {key: home_country_experience, ask: "Which jobs did you hold before you moved, with titles, dates and what you did?", match: '\b(international|overseas|foreign) (experience|work)\b'}
+  - {key: credential_assessment, ask: "Have your credentials been assessed here? By whom, and with what result?", match: '\b(credential|equivalen\w*|assessment)\b'}
+  - {key: local_experience, ask: "Have you done any paid or volunteer work here yet?", match: '\b(local|canadian|us|uk|australian) (work )?experience\b'}
+  - {key: languages, ask: "Which languages do you speak, read and write, and at what level?", match: '\blanguages?\b|\bbilingual\b'}
+  - {key: settlement_support, ask: "Are you connected to a settlement or employment agency?", match: '\b(settlement|newcomer) (agency|services?|program)\b'}
+physical: [standing_hours, lift_limit]
+physical_notes: [depends on the job; entry jobs often mean standing and lifting]
+schedule_norms: [shifts, weekends, part-time while studying or bridging]
+proof_formats: [credential assessment, translated diplomas, references from abroad with contact details, volunteer letters, language test results]
+channels: [settlement and newcomer employment agencies, bridging programs, government job banks for newcomers, mentorship programs, staffing agencies, Indeed, community and faith networks, employer newcomer hiring programs]
+interview_topics: [your experience before you moved, why this job now, learning local rules fast, teamwork across cultures]
+resume_notes: [local resume format (no photo, no date of birth), translate titles to local names and keep the original in brackets, list languages, explain gaps plainly]

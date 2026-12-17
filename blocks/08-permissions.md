@@ -14,3 +14,5 @@ Required output. Print this table word for word, then say: "Each level lets me d
 | L5 Background and LinkedIn | Timers, alerts, and optionally your LinkedIn session | Daily search and scoring, a morning alert, outreach sent only from your approved list | LinkedIn can restrict accounts that send automated messages; caps and a kill switch limit this, and you accept that risk in writing | Delete the scheduled task, or say "stop all timers" |
 
 Rules: L4 accounts need a yes per account (or per ATS family if they prefer), and every box ticked is logged. L5 LinkedIn needs the written line "I accept the LinkedIn account risk".
+
+Saves to: `me/answers.yaml` permissions (L1 to L5: yes or no; linkedin_risk_accepted only with the written line) and accounts (consent: per_account, per_family or no; families; employers).

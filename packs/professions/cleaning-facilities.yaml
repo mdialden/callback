@@ -1,0 +1,31 @@
+id: cleaning-facilities
+name: Cleaning, janitorial and facilities
+covers: [janitor, custodian, cleaner, housekeeper, commercial cleaner, building caretaker, porter, groundskeeper, landscaper, facilities attendant]
+title_families:
+  - {name: cleaning, titles: [cleaner, janitor, custodian, commercial cleaner, office cleaner, residential cleaner, house cleaner, cleaning technician, sanitation worker]}
+  - {name: building, titles: [building caretaker, building attendant, facilities attendant, porter, day porter, building operator, superintendent]}
+  - {name: specialty-cleaning, titles: [carpet cleaner, window cleaner, floor technician, environmental services aide, healthcare cleaner, hospital housekeeper]}
+  - {name: grounds, titles: [groundskeeper, landscaper, landscape labourer, gardener, snow removal operator]}
+  - {name: lead, titles: [cleaning supervisor, custodial lead, area supervisor, facilities supervisor]}
+exclude_titles: [facilities manager, property manager, engineer]
+level_signals:
+  entry: [cleaner, attendant, helper, no experience, labourer]
+  experienced: [technician, caretaker, experienced]
+  lead: [lead, supervisor, head custodian]
+keyword_weights: {whmis: 2, floor care: 2, stripping and waxing: 2, floor machine: 2, disinfection: 2, infection control: 2, carpet extraction: 1, pressure washing: 1, landscaping: 1, snow removal: 1}
+licences:
+  - {name: "Chemical safety (WHMIS, OSHA HazCom)", where: varies, required_for: most roles, re: '\b(whmis|hazcom|hazard communication|chemical safety)\b'}
+  - {name: Background check, where: varies, required_for: "schools, hospitals and homes", re: '\b(background|criminal record|vulnerable sector) check\b'}
+  - {name: Pesticide applicator licence, where: varies, required_for: some grounds roles, re: '\bpesticide (applicator )?licen[cs]e\b'}
+screening_questions:
+  - {key: floor_equipment, ask: "Which floor or cleaning machines have you used?", match: '\b(floor (machine|scrubber|buffer|burnisher)|auto ?scrubber|carpet extractor)\b'}
+  - {key: settings, ask: "Which kinds of buildings have you cleaned: offices, schools, hospitals, homes, industrial?", match: '\b(commercial|residential|healthcare|hospital|school|industrial) (cleaning|settings?|buildings?)\b'}
+  - {key: work_alone, ask: "Are you comfortable working alone in a building at night?", match: '\bwork(ing)? alone\b|\bindependently\b'}
+  - {key: own_transport_sites, ask: "Can you get to several sites in a shift?", match: '\b(multiple|several|different) (sites|locations)\b'}
+physical: [lift_limit, standing_hours, chemicals, body_fluids_biohazards, heights, outdoors_heat_cold, own_ppe_uniform]
+physical_notes: [standing and walking a full shift, lifting up to 50 lb, cleaning chemicals, ladders, outdoor work in all weather for grounds]
+schedule_norms: [evening and overnight shifts, early mornings, weekends, split shifts]
+proof_formats: [references, chemical safety certificate, background check]
+channels: [contract cleaning companies, school districts, hospitals and health authorities, property management companies, Indeed, government job banks, staffing agencies]
+interview_topics: [safety with chemicals, working unsupervised, a complaint about your work, attention to detail]
+resume_notes: [shift availability, buildings and machines, safety training]

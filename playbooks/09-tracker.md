@@ -7,6 +7,8 @@ One place that shows every application, its proof and its next step, in the tool
 - Tracker choice from onboarding. Schema in `templates/tracker.csv`.
 
 ## Steps
+**Engine.** `python3 -m callback track` lists rows; `track update <id> --set status=submitted`, `track verify <id> --proof "..."`, `track sync` (Sheets, Notion, Airtable), `track export` and `track import` (chat artifact). `python3 -m callback status` and `dashboard` show where everything stands. If Python cannot run here, do the steps below by hand; the result is the same files.
+
 1. **Set up** the tracker in their tool with the schema columns. Status has a dropdown where the tool supports it.
    - **Sheets or Excel:** tab `applications`, tab `events`; status dropdown; freeze the header.
    - **Notion or Airtable:** a database with select fields and an `events` relation.
@@ -14,7 +16,7 @@ One place that shows every application, its proof and its next step, in the tool
    - **Chat artifact:** a table built from JSON; give them a copy of the JSON to save.
    - **Table in chat (phone):** a short table; reprint on /status.
 2. **Write rows** safely: look up by `dedupe_key` (employer + title, normalized) before adding; update instead of duplicating.
-3. **Statuses:** found, shortlisted, packed, filled, submitted, confirmed, replied, interview, offer; or rejected, withdrawn, skipped, blocked.
+3. **Statuses:** found, shortlisted, packed, filled, ready, needs_you, submitted, confirmed, replied, interview, offer, accepted; or rejected, withdrawn, skipped, blocked, closed. Applied and sent mean submitted. Confirmed needs proof (a confirmation email or page).
 4. **Events:** log every change as an event (time, kind, detail).
 5. **Follow-up date:** set 7 days after submitting (or their chosen gap).
 6. **/status** prints one table with four parts, nothing dropped: Builds (what is being prepared), Setup and logins (permissions, accounts, anything waiting on them), Small asks (Needs you questions), Deadlines (closing dates, follow-ups due, interviews). Use `templates/status-table.md`.

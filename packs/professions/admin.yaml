@@ -1,26 +1,31 @@
 id: admin
 name: Administration and office support
-covers: [administrative assistant, receptionist, office manager, data entry, customer service representative, bookkeeper assistant, executive assistant]
+covers: [administrative assistant, receptionist, office manager, data entry, executive assistant, medical office assistant, legal assistant, records clerk]
 title_families:
-  - {name: admin, titles: [administrative assistant, office assistant, office administrator, admin coordinator]}
-  - {name: front-desk, titles: [receptionist, front desk coordinator, patient coordinator]}
-  - {name: customer-service, titles: [customer service representative, client services, call centre agent]}
-  - {name: data, titles: [data entry clerk, records clerk, operations assistant]}
-  - {name: executive, titles: [executive assistant, office manager]}
-exclude_titles: []
+  - {name: admin, titles: [administrative assistant, office assistant, office administrator, admin coordinator, administrative coordinator, program assistant]}
+  - {name: front-desk, titles: [receptionist, front desk coordinator, patient coordinator, unit clerk, ward clerk]}
+  - {name: specialty, titles: [medical office assistant, medical secretary, legal assistant, legal secretary, school secretary, dental receptionist]}
+  - {name: data, titles: [data entry clerk, records clerk, document control clerk, operations assistant, scheduling coordinator]}
+  - {name: executive, titles: [executive assistant, office manager, personal assistant]}
+exclude_titles: [paralegal, lawyer, physician assistant, nurse, controller]
 level_signals:
-  entry: [assistant, clerk, receptionist]
-  experienced: [administrator, coordinator]
+  entry: [assistant, clerk, receptionist, junior, entry level]
+  experienced: [administrator, coordinator, senior]
   lead: [office manager, executive assistant, supervisor]
-keyword_weights: {microsoft office: 2, excel: 2, scheduling: 2, data entry: 2, crm: 1, typing: 1, bookkeeping: 1, customer service: 2}
-licences: []
+keyword_weights: {microsoft office: 2, excel: 2, outlook: 1, scheduling: 2, data entry: 2, crm: 1, typing: 1, minute taking: 1, calendar management: 2, emr: 2, medical terminology: 2, legal terminology: 2}
+licences:
+  - {name: Medical office assistant certificate, where: varies, required_for: medical office roles, re: '\b(moa|medical office assistant) (certificate|diploma)\b'}
+  - {name: Microsoft Office certification, where: all, required_for: optional, re: '\b(mos|microsoft office specialist)\b'}
 screening_questions:
-  - {key: typing_speed, ask: "Do you know your typing speed, and from which test?"}
-  - {key: software, ask: "Which office software and systems have you used, for how many years each?"}
-  - {key: phones, ask: "Have you run a multi-line phone or a front desk?"}
+  - {key: typing_speed, ask: "Do you know your typing speed, and from which test?", match: '\btyping|wpm|words per minute\b'}
+  - {key: software, ask: "Which office software and systems have you used, for how many years each?", match: '\b(microsoft office|excel|word|outlook|google workspace|software)\b'}
+  - {key: phones, ask: "Have you run a multi-line phone or a front desk?", match: '\bmulti[- ]line|switchboard|front desk\b'}
+  - {key: medical_systems, ask: "For medical offices, which charting or billing systems have you used?", match: '\b(emr|ehr|charting|medical billing|msp)\b'}
+  - {key: confidentiality, ask: "Have you handled confidential files, and under which privacy rules?", match: '\b(confidential\w*|hipaa|privacy)\b'}
 physical: []
+physical_notes: [desk work, some lifting of boxes of paper]
 schedule_norms: [weekday office hours, some evening or Saturday front-desk shifts]
 proof_formats: [references, typing test results, software certificates]
-channels: [Indeed, staffing agencies, government job banks, local employers' sites, LinkedIn]
-interview_topics: [organisation, handling many requests, confidentiality, software]
+channels: [Indeed, staffing agencies, government job banks, local employers' sites, LinkedIn, school districts and health authorities]
+interview_topics: [organisation, handling many requests, confidentiality, software, a difficult caller]
 resume_notes: [software skills listed, typing speed only if tested]

@@ -14,5 +14,6 @@ Start or resume the setup interview.
 5. Talk at the person's guidance level (answers.yaml preferences.guidance_level, with per-area overrides): step by step = plain words, explain every term, one action at a time, confirm each step; some help = brief, explain new or risky steps; just do it = terse, batch actions. "Explain more" or "less detail" changes it.
 6. Write every change back to `me/` before saying it is saved; add one line to `me/log.md`. End by saying the next useful command.
 7. Read `me/progress.md`; continue at `next_block_file`. After every block write the answers to `me/` and update `me/progress.md` before saying saved.
+8. Engine: `python3 -m callback init`, `python3 -m callback packs` (or `scripts/cb ...`). Run it for the mechanical part and show its table as is. If Python cannot run here, do the playbook steps by hand (the no-code route).
 
 Arguments: $ARGUMENTS

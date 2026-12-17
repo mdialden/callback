@@ -7,5 +7,6 @@ allowed_numbers: []      # each: {value: , means: , source: }
 schools: []              # each: {school: , credential: , field: , finish: }
 credentials: []          # licences, tickets, certifications as recorded
 never_mention: []        # client, colleague, employer or project names that must not appear
-employer_conflicts: []   # employers or industries they must not apply to, or must not name their employer to
-forbidden_claims: []     # phrases that would be untrue for this person
+employer_conflicts: []   # a name, or {employer, company_pattern, industry_pattern, current_employer, rule}
+forbidden_claims: []     # phrases or regular expressions that would be untrue for this person
+warn_phrases: []         # phrases to flag for a second look

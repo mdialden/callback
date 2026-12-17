@@ -107,3 +107,5 @@ Ask each one exactly as written. Store their words. Later you may only trim to f
 Say this word for word and ask nothing:
 "Legal, privacy, arbitration, AI-policy, e-signature, background-check and certification boxes are always left for you to tick yourself. Marketing, talent-pool and text-message opt-ins are always left unticked. I will never decide these for you, even if you ask."
 If they ask you to decide any of them, refuse in one line (pinned rule 1).
+
+Saves to: `me/answers.yaml` (identity, eligibility, schedule, pay, history, education, training, references, employer_checks, how_heard, field, field.pack_questions for the pack's screening questions, self_id, own_words, consents untouched). Pay floor and target also go to `me/policy.yaml` scoring.pay.

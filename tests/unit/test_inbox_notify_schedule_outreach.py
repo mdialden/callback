@@ -56,14 +56,16 @@ def test_schedule_files(me):
 
 
 def test_outreach_rules(me):
+    from datetime import datetime, timezone
+    clock = lambda: datetime(2026, 12, 15, 10, 0, tzinfo=timezone.utc)  # a Tuesday, in sending hours
     it = outreach.add_draft("hm@example.com", "Hello", "Body")
     assert outreach.run(dry_run=False, sender=lambda i: None)[0].startswith("Nothing approved")
     outreach.approve([it["id"]])
     sent = []
-    assert "Sent" in outreach.run({"outreach": {"daily_caps": {"email": 1}}}, dry_run=False, sender=sent.append)[0]
+    assert "Sent" in outreach.run({"outreach": {"daily_caps": {"email": 1}}}, dry_run=False, sender=sent.append, clock=clock)[0]
     it2 = outreach.add_draft("b@example.com", "Hi", "B")
     outreach.approve([it2["id"]])
-    assert "Waiting" in outreach.run({"outreach": {"daily_caps": {"email": 5}}}, dry_run=False, sender=sent.append)[0]
+    assert "Waiting" in outreach.run({"outreach": {"daily_caps": {"email": 5}}}, dry_run=False, sender=sent.append, clock=clock)[0]
     assert len(sent) == 1
     schedule.stop()
     assert "kill switch" in outreach.run(dry_run=False, sender=sent.append)[0]

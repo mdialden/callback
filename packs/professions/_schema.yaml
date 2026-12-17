@@ -1,18 +1,24 @@
 # Profession pack schema. Copy this to make a new pack; onboarding can generate one with the person
-# (ONBOARDING.md section 5). Packs are data: no code changes are needed to add a field of work.
+# (blocks/05, question 5j). Packs are data: no code changes are needed to add a field of work.
+# Regular expressions go in single quotes. tests/unit/test_packs.py checks every pack against this file.
 id:                    # short-kebab-id, same as the file name
 name:
-covers: []             # job kinds this pack fits
-title_families: []     # each: {name: , titles: []}  starting points; the person's own words come first
-exclude_titles: []     # titles that look close but need different credentials
-level_signals:
+covers: []             # job kinds this pack fits, in plain words
+includes: []           # optional: other pack ids merged into this one
+title_families: []     # each: {name: , titles: [], re: (optional regex)}  starting points; the person's own words come first
+exclude_titles: []     # titles that look close but need different credentials or are another job; dropped when scoring
+level_signals:         # words in a title that show the level
   entry: []
   experienced: []
   lead: []
-keyword_weights: {}    # skill, tool or ticket: weight 1-3
-licences: []           # each: {name: , where: , required_for: }
-screening_questions: [] # each: {key: , ask: }  asked plainly in onboarding block 5j, no examples
-physical: []           # keys from answers.yaml field: section that apply
+keyword_weights: {}    # skill, tool or ticket: weight 1-3 (scored only when the person has it)
+licences: []           # each: {name: , where: , required_for: , re: (regex that finds it in a posting or question)}
+screening_questions: [] # each: {key: , ask: , match: (regex for the same question on live forms)}
+                        # asked plainly in onboarding, no examples; answers go to answers.yaml field.pack_questions.<key>
+physical: []           # keys from answers.yaml field: that apply (lift_limit, standing_hours, heights,
+                       # outdoors_heat_cold, chemicals, body_fluids_biohazards, animals, noise, confined_spaces,
+                       # cleanroom, own_ppe_uniform, own_tools)
+physical_notes: []     # what postings in this field usually ask for, in plain words
 schedule_norms: []
 proof_formats: []
 channels: []           # where people in this field find work

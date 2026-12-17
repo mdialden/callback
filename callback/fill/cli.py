@@ -1,0 +1,132 @@
+"""`python3 -m callback fill ...` (wired from callback/cli.py; see notes/integration/apply.md).
+
+    fill [ids] [--max N] [--headless] [--yes]   open and fill tabs for ready roles (L4); you press Submit
+    fill refill [ids]                           reopen tabs that were closed or lost, from the progress log
+    fill status                                 the latest state per role (Just Submit / Needs you / Blocked)
+    fill kit <id> [--route R]                   apply sheet + email draft / call script / walk-in kit / paper prep
+    fill done <id>                              mark a tab as submitted in the progress log
+    fill accounts                               which password manager Callback can save account passwords to
+"""
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+from .. import paths
+
+ACTIONS = ("run", "refill", "status", "kit", "done", "accounts")
+
+
+def add_arguments(p: argparse.ArgumentParser) -> None:
+    p.add_argument("args", nargs="*", help="[run|refill|status|kit|done|accounts] then role ids")
+    p.add_argument("--max", type=int, default=5)
+    p.add_argument("--headless", action="store_true")
+    p.add_argument("--yes", action="store_true", help="you said yes to L4 (browser) in this session")
+    p.add_argument("--route", choices=["online", "email", "phone", "walk_in", "paper", "agency"])
+    p.add_argument("--port", type=int)
+
+
+def _split(args: list[str]) -> tuple[str, list[str]]:
+    if args and args[0] in ACTIONS:
+        return args[0], args[1:]
+    return "run", list(args)
+
+
+def _files(pk: Path, row: dict) -> dict:
+    return {"resume": str(pk / (row.get("resume_file") or "resume.pdf")), "cover": str(pk / (row.get("cover_file") or "cover.pdf"))}
+
+
+def _item(row: dict) -> dict:
+    pk = paths.me("packs", str(row.get("id")))
+    return {**row, "apply_url": row.get("apply_route") or row.get("url"), "files": _files(pk, row)}
+
+
+def main(a: argparse.Namespace, out=print) -> int:
+    from .. import fill
+    from ..profile import load
+    from ..tracker import open_tracker
+    from .progress import Progress
+
+    action, ids = _split(getattr(a, "args", None) or getattr(a, "ids", None) or [])
+    prof = load()
+    tr = open_tracker(prof.answers.get("tracker"))
+    prog = Progress()
+    guidance = prof.guidance
+
+    if action == "status":
+        if not prog.md.is_file():
+            out("No fill session today yet.")
+            return 0
+        out(prog.md.read_text(encoding="utf-8"))
+        return 0
+
+    if action == "accounts":
+        from . import vault
+        have = vault.available()
+        want = (prof.answers.get("secrets") or {}).get("password_manager") or "not set"
+        out(f"Your password manager: {want}. Found here: {', '.join(have) or 'none'}.")
+        acc = prof.answers.get("accounts") or {}
+        out(f"Account consent: {acc.get('consent') or 'not given'}; families: {', '.join(acc.get('families') or []) or '-'}; "
+            f"employers: {', '.join(acc.get('employers') or []) or '-'}.")
+        return 0
+
+    if action == "kit":
+        from . import routes
+        if not ids:
+            out("Which role? python3 -m callback fill kit <id>")
+            return 1
+        for rid in ids:
+            row = tr.get(rid)
+            if not row:
+                out(f"No role {rid} in the tracker.")
+                continue
+            pk = paths.me("packs", str(rid))
+            cover = pk / "cover.md"
+            written = routes.write_kit(prof.answers, _item(row), pk / "apply", route=a.route,
+                                       files={k: v for k, v in _files(pk, row).items() if Path(v).is_file()},
+                                       cover_text=cover.read_text(encoding="utf-8") if cover.is_file() else None, guidance=guidance)
+            out(f"#{rid}: " + ", ".join(str(p.relative_to(paths.me_dir())) if p.is_relative_to(paths.me_dir()) else str(p) for p in written))
+        out("Callback drafts only. You send the email, make the call, hand in the form and press Submit.")
+        return 0
+
+    if action == "done":
+        for rid in ids:
+            prog.mark(rid, "Submitted", "you pressed Submit")
+        out("Marked. Record proof when the confirmation arrives: python3 -m callback track update <id> --set status=submitted")
+        return 0
+
+    if not prof.permission("L4") and not a.yes:
+        out("Filling tabs needs level L4 (browser), which is off. Say yes to L4 in Block 8, or use apply sheets: "
+            "python3 -m callback fill kit <id>")
+        return 1
+
+    if action == "refill":
+        by_id = {r["id"]: _item(r) for r in tr.rows()}
+        results = fill.refill(prof.answers, by_id, port=a.port, headless=a.headless, progress=prog, ids=ids or None)
+        if not results:
+            out("Nothing to refill: every tab from today's session is still open.")
+            return 0
+    else:
+        pick = ids or [r["id"] for r in tr.rows() if r.get("status") == "ready"]
+        items = [_item(r) for r in (tr.get(i) for i in pick[: a.max]) if r]
+        if not items:
+            out("Nothing ready to fill. Make packs first: python3 -m callback tailor <id>")
+            return 0
+        try:
+            results = fill.run_fill(prof.answers, items, port=a.port, headless=a.headless, progress=prog)
+        except RuntimeError as e:
+            out(str(e))
+            return 1
+    status = {"Just Submit": "ready", "Needs you": "needs_you", "Blocked": "blocked"}
+    for r in results:
+        changes = {"status": status.get(r["verdict"], "needs_you"), "needs_you": "; ".join(r.get("reasons") or [])}
+        if r.get("account_secret_name"):
+            changes["account_secret_name"] = r["account_secret_name"]
+        try:
+            tr.update(str(r["id"]), **changes)
+        except Exception:  # noqa: BLE001  (a role filled from a pasted link may not be in the tracker)
+            pass
+    out(fill.table(results, guidance))
+    out(f"\nProgress log: {prog.md}")
+    out("Callback never presses Submit. Check each tab, then press it yourself. Then: python3 -m callback fill done <id>")
+    return 0

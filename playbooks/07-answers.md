@@ -8,6 +8,8 @@ Answer every application question from the answer bank, flag what the bank canno
 - The form's questions (pasted, read from the page, or from the posting).
 
 ## Steps
+**Engine.** `python3 -m callback answers "<question>" [--kind radio --options "Yes|No"] [--country CC] [--company] [--pay "<posted pay>"]` answers one question from `me/answers.yaml` and the profession pack's screening questions, and says when a question is the person's (consents, bot checks, where-you-live, conflicts). If Python cannot run here, do the steps below by hand; the result is the same files.
+
 1. **Fill the bank first.** If onboarding blocks 5a to 5m have blanks, ask them now, one group at a time, with no example answers.
 2. **Classify each question** before answering. Read the whole sentence, then decide what it really asks.
 3. **Watch the negation traps:**

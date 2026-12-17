@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Apply: Widgets</title>
+<style>.opt{padding:4px;cursor:pointer}.menu{border:1px solid #999}.pill{margin:2px}.pill.active{background:#cde}</style></head>
+<body>
+<form id="app" onsubmit="window.__submitted = true; return false;">
+  <label for="fn">First name</label><input id="fn" name="first_name" required>
+  <label for="em">Email</label><input id="em" name="email" type="email" required>
+  <div class="field">
+    <label id="src-label" for="src">How did you hear about this job?</label>
+    <div class="select__control"><input id="src" role="combobox" aria-autocomplete="list" aria-labelledby="src-label" autocomplete="off"></div>
+    <div id="srcmenu" class="menu" role="listbox" style="display:none"></div>
+  </div>
+  <div class="question">
+    <div>Will you now or in the future require visa sponsorship?</div>
+    <div class="_yesno_x">
+      <button class="pill" onclick="pick(this)">Yes</button>
+      <button class="pill" onclick="pick(this)">No</button>
+    </div>
+  </div>
+  <div><input type="file" id="f1"></div>
+  <div><input type="file" id="f2"></div>
+  <input type="text" id="search" aria-label="Search">
+  <button type="submit" id="go">Submit application</button>
+</form>
+<script>
+const CHOICES = ["LinkedIn", "Indeed", "Company website", "Referral", "Other"];
+const inp = document.getElementById('src'), menu = document.getElementById('srcmenu');
+window.__src = '';
+function render(q) {
+  menu.innerHTML = '';
+  CHOICES.filter(c => !q || c.toLowerCase().includes(q.toLowerCase())).forEach(c => {
+    const d = document.createElement('div'); d.className = 'opt'; d.setAttribute('role', 'option'); d.textContent = c;
+    d.addEventListener('mousedown', (e) => { e.preventDefault(); window.__src = c; inp.value = c; menu.style.display = 'none'; });
+    menu.appendChild(d);
+  });
+  menu.style.display = 'block';
+}
+inp.addEventListener('mousedown', () => render(inp.value));
+inp.addEventListener('input', () => render(inp.value));
+window.__pill = '';
+function pick(b) { document.querySelectorAll('.pill').forEach(x => x.classList.remove('active')); b.classList.add('active'); window.__pill = b.innerText.trim(); }
+</script>
+</body></html>

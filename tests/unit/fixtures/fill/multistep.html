@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Apply: Multi step</title></head>
+<body>
+<div id="s1">
+  <p>Step 1 of 3</p>
+  <label for="fn">First name</label><input id="fn" required aria-required="true">
+  <label for="ln">Last name</label><input id="ln" required aria-required="true">
+  <button type="button" onclick="go(2)">Next</button>
+</div>
+<div id="s2" style="display:none">
+  <p>Step 2 of 3</p>
+  <label id="hl">How did you hear about us?</label>
+  <button type="button" id="hb" aria-haspopup="listbox" aria-labelledby="hl" onclick="openList()">Select One</button>
+  <ul id="hlist" role="listbox" style="display:none"></ul>
+  <button type="button" onclick="if (window.__heard) go(3)">Next</button>
+</div>
+<div id="s3" style="display:none">
+  <p>Step 3 of 3: Review</p>
+  <button type="button" onclick="window.__submitted = true">Submit</button>
+</div>
+<script>
+window.__heard = '';
+function go(n) { [1,2,3].forEach(i => document.getElementById('s' + i).style.display = i === n ? 'block' : 'none'); }
+function openList() {
+  const ul = document.getElementById('hlist'); ul.innerHTML = '';
+  ["Job board", "Company website", "Employee referral"].forEach(t => { const li = document.createElement('li'); li.setAttribute('role', 'option'); li.textContent = t;
+    li.onclick = () => { window.__heard = t; document.getElementById('hb').innerText = t; ul.style.display = 'none'; }; ul.appendChild(li); });
+  ul.style.display = 'block';
+}
+</script>
+</body></html>

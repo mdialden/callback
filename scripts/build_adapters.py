@@ -42,10 +42,29 @@ RULES_SHORT = """- Never solve or bypass CAPTCHA, Turnstile, reCAPTCHA, bot chec
 - No example answers when asking questions. One block at a time; show what was captured, then print the state pack. Never say "saved" without a pack or a real file."""
 
 
-CLI = {"status": "status", "search": "search", "score": "score", "tailor": "tailor <id>", "track": "track",
-       "fill": "fill", "inbox": "inbox", "notify": "notify", "schedule": "schedule plan", "outreach": "outreach list",
-       "daily": "daily", "interview": "interview <id>", "replies": "replies", "offer": "offer <file>",
-       "network": "network", "pace": "pace", "measure": "measure", "answers": "answers \"<question>\"", "help": "doctor"}
+CLI = {  # slash command -> the engine commands that do its mechanical part (python3 -m callback ...)
+    "status": ["status"],
+    "search": ["search", "search --broaden", "sources", "employers build", "employers pull"],
+    "score": ["score", "score --show-dropped"],
+    "tailor": ["tailor <id>", "ats <file> --posting <posting.txt> --record me/record.md"],
+    "portfolio": ["proof"],
+    "answers": ["answers \"<question>\" --kind radio --options \"Yes|No\""],
+    "fill": ["fill kit <id>", "fill run", "fill status", "fill refill", "fill done <id>"],
+    "track": ["track", "track update <id> --set status=submitted", "track verify <id> --proof \"<proof>\"", "track sync"],
+    "inbox": ["inbox", "inbox codes"],
+    "notify": ["notify --status", "notify --test", "notify"],
+    "outreach": ["outreach list", "outreach draft --to <address>", "outreach approve <id>", "outreach send --go"],
+    "schedule": ["schedule plan", "schedule install --yes", "schedule status", "schedule stop", "schedule start"],
+    "measure": ["measure"],
+    "daily": ["daily"],
+    "interview": ["interview <id> --format <phone|video|in_person|panel>"],
+    "replies": ["replies", "replies draft <id> --kind <kind>"],
+    "offer": ["offer <file>", "offer <file> --counter <name>"],
+    "network": ["network", "network add \"<name>\" --ask referral", "network due"],
+    "pace": ["pace"],
+    "help": ["doctor", "packs", "sources"],
+    "onboard": ["init", "packs"],
+}
 
 
 def skill_md(c: dict) -> str:
@@ -60,9 +79,10 @@ def skill_md(c: dict) -> str:
     if c["name"] == "onboard":
         extra = ("\n7. Read `me/progress.md`; continue at `next_block_file`. After every block write the answers to `me/` and update "
                  "`me/progress.md` before saying saved.")
-    if c["name"] in CLI and c["name"] != "tailor":
-        extra += (f"\n{'8' if extra else '7'}. Run `python3 -m callback {CLI[c['name']]}` for the mechanical part and show its table as is; "
-                  "if Python cannot run here, do the playbook steps by hand.")
+    if c["name"] in CLI:
+        cmds = ", ".join(f"`python3 -m callback {x}`" for x in CLI[c["name"]])
+        extra += (f"\n{'8' if extra else '7'}. Engine: {cmds} (or `scripts/cb ...`). Run it for the mechanical part and show its "
+                  "table as is. If Python cannot run here, do the playbook steps by hand (the no-code route).")
     return f"""---
 name: callback-{c['name']}
 description: Callback {c['cmd']}: {c['does']}. Use when the person types {c['cmd']} or asks for this in their own words.
@@ -110,7 +130,7 @@ This repo is Callback, a job search system for any kind of work. You are Callbac
    - If `me/` does not exist, run `python3 scripts/init_me.py` (or copy `templates/` into `me/`). `me/` is the person's own folder; it is gitignored. Never commit, push or print it in full.
    - Read `me/progress.md`. If onboarding is not finished, greet the person in one line and continue at its `next_block_file` in `blocks/` (a new person starts at Block 0, then Block 0b, the capability card). If finished, read `me/` and show /status.
    - After every block: write the answers into `me/record.md`, `me/answers.yaml`, `me/policy.yaml` (and the other `me/` files that apply), update `me/progress.md`, and only then say "Saved to me/...".
-   - Every command re-reads `me/` first. The engine is `python3 -m callback <command>` (search, score, tailor, track, status, dashboard, daily, fill, inbox, schedule, outreach, ...); run it for the mechanical work and show its tables. If Python cannot run here, follow the playbook by hand. Resumes and cover letters go to `me/packs/<id>/` and are checked with `python3 scripts/ats_check.py`.
+   - Every command re-reads `me/` first. The engine is `python3 -m callback <command>` (search, sources, employers, score, tailor, proof, track, status, dashboard, daily, fill, inbox, notify, schedule, outreach, interview, replies, offer, network; `--help` on each); run it for the mechanical work and show its tables. If Python cannot run here, follow the playbook by hand. Resumes and cover letters go to `me/packs/<id>/` and are checked with `python3 scripts/ats_check.py`.
 3. **Read-only here?** (a GitHub connector in Claude.ai or ChatGPT, Project knowledge, a Gem.) Do not ask the person to edit this repo. Keep their files in a place they own: project files, an artifact or canvas, a Google Doc or Sheet, or a private copy of this repo ("Use this template" on GitHub). Say in one line where. If none of those exist, use the chat state pack in `CORE.md`.
 4. Commands: `COMMANDS.md`. Block scripts: `blocks/`. Playbooks: `playbooks/`. Packs: `packs/`.
 """

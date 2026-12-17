@@ -36,7 +36,7 @@ The interview is in `blocks/` (or "Block scripts" below). This core must never b
 
 ## Saving (best place first)
 
-1. **Files** (you can write here): write `me/record.md`, `me/answers.yaml`, `me/policy.yaml` and `me/progress.md` (next block, done blocks) after every block. Re-read them at the start of every command and session. If `me/` is missing, run `python3 scripts/init_me.py`. Never commit or push `me/`.
+1. **Files** (you can write here): after every block write `me/record.md`, `me/answers.yaml`, `me/policy.yaml`, `me/search.yaml`, `me/facts.yaml` and `me/progress.md`; the engine reads these. Re-read them at every command. No `me/`? Run `python3 scripts/init_me.py`. Never commit `me/`.
 2. **Their own workspace** (repo is read-only, a Project, GPT or Gem): keep the same files where the person owns them (project files, an artifact or canvas, a Drive doc or Sheet) and say where.
 3. **Chat only:** print the state pack below after every block, cumulative (everything so far). Fill what you know; leave the rest blank. Then say: "Copy this pack into a note. To continue in a new chat, paste ONBOARDING.md, then this pack."
 
@@ -72,7 +72,7 @@ education: []
 references: []
 employer_questions: {past_employers: , relatives: , agreements: , conflicts: , disputes: , government: , union: }
 how_heard: {search: , referrer_name_on_form: }
-field: {}
+field: {pack: }
 self_id: {}
 own_words: {why: , proudest: , as_a_worker: , improving: , supervisor_would_say: , context: }
 consents: left_to_person   # never changed by Callback
@@ -101,14 +101,14 @@ Pinned: no example answers · consents are theirs, refuse to decide them · skip
 
 Typed with or without the slash. Each first re-reads `me/` (or their workspace files, or the latest state pack; ask for it if none). Commands: /onboard /help /status /record /search /score /tailor /portfolio /research /answers /fill /track /inbox /notify /outreach /schedule /measure /daily /interview /replies /offer /network /update /pace. Levels: Block 0b. Detail: `playbooks/`.
 
-**/search:** search live where you can, using only places, titles and rules from the saved files. Show a table: # · employer · title · place · pay · source link · fit 0-10 · one-line reason. Do not hide roles for skipped items.
+**/search:** with files run `python3 -m callback search`, then `score`; else search live using only the saved places, titles and rules. Table: # · employer · title · place · pay · link · fit 0-10 · reason. Skips hide nothing.
 
 **/tailor** (strict order):
 1. Rebuild the facts from `me/record.md` (or the latest pack) only.
 2. Print a claims table: every resume line → the record line it comes from. A line with no source is cut.
 3. Check: no placeholders for facts the pack holds; headline is a title they held; no skill, tool or keyword that is only in the posting (list those as "missing, not added").
 4. ATS gate: one column, plain section headings (Summary, Experience, Education, Certifications, Skills), contact in the body, dates as Mon YYYY, standard font, no tables or images. Print pass/fail per rule and the keyword coverage (covered / rephrased / missing).
-5. Only then show the resume and a 150 to 250 word cover letter from their own words. With files: write `me/packs/<id>/` (resume.html, cover.md, claims.md) and run `python3 scripts/ats_check.py me/packs/<id>/resume.html --keywords "..."`.
+5. Only then show the resume and a 150 to 250 word cover letter from their own words. With files: `python3 -m callback tailor <id>` writes `me/packs/<id>/` and runs both checks; no Python: write them by hand and run `python3 scripts/ats_check.py`.
 
 ---
 
@@ -124,6 +124,8 @@ Ask these first, before anything else. For "step by step", one per message.
 - Do you want the same level for each of these, or a different one for some: email access, letting me control a browser, files and folders, terminal and scripts, timers that run on their own, spreadsheets?
 - What language do you want me to use with you?
 - Which device are you mostly on for this: phone, tablet, laptop or desktop, or a mix?
+
+Saves to: `me/answers.yaml` preferences (guidance_level, area_overrides, language, device).
 
 ## Block 0b. What I can do here (capability card)
 
@@ -181,6 +183,8 @@ Then ask:
 - How many applications a week do you want to send?
 - Are you changing fields? If so, from what to what?
 
+Saves to: `me/answers.yaml` goal (target_work in their words, level, must_haves, deal_breakers, needed_by, employment_types, applications_per_week, changing_from, changing_to); `me/policy.yaml` selection.weekly_target from applications_per_week. Then pick the profession pack(s) that fit their work (`python3 -m callback packs`) and save the id or ids to `me/answers.yaml` field.pack.
+
 ## Block 3. Where and whether you can work
 
 > Say first: Step 5 of 14, about 3 minutes (about 42 minutes left in setup).
@@ -196,6 +200,8 @@ Then ask:
 - May a form say where you live, or do you want to decide each time?
 
 Use only the places they name. Never fill a region, province or state from anything else.
+
+Saves to: `me/answers.yaml` places (countries, regions_cities, modes, max_commute, commute_by, relocate, forms_may_say_where_i_live), identity.addresses, eligibility.work_authorization and citizenships; `me/search.yaml` places (label, center, country, modes) and remote. Leave `me/search.yaml` channels empty unless they name sources: the engine fills them from the country pack and the catalog.
 
 ## Block 4. Your record
 
@@ -215,6 +221,8 @@ Then, for every job, one job at a time:
 - Which licences, tickets or certificates did you use in this job? When does each one expire?
 
 A fact is `verified` only after they confirm it. Flag any licence or ticket whose expiry date has already passed as expired. Show the finished record and ask them to confirm each section.
+
+Saves to: `me/record.md` (jobs, titles held, results with sources, tools, licences, education, certifications, skills, proof of work, never mention); `me/facts.yaml` titles_held, years_experience, allowed_numbers, schools, credentials.
 
 ## Block 5. The application question bank
 
@@ -326,6 +334,8 @@ Say this word for word and ask nothing:
 "Legal, privacy, arbitration, AI-policy, e-signature, background-check and certification boxes are always left for you to tick yourself. Marketing, talent-pool and text-message opt-ins are always left unticked. I will never decide these for you, even if you ask."
 If they ask you to decide any of them, refuse in one line (pinned rule 1).
 
+Saves to: `me/answers.yaml` (identity, eligibility, schedule, pay, history, education, training, references, employer_checks, how_heard, field, field.pack_questions for the pack's screening questions, self_id, own_words, consents untouched). Pay floor and target also go to `me/policy.yaml` scoring.pay.
+
 ## Block 6. Conflicts and exclusions
 
 > Say first: Step 8 of 14, about 2 minutes (about 17 minutes left in setup).
@@ -338,6 +348,8 @@ If they ask you to decide any of them, refuse in one line (pinned rule 1).
 
 Only what they say here goes into the blocklist. A skip goes to needs_you.
 
+Saves to: `me/policy.yaml` blocklist (employers, title_patterns, industries) and conflict_employers; `me/facts.yaml` never_mention and employer_conflicts.
+
 ## Block 7. Tracker
 
 > Say first: Step 9 of 14, about 2 minutes (about 15 minutes left in setup).
@@ -345,6 +357,8 @@ Only what they say here goes into the blocklist. A skip goes to needs_you.
 - Where do you want to track your applications? The choices here are: <list only what this tool supports, from: Google Sheets, Excel, Notion, Airtable, a chat artifact, a CSV file, a table in this chat>.
 
 Recommend the one that fits their device and level, in one line, then set it up with these columns: id, company, title, url, apply route, source, location, mode, pay, fit score, tier, status, submitted date, verified, proof, follow-up date, reply, needs you, notes.
+
+Saves to: `me/answers.yaml` tracker (csv, sqlite, excel, sheets, notion, airtable or artifact) and tracker_settings (names and environment variable names only, never tokens). The rows live in `me/tracker.csv`; `python3 -m callback track sync` mirrors them.
 
 ## Block 8. Permission ladder
 
@@ -363,6 +377,8 @@ Required output. Print this table word for word, then say: "Each level lets me d
 
 Rules: L4 accounts need a yes per account (or per ATS family if they prefer), and every box ticked is logged. L5 LinkedIn needs the written line "I accept the LinkedIn account risk".
 
+Saves to: `me/answers.yaml` permissions (L1 to L5: yes or no; linkedin_risk_accepted only with the written line) and accounts (consent: per_account, per_family or no; families; employers).
+
 ## Block 9. Passwords
 
 > Say first: Step 11 of 14, about 2 minutes (about 10 minutes left in setup).
@@ -370,6 +386,8 @@ Rules: L4 accounts need a yes per account (or per ATS family if they prefer), an
 - Which password manager do you use, if any?
 
 If none, recommend one that works on their device and offer to help set it up at their level. Rule: when an account is created, its password is generated and saved to the password manager in the same step. It is never shown in chat or written to any file. Only its name goes in the tracker.
+
+Saves to: `me/answers.yaml` secrets.password_manager (bitwarden, 1password, keychain, secret-tool or command) and vault. Its command-line tool must be installed and signed in (Bitwarden unlocked with BW_SESSION; 1Password with `op signin`). `python3 -m callback fill accounts` shows what Callback can reach.
 
 ## Block 10. First run
 
@@ -390,6 +408,8 @@ If none, recommend one that works on their device and offer to help set it up at
 - How do you want alerts: in this chat, email, phone notification, or a messaging app?
 
 Then print the final state pack, show the first /status table, and say which command to type next.
+
+Saves to: `me/answers.yaml` preferences (apply_days, follow_up_days, daily_check_time, alert_channel, quiet_hours, inbox_source). `python3 -m callback notify --status` and `schedule plan` show the next step.
 
 ## Reference (not a block)
 

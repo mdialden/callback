@@ -2,8 +2,14 @@
 """ATS gate (shim). The code lives in callback/ats.py.
 
 Usage:
-  python3 scripts/ats_check.py resume.html [--pdf resume.pdf] [--keywords "a,b"] [--expect "Name,Employer"] [--min 85]
+  python3 scripts/ats_check.py resume.html [--pdf resume.pdf] [--posting posting.txt --record me/record.md]
+                               [--expect "Name,Phone,Email"] [--min 85] [--max-pages 1]
+                               [--guidance step_by_step|some_help|just_do_it] [--json]
   python3 scripts/ats_check.py templates/resume.html --template
+  python3 scripts/ats_check.py --templates      (render every template with the demo personas; each must score 95+)
+
+Structure score 0-100 (critical issues fail it whatever the score), PDF read-back (pdftotext or pypdf when
+installed), and keyword coverage: covered, can be added from your record, or never add.
 """
 import sys
 from pathlib import Path

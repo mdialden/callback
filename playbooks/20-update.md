@@ -7,6 +7,8 @@ Get new playbooks, packs and scripts without touching the person's data.
 - L1 files. The kit's source (a git remote or a downloaded copy).
 
 ## Steps
+**Engine.** No engine step. After an update, run `python3 tests/check.py` and `python3 -m callback doctor`. If Python cannot run here, do the steps below by hand; the result is the same files.
+
 1. Show what changed (CHANGELOG or git log since their version).
 2. Back up their data folder names first (record, answers, policy, search, facts, tracker, secret names) and confirm nothing under `me/` is touched.
 3. Update only kit files: ONBOARDING.md, RULES.md, COMMANDS.md, playbooks, templates, packs, adapters, scripts.

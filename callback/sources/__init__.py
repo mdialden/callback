@@ -2,20 +2,40 @@
 
     rows, report = run_all(search_cfg, http)
 
-report[source] = {"found": n, "kept": n, "status": "ok" | "blocked" | "error" | "not installed" | "needs key", "note": str}
+report[source] = {"found": n, "kept": n, "status": "ok" | "blocked" | "error" | "not installed" | "needs key" |
+                  "by hand", "note": str}
+"by hand" lines are places worth checking that have no public feed; the note holds the link.
+
+Channel groups read from search.yaml `channels:`
+    general_boards                 indeed linkedin glassdoor ziprecruiter google (python-jobspy), adzuna, jooble
+    government_banks               usajobs jobbank findajob nhsjobs
+    remote_boards                  remotive remoteok weworkremotely himalayas jobicy arbeitnow
+    community_and_nonprofit_boards charityvillage
+    public_sector_portals, employer_sites, chains_and_local_employers, agencies, unions_and_dispatch,
+    schools_and_apprenticeship     entries {employer, url, ats, slug} or a careers URL; read through the
+                                   employer's ATS when detected, else the page itself (JSON-LD or posting links)
+    newcomer_services, events      listed as by-hand links
+`employers_csv:` (a path) adds every employer in that universe file.
+
 Nothing here logs in, applies, or gets around a bot check.
 """
 from __future__ import annotations
 
+import concurrent.futures as cf
 import re
 from datetime import datetime, timedelta, timezone
 
 from ..http import Blocked, CapReached
 from . import ats as ats_mod
-from . import boards, detect, jobspy_boards, pasted
-from .base import make_row  # noqa: F401  (re-export)
+from . import boards, catalog, detect, families, jobspy_boards, pages, pasted, universe  # noqa: F401
+from .base import make_row, normalize  # noqa: F401  (re-export)
 
 GENERAL = set(jobspy_boards.SITES)
+SITE_GROUPS = {"public_sector_portals": "public", "employer_sites": "employer", "chains_and_local_employers": "employer",
+               "agencies": "agency", "unions_and_dispatch": "union", "schools_and_apprenticeship": "public"}
+BOARD_GROUPS = ("general_boards", "government_banks", "remote_boards", "community_and_nonprofit_boards")
+LINK_GROUPS = ("newcomer_services", "events")
+DETAIL_FAMILIES = {"workday", "smartrecruiters", "icims", "jobvite", "jazzhr", "site", "adp"}
 
 
 def _terms(cfg: dict, cap: int) -> list[str]:
@@ -65,104 +85,217 @@ def fresh(row: dict, days: int) -> bool:
     return d >= datetime.now(timezone.utc) - timedelta(days=days)
 
 
-def run_all(cfg: dict, http, *, pasted_dir=None, max_terms: int = 6, only: list[str] | None = None,
-            progress=None) -> tuple[list[dict], dict]:
+def _key(name) -> str:
+    return str(name).lower().replace(" ", "")
+
+
+def _cc(p: dict) -> str:
+    return catalog.norm_cc(p.get("country")) if p.get("country") else ""
+
+
+def _site_entry(item, kind: str) -> dict | None:
+    """A channel entry -> a universe row, or None when it is just a name with no link."""
+    if isinstance(item, dict):
+        e = {universe._clean_key(k): v for k, v in item.items()}
+        e.setdefault("kind", kind)
+        return e
+    s = str(item or "").strip()
+    if re.match(r"^https?://", s) or re.match(r"^[a-z0-9-]+(\.[a-z0-9-]+)+(/.*)?$", s, re.I):
+        url = s if s.startswith("http") else "https://" + s
+        return {"company": "", "careers_url": url, "kind": kind}
+    return None
+
+
+def plan_tasks(cfg: dict, http, *, max_terms: int = 6, only: list[str] | None = None) -> tuple[list[tuple], dict]:
+    """[(report_name, callable -> rows)], plus report lines that need no fetch (by hand, not installed...)."""
     ch = cfg.get("channels") or {}
-    deny = {d.lower() for d in cfg.get("deny_sources") or []}
+    deny = {_key(d) for d in cfg.get("deny_sources") or []}
+    for d in cfg.get("deny_sources") or []:
+        if "." in str(d):
+            http.deny_hosts.add(universe.norm_domain(str(d)))
     terms = _terms(cfg, max_terms) or [""]
     places = _places(cfg) or [{}]
+    tasks: list[tuple] = []
+    fixed: dict[str, dict] = {}
+
+    only_keys = {_key(o) for o in only or []}
+
+    def want(*names: str) -> bool:
+        keys = {_key(n) for n in names if n}
+        return not (keys & deny) and (not only_keys or bool(keys & only_keys))
+
+    def note(name, status, text):
+        fixed[name] = {"found": 0, "kept": 0, "status": status, "note": text[:200]}
+
+    for group in BOARD_GROUPS:
+        for name in ch.get(group) or []:
+            if isinstance(name, dict):
+                e = _site_entry(name, "employer")
+                if e and want("site", e.get("company") or e.get("careers_url", "")):
+                    tasks.append((f"site:{e.get('company') or e.get('careers_url')}", _site_task(e, http, terms)))
+                continue
+            key = _key(name)
+            if not want(key):
+                continue
+            if key in GENERAL:
+                if not jobspy_boards.available():
+                    note(key, "not installed", "pip install python-jobspy to search this board")
+                    continue
+                tasks.append((key, _jobspy_task(key, terms, places)))
+            elif key in boards.BOARDS:
+                tasks.append((key, _board_task(key, http, terms, places)))
+            else:
+                e = _site_entry(name, "employer")
+                if e:
+                    tasks.append((f"site:{e['careers_url']}", _site_task(e, http, terms)))
+                else:
+                    note(str(name), "by hand", "no automatic reader for this one; check it yourself")
+
+    for group, kind in SITE_GROUPS.items():
+        for item in ch.get(group) or []:
+            e = _site_entry(item, kind)
+            if e is None:
+                note(str(item), "by hand", "add its web address to read it automatically")
+                continue
+            label = e.get("company") or e.get("employer") or e.get("name") or e.get("careers_url") or e.get("slug")
+            name = f"{e.get('ats') or 'site'}:{label}"
+            if not want(e.get("ats") or "site", str(label), name):
+                continue
+            tasks.append((name, _site_task(e, http, terms)))
+
+    for group in LINK_GROUPS:
+        for item in ch.get(group) or []:
+            if isinstance(item, dict) and (item.get("url") or item.get("careers_url")):
+                note(str(item.get("name") or item.get("employer") or item.get("url")), "by hand",
+                     str(item.get("url") or item.get("careers_url")))
+            elif item:
+                note(str(item), "by hand", "check this one yourself")
+
+    if cfg.get("employers_csv"):
+        for e in universe.load_csv(cfg["employers_csv"]):
+            if str(e.get("ats", "")).startswith("stale-"):
+                continue
+            label = e.get("company") or e.get("careers_url")
+            if not want(e.get("ats") or "site", str(label), f"{e.get('ats') or 'site'}:{label}"):
+                continue
+            tasks.append((f"{e.get('ats') or 'site'}:{label}", _site_task(e, http, terms)))
+
+    for item in cfg.get("by_hand") or []:
+        if isinstance(item, dict):
+            note(str(item.get("name")), "by hand", str(item.get("url") or ""))
+    return tasks, fixed
+
+
+def _jobspy_task(key, terms, places):
+    def run(out: list):
+        for p in places:
+            for t in terms:
+                out += jobspy_boards.search(key, t, p.get("center") or "", _cc(p) or None)
+    return run
+
+
+def _board_task(key, http, terms, places):
+    home = boards.BOARD_COUNTRY.get(key)
+    remote = key in boards.REMOTE_BOARDS
+
+    def run(out: list):
+        board_places = [{}] if remote else places
+        for p in board_places:
+            if home and _cc(p) and _cc(p) != home:
+                continue
+            for t in terms:
+                out += boards.fetch_board(key, http, t, p.get("center") or "", _cc(p))
+    return run
+
+
+def _site_task(entry, http, terms):
+    def run(out: list):
+        got, status, note = universe.pull_one(entry, http, "")
+        out += got
+        if status != "ok":
+            raise _Status(status, note)
+    return run
+
+
+class _Status(Exception):
+    def __init__(self, status: str, note: str):
+        super().__init__(note)
+        self.status, self.note = status, note
+
+
+def enrich(rows: list[dict], http, cap: int) -> int:
+    """Fill missing descriptions for up to cap rows. Returns how many were filled."""
+    n = 0
+    for r in rows:
+        if n >= cap:
+            break
+        if r.get("description") or r.get("ats") not in DETAIL_FAMILIES:
+            continue
+        if r.get("ats") == "site":
+            d = pages.detail(r["url"], http)
+            if d:
+                r["description"] = d.get("description") or ""
+                r["posted_at"] = r.get("posted_at") or (d.get("posted_at") or "")[:10] or None
+                r["location"] = r.get("location") or d.get("location") or ""
+        else:
+            r["description"] = ats_mod.details(r, http)
+        n += 1 if r.get("description") else 0
+    return n
+
+
+def run_all(cfg: dict, http, *, pasted_dir=None, max_terms: int = 6, only: list[str] | None = None,
+            progress=None, workers: int = 4, details_cap: int = 10) -> tuple[list[dict], dict]:
     window = int(cfg.get("window_days") or 30)
+    fams = cfg.get("families") or []
     report: dict[str, dict] = {}
     rows: list[dict] = []
 
-    def want(name: str) -> bool:
-        return name.lower() not in deny and (not only or name in only)
+    if pasted_dir is not None:  # pasted postings always count (L0)
+        got = pasted.load_dir(pasted_dir)
+        report["pasted"] = {"found": len(got), "kept": len(got), "status": "ok", "note": ""}
+        rows += got
 
-    def add(name: str, got: list[dict], filter_titles: bool = True):
-        r = report.setdefault(name, {"found": 0, "kept": 0, "status": "ok", "note": ""})
-        r["found"] += len(got)
-        for row in got:
-            if filter_titles and not title_ok(row["title"], cfg):
-                continue
-            if not fresh(row, window):
-                continue
-            rows.append(row)
-            r["kept"] += 1
+    tasks, fixed = plan_tasks(cfg, http, max_terms=max_terms, only=only)
 
-    def fail(name: str, status: str, note: str):
-        r = report.setdefault(name, {"found": 0, "kept": 0, "status": status, "note": ""})
-        r["status"], r["note"] = status, note[:200]
-
-    def tick(msg: str):
+    def do(task):
+        name, fn = task
         if progress:
-            progress(msg)
-
-    # pasted postings always count (L0)
-    if pasted_dir is not None:
-        add("pasted", pasted.load_dir(pasted_dir), filter_titles=False)
-
-    for name in ch.get("general_boards") or []:
-        key = str(name).lower().replace(" ", "")
-        if key not in GENERAL or not want(key):
-            continue
-        if not jobspy_boards.available():
-            fail(key, "not installed", "pip install python-jobspy to search this board")
-            continue
-        for p in places:
-            for t in terms:
-                tick(f"{key}: {t} {p.get('center') or ''}")
-                try:
-                    add(key, jobspy_boards.search(key, t, p.get("center") or "", p.get("country")))
-                except Exception as e:  # noqa: BLE001
-                    fail(key, "error", f"{type(e).__name__}: {e}")
-                    break
-
-    for group in ("government_banks", "remote_boards"):
-        for name in ch.get(group) or []:
-            key = str(name).lower().replace(" ", "")
-            if key not in boards.BOARDS or not want(key):
-                continue
-            board_places = places if key in boards.BOARD_COUNTRY else [{}]
-            for p in board_places:
-                if key in boards.BOARD_COUNTRY and p.get("country") and boards.BOARD_COUNTRY[key] != str(p.get("country")).upper()[:2].replace("UK", "GB"):
-                    continue
-                for t in terms:
-                    tick(f"{key}: {t} {p.get('center') or ''}")
-                    try:
-                        add(key, boards.fetch_board(key, http, t, p.get("center") or ""))
-                    except boards.NeedsKey as e:
-                        fail(key, "needs key", str(e))
-                        break
-                    except Blocked as e:
-                        fail(key, "blocked", str(e))
-                        break
-                    except CapReached as e:
-                        fail(key, "error", str(e))
-                        break
-                    except Exception as e:  # noqa: BLE001
-                        fail(key, "error", f"{type(e).__name__}: {e}")
-                        break
-                    if key in ("remoteok", "weworkremotely", "arbeitnow"):
-                        break  # these feeds ignore the term; one pull is enough
-
-    for site in ch.get("employer_sites") or []:
-        if not isinstance(site, dict):
-            continue
-        fam, slug = (site.get("ats") or "").lower(), site.get("slug") or ""
-        company = site.get("employer") or slug
-        if (not fam or not slug) and site.get("url"):
-            d = detect.detect(site["url"], http)
-            fam, slug = d["ats"], d["slug"]
-        name = f"{fam or 'site'}:{company}"
-        if fam not in ats_mod.FAMILIES or not want(fam):
-            fail(name, "error" if fam != "blocked" else "blocked",
-                 f"cannot read this careers site automatically ({fam or 'unknown'}); check it by hand or paste postings")
-            continue
-        tick(f"{fam}: {company}")
+            progress(name)
+        got: list[dict] = []
+        status, note = "ok", ""
         try:
-            add(name, ats_mod.board(fam, slug, company, http))
+            fn(got)
+        except _Status as e:
+            status, note = e.status, e.note
+        except boards.NeedsKey as e:
+            status, note = "needs key", str(e)
         except Blocked as e:
-            fail(name, "blocked", str(e))
+            status, note = "blocked", str(e)
+        except CapReached as e:
+            status, note = "error", str(e)
         except Exception as e:  # noqa: BLE001
-            fail(name, "error", f"{type(e).__name__}: {e}")
+            status, note = "error", f"{type(e).__name__}: {e}"
+        kept = [g for g in got if title_ok(g.get("title", ""), cfg) and fresh(g, window)]
+        if details_cap and kept:
+            try:
+                enrich(kept, http, details_cap)
+            except Exception:  # noqa: BLE001  (descriptions are a bonus)
+                pass
+        if got and status in ("blocked", "error"):
+            note = f"partial: {note}"
+        return name, got, kept, status, note
+
+    results = []
+    if tasks:
+        with cf.ThreadPoolExecutor(max_workers=max(1, workers)) as ex:
+            results = list(ex.map(do, tasks))
+
+    for name, got, kept, status, note in results:
+        r = report.setdefault(name, {"found": 0, "kept": 0, "status": status, "note": note[:200]})
+        r["found"] += len(got)
+        r["kept"] += len(kept)
+        rows += kept
+    report.update({k: v for k, v in fixed.items() if k not in report})
+    if fams:
+        families.attribute(rows, fams)
     return rows, report

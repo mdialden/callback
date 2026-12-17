@@ -21,28 +21,32 @@ from . import __version__, paths
 
 COMMANDS = {
     "init": "Create your me/ folder from the templates (never overwrites)",
-    "doctor": "Check what works on this computer: Python, YAML, Chrome, pdftotext, job boards",
+    "doctor": "Check what works on this computer: Python, YAML, PDF maker, job boards, keys, password manager",
     "status": "One table: where every application stands, what needs you, what is due",
-    "search": "Find openings from every channel in me/search.yaml",
+    "search": "Find openings from every channel in me/search.yaml (--broaden widens title families step by step)",
+    "sources": "List the job sources for your countries and the places to check by hand",
+    "employers": "Your employer list: build (find each one's job system), pull (read their openings), check",
+    "packs": "List the profession packs, or show one",
     "score": "Score the last search and pick the roles worth applying to",
-    "tailor": "Make a resume and cover letter for one role, checked and ATS-tested",
-    "ats": "Check a resume file for applicant-tracking-system problems",
+    "tailor": "Make a resume and cover letter for one role, checked against your record and ATS-tested",
+    "proof": "Make a one-page proof of work from your record (cleared rows only)",
+    "ats": "Check a resume file for applicant-tracking-system problems (--templates checks every template)",
     "answers": "Answer one screening question from your answer bank",
-    "track": "List, add or update tracker rows",
+    "track": "List, add, update, verify, sync, export or import tracker rows",
     "dashboard": "Write me/dashboard.html (open it in a browser)",
     "digest": "Write today's digest to me/digest/",
     "daily": "Today's loop: search, score, packs, digest, dashboard (never submits)",
-    "fill": "Open ready applications in tabs and fill them; you press Submit",
+    "fill": "Prepare applications: apply sheets, kits, or filled browser tabs; you press Submit",
     "inbox": "Read job email (read-only): confirmations, replies, login codes",
-    "notify": "Send today's digest to your own phone or email",
+    "notify": "Send today's digest to your own phone or email (--test, --status)",
     "schedule": "Run the daily loop on a timer; stop/start is the kill switch",
-    "outreach": "Drafts to hiring managers: list, approve, send approved ones (spaced, capped)",
-    "interview": "One-page interview sheet for a tracked role",
-    "replies": "Sort job email by what to do next",
-    "offer": "Compare offers from a YAML file",
-    "network": "Agencies, unions, events and people for your field",
+    "outreach": "Drafts to hiring managers: list, draft, edit, approve, send approved ones (spaced, capped)",
+    "interview": "Interview prep pack for a tracked role",
+    "replies": "Sort job email by what to do next, or draft a reply",
+    "offer": "Compare offers from a YAML file, or draft a counter",
+    "network": "Agencies, unions and events for your field, and the people you asked for referrals",
     "pace": "This week's target and progress",
-    "measure": "Reply rate by source, lane and tier",
+    "measure": "Reply rate by family, source, lane and tier",
 }
 
 
@@ -84,22 +88,40 @@ def cmd_init(a) -> int:
     return r.returncode
 
 
+KEY_ENVS = [("Adzuna (more boards)", ["ADZUNA_APP_ID", "ADZUNA_APP_KEY"]), ("Jooble (more boards)", ["JOOBLE_API_KEY"]),
+            ("USAJOBS (US federal)", ["USAJOBS_API_KEY", "USAJOBS_EMAIL"])]
+
+
 def cmd_doctor(a) -> int:
-    from .build import find_chrome
+    import os
+    from .build import find_chrome, pdf_engine
     from .sources import jobspy_boards
-    from . import yamlite
+    from .fill import vault
+    from . import notify
     try:
         import yaml  # noqa: F401
         y = "yes (PyYAML)"
     except ImportError:
         y = "built-in reader (fine; pip install pyyaml for odd files)"
+    eng = pdf_engine()
     rows = [
         ("Python", sys.version.split()[0], "ok" if sys.version_info >= (3, 9) else "needs 3.9 or newer"),
         ("me/ folder", str(paths.me_dir()), "ok" if paths.me_dir().is_dir() else "run: python3 -m callback init"),
         ("YAML", y, "ok"),
-        ("Chrome or Edge (PDFs, tab fill)", find_chrome() or "not found", "ok" if find_chrome() else "PDFs: print from the .html file instead"),
-        ("pdftotext (PDF read-back)", shutil.which("pdftotext") or "not found", "ok" if shutil.which("pdftotext") else "optional: install poppler"),
+        ("PDF maker", eng or "none", "ok" if eng else "pip install weasyprint, or install Chrome; else print the .html"),
+        ("Chrome or Edge (tab fill)", find_chrome() or "not found", "ok" if find_chrome() else "tab fill off; apply sheets still work"),
+        ("pdftotext (PDF read-back)", shutil.which("pdftotext") or "not found", "ok" if shutil.which("pdftotext") else "optional: install poppler or pip install pypdf"),
         ("python-jobspy (Indeed, LinkedIn...)", "yes" if jobspy_boards.available() else "not installed", "optional: pip install python-jobspy"),
+    ]
+    for label, envs in KEY_ENVS:
+        have = all(os.environ.get(e) for e in envs)
+        rows.append((label, "set" if have else "not set", "ok" if have else "optional free key: " + ", ".join(envs)))
+    pm = vault.available()
+    rows.append(("Password manager CLI", ", ".join(pm) or "none", "ok" if pm else "needed only for accounts (Block 9)"))
+    st = notify.setup_status()
+    ready = [c for c, v in st.items() if v == "ready"]
+    rows.append(("Alert channels", ", ".join(ready) or "none set", "ok" if ready else "optional: see playbooks/11-notify.md"))
+    rows += [
         ("Kill switch", "ON" if paths.is_killed() else "off", "python3 -m callback schedule start" if paths.is_killed() else "ok"),
         ("Computer", f"{platform.system()} {platform.release()}", "ok"),
     ]
@@ -112,6 +134,10 @@ def cmd_doctor(a) -> int:
 def _profile():
     from .profile import load
     return load()
+
+
+def _guided(prof) -> bool:
+    return prof.guidance == "step_by_step"
 
 
 def cmd_status(a) -> int:
@@ -141,18 +167,29 @@ def cmd_status(a) -> int:
     return 0
 
 
+def _countries(prof) -> list[str]:
+    from .sources.catalog import norm_cc
+    return [norm_cc(c) for c in ((prof.answers.get("places") or {}).get("countries") or []) if c]
+
+
+def _regions(prof) -> list[str]:
+    pl = prof.answers.get("places") or {}
+    return [str(r) for r in (pl.get("states_or_provinces") or pl.get("regions") or []) if r]
+
+
+def load_country_pack(cc: str) -> dict:
+    from .profile import load_pack
+    return load_pack({"GB": "uk"}.get(cc.upper(), cc.lower()), "countries")
+
+
 def search_config(prof) -> dict:
-    """me/search.yaml, with gaps filled from answers.yaml (titles from goal.target_work, places from places)."""
-    import re as _re
+    """me/search.yaml, with gaps filled from answers.yaml: title families from the person's own words plus their
+    profession pack, places from places, channels from the country catalog, and me/employers.csv when present."""
+    from .sources import catalog, families as F
     cfg = dict(prof.search or {})
     if not cfg.get("families"):
         tw = (prof.answers.get("goal") or {}).get("target_work") or []
-        items = tw if isinstance(tw, list) else [tw]
-        titles = []
-        for it in items:
-            it = _re.split(r",?\s*\b(?:ideally|preferably|especially|mainly)\b", str(it), flags=_re.I)[0]
-            titles += [t.strip(" .") for t in _re.split(r"\s*(?:,|/|\bor\b|\band\b)\s*", it) if t.strip(" .")]
-        cfg["families"] = [{"name": t, "titles": [t]} for t in titles]
+        cfg["families"] = F.families_from_words(tw, prof.pack())
     if not any((p or {}).get("label") or (p or {}).get("center") for p in cfg.get("places") or []):
         pl = prof.answers.get("places") or {}
         countries = pl.get("countries") or []
@@ -162,49 +199,181 @@ def search_config(prof) -> dict:
             cfg["remote"] = {"allowed": True, "countries": countries}
     ch = cfg.get("channels") or {}
     if not any(ch.get(k) for k in ("general_boards", "government_banks", "remote_boards", "employer_sites")):
-        # nothing chosen yet: a safe default set for the person's countries and modes
-        cc = {str(c).upper()[:2].replace("UK", "GB") for c in ((prof.answers.get("places") or {}).get("countries") or [])}
+        ccs = _countries(prof)
         modes = [str(m).lower() for m in ((prof.answers.get("places") or {}).get("modes") or [])]
-        ch = dict(ch)
-        ch["government_banks"] = [b for b, c in (("jobbank", "CA"), ("findajob", "GB"), ("usajobs", "US")) if c in cc]
-        ch["remote_boards"] = ["remotive", "remoteok", "weworkremotely"] if "remote" in modes else []
-        ch["general_boards"] = ["indeed"]
-        cfg["channels"] = ch
+        auto = catalog.channels_for(ccs, modes, regions=_regions(prof), fields=catalog.fields_for_packs(prof.pack_ids),
+                                    country_packs={cc: load_country_pack(cc) for cc in ccs})
+        merged = dict(ch)
+        for k, v in auto.items():
+            if not merged.get(k):
+                merged[k] = v
+        cfg["channels"] = merged
+    emp = paths.me("employers.csv")
+    if not cfg.get("employers_csv") and emp.is_file():
+        cfg["employers_csv"] = str(emp)
     return cfg
+
+
+def _report_table(report: dict) -> None:
+    main = {k: v for k, v in report.items() if v.get("status") != "by hand"}
+    hand = {k: v for k, v in report.items() if v.get("status") == "by hand"}
+    out("| Source | Status | Seen | Matched your titles | Note |\n|---|---|---|---|---|")
+    for name, r in main.items():
+        out(f"| {name} | {r.get('status')} | {r.get('found', 0)} | {r.get('kept', 0)} | {str(r.get('note', ''))[:70]} |")
+    if hand:
+        out("\nCheck these yourself (no public feed):")
+        for name, r in hand.items():
+            out(f"- {name}: {r.get('note', '')}")
 
 
 def cmd_search(a) -> int:
     if not need_me():
         return 1
     from . import http as H, dedupe
-    from .sources import run_all
+    from .sources import run_all, families as F
     prof = _profile()
     cfg = prof.search or {}
     if not (cfg.get("families") or (prof.answers.get("goal") or {}).get("target_work")):
         out("Your search has no job titles yet. Finish Block 2 and 3 of /onboard (or fill me/search.yaml families).")
         return 1
     cfg = search_config(prof)
-    http = H.Http(max_requests=a.max_requests)
+    http = H.for_person(paths.me_dir(), max_requests=a.max_requests)
     say = (lambda m: print("  " + m, file=sys.stderr)) if not a.quiet else None
-    rows, report = run_all(cfg, http, pasted_dir=paths.me("pasted"), max_terms=a.terms,
-                           only=a.only.split(",") if a.only else None, progress=say)
-    rows = dedupe.dedupe(rows)
+    only = a.only.split(",") if a.only else None
+
+    def run(c):
+        return run_all(c, http, pasted_dir=paths.me("pasted"), max_terms=a.terms, only=only, progress=say,
+                       workers=a.workers, details_cap=a.details)
+
     d = run_dir()
+    info = None
+    if a.broaden or a.tiers:
+        tiers = tuple(t.strip() for t in a.tiers.split(",") if t.strip()) if a.tiers else (
+            ("core",) if _guided(prof) else F.TIERS)
+        rows, info = F.broaden(cfg, run, min_kept=a.min_kept, tiers=tiers)
+        report = {k: v for rep in info["reports"].values() for k, v in rep.items()}
+        (d / "families.json").write_text(json.dumps(info["yields"], indent=1))
+    else:
+        cfg["families"] = [f for f in cfg.get("families") or [] if (f or {}).get("tier", "core") == "core"] or cfg.get("families") or []
+        rows, report = run(cfg)
+        F.attribute(rows, cfg.get("families") or [])
+    rows = dedupe.dedupe(rows)
     (d / "raw.json").write_text(json.dumps(rows, indent=1))
     (d / "sources.json").write_text(json.dumps(report, indent=1))
     out(f"Found {len(rows)} openings after removing duplicates. Saved to {d / 'raw.json'}.\n")
-    out("| Source | Status | Seen | Matched your titles | Note |\n|---|---|---|---|---|")
-    for name, r in report.items():
-        out(f"| {name} | {r.get('status')} | {r.get('found', 0)} | {r.get('kept', 0)} | {str(r.get('note', ''))[:70]} |")
+    _report_table(report)
+    if info:
+        out("\n" + F.yield_table(info))
+        if info.get("thin") and tuple(info.get("tiers_run") or ()) == ("core",):
+            out("Few roles from your own titles. To widen to related titles: python3 -m callback search --tiers core,near,wide")
     out("\nNext: python3 -m callback score")
     return 0
+
+
+def cmd_sources(a) -> int:
+    import os
+    from .sources import catalog, jobspy_boards
+    prof = _profile() if paths.me_dir().is_dir() else None
+    ccs = [catalog.norm_cc(c) for c in a.country.split(",")] if a.country else (_countries(prof) if prof else [])
+    fields = catalog.fields_for_packs(prof.pack_ids) if prof else []
+    out("| Source | Group | Fits your countries | Ready |\n|---|---|---|---|")
+    for name, s in catalog.SOURCES.items():
+        fits = "yes" if not ccs or any(catalog.source_fits(name, c) for c in ccs) else "no"
+        if s.get("via") == "jobspy":
+            ready = "yes" if jobspy_boards.available() else "pip install python-jobspy"
+        elif s.get("key"):
+            ready = "yes" if all(os.environ.get(k) for k in s["key"]) else "free key: " + ", ".join(s["key"])
+        else:
+            ready = "yes"
+        out(f"| {name} | {s['group']} | {fits} | {ready} |")
+    hand = catalog.by_hand(ccs or ["*"], fields, _regions(prof) if prof else [])
+    if hand:
+        out("\nCheck these yourself (no public feed):")
+        for h in hand:
+            out(f"- {h['name']}: {h['url']}")
+    if "US" in ccs:
+        out("\n" + catalog.NEOGOV_HINT)
+    return 0
+
+
+def cmd_employers(a) -> int:
+    if not need_me():
+        return 1
+    from . import http as H, dedupe
+    from .sources import universe
+    csv_path = Path(a.csv) if a.csv else paths.me("employers.csv")
+    if not csv_path.is_file():
+        out(f"No employer list at {csv_path}. Copy templates/employers.csv there and add one employer per line "
+            "(a name and a careers page is enough).")
+        return 1
+    rows = universe.load_csv(csv_path)
+    http = H.for_person(paths.me_dir(), max_requests=a.max_requests)
+    say = (lambda m: print("  " + m, file=sys.stderr))
+    if a.action == "build":
+        rows = universe.build(rows, http, do_probe=not a.no_probe, redetect=a.redetect, progress=say)
+        universe.write_csv(rows, csv_path)
+        out(md_table(rows, [("Employer", "company"), ("Job system", "ats"), ("Board", "slug"), ("Found by", "detected_from")]))
+        out(f"\nSaved {csv_path}. Next: python3 -m callback employers pull")
+        return 0
+    if a.action == "check":
+        rows = universe.validate(rows, http)
+        universe.write_csv(rows, csv_path)
+        stale = [r for r in rows if str(r.get("ats", "")).startswith("stale-")]
+        out(f"Checked {len(rows)} employers; {len(stale)} boards no longer answer: " + (", ".join(r.get("company", "") for r in stale) or "none"))
+        return 0
+    got, report = universe.pull(rows, http)
+    got = dedupe.dedupe(got)
+    d = run_dir()
+    raw = d / "raw.json"
+    prev = json.loads(raw.read_text()) if raw.is_file() else []
+    allrows = dedupe.dedupe(prev + got)
+    raw.write_text(json.dumps(allrows, indent=1))
+    out(f"Read {len(got)} openings from {len(rows)} employers; {len(allrows)} in today's results ({raw}).\n")
+    _report_table(report)
+    out("\nNext: python3 -m callback score")
+    return 0
+
+
+def cmd_packs(a) -> int:
+    from .profile import list_packs, load_pack
+    if a.action == "show" and a.id:
+        pk = load_pack(a.id)
+        if not pk:
+            out(f"No pack '{a.id}'. See them with: python3 -m callback packs")
+            return 1
+        fams = [f.get("name") for f in pk.get("title_families") or [] if isinstance(f, dict)]
+        out(f"{pk.get('name') or a.id} ({a.id})")
+        out(f"- Title families: {', '.join(str(f) for f in fams) or '-'}")
+        out(f"- Licences: {', '.join(str(l.get('name') if isinstance(l, dict) else l) for l in pk.get('licences') or []) or '-'}")
+        out(f"- Screening questions: {len(pk.get('screening_questions') or [])}")
+        return 0
+    rows = []
+    for pid in list_packs():
+        pk = load_pack(pid)
+        rows.append({"id": pid, "name": pk.get("name") or pid, "covers": pk.get("covers") or ""})
+    out(md_table(rows, [("Pack", "id"), ("Name", "name"), ("Covers", "covers")]))
+    out("\nPut one id or a list in me/answers.yaml field.pack.")
+    return 0
+
+
+def _prior_picks(skip: Path | None = None) -> list[dict]:
+    base = paths.me("runs")
+    picks: list[dict] = []
+    for f in sorted(base.glob("*/selected.json")) if base.is_dir() else []:
+        if skip and f.parent == skip:
+            continue
+        try:
+            picks += [p for p in json.loads(f.read_text()) if isinstance(p, dict)]
+        except (ValueError, OSError):
+            continue
+    return picks
 
 
 def cmd_score(a) -> int:
     if not need_me():
         return 1
-    from .score import effective_policy, score_all
-    from .select import select
+    from .score import score_all
+    from .select import select_jobs
     from .tracker import open_tracker
     prof = _profile()
     src = Path(a.file) if a.file else latest("raw.json")
@@ -212,25 +381,26 @@ def cmd_score(a) -> int:
         out("No search results yet. Run: python3 -m callback search")
         return 1
     jobs = json.loads(src.read_text())
-    pol = effective_policy(prof.policy, prof.search, prof.answers, prof.skills())
+    pol = prof.scoring_policy()
     kept, dropped = score_all(jobs, pol)
     tr = open_tracker(prof.answers.get("tracker"))
-    picked = select(kept, pol, tr.rows())
     d = src.parent
+    picked, rejected = select_jobs(kept, pol, tr.rows(), prior_picks=_prior_picks(skip=d), limit=a.limit)
     (d / "scored.json").write_text(json.dumps(kept, indent=1))
     (d / "dropped.json").write_text(json.dumps(dropped, indent=1))
-    (d / "selected.json").write_text(json.dumps(picked, indent=1))
+    (d / "rejected.json").write_text(json.dumps(rejected, indent=1))
     added = tr.add(picked) if not a.no_track else []
     ids = {r["dedupe_key"]: r["id"] for r in tr.rows()}
     for p in picked:
         p["id"] = ids.get(p.get("dedupe_key"), "")
     (d / "selected.json").write_text(json.dumps(picked, indent=1))
     out(f"Scored {len(kept)}, dropped {len(dropped)} (deal breakers, blocklist, off-area or under your pay floor). "
-        f"Picked {len(picked)}; {len(added)} new in the tracker.\n")
-    out(md_table(picked, [("#", "id"), ("Fit", "fit_score"), ("Employer", "company"), ("Role", "title"),
+        f"Picked {len(picked)}; {len(added)} new in the tracker; {len(rejected)} passed over (see rejected.json).\n")
+    out(md_table(picked, [("#", "id"), ("Fit", "fit_score"), ("Tier", "tier"), ("Employer", "company"), ("Role", "title"),
                           ("Place", "location"), ("Pay", "pay"), ("Posted", "posted_at"), ("Why", "fit_reasons")]))
-    if a.show_dropped and dropped:
+    if a.show_dropped and (dropped or rejected):
         out("\nDropped:\n" + md_table(dropped[:30], [("Employer", "company"), ("Role", "title"), ("Why", "fit_reasons")]))
+        out("\nPassed over:\n" + md_table(rejected[:30], [("Employer", "company"), ("Role", "title"), ("Why", "reject_reason")]))
     out("\nNext: python3 -m callback tailor <#>   (one role at a time)")
     return 0
 
@@ -241,7 +411,7 @@ def _find_job(rid: str) -> dict | None:
     row = open_tracker(prof.answers.get("tracker")).get(rid)
     if not row:
         return None
-    job = {"id": row["id"], "company": row["company"], "title": row["title"], "url": row["url"],
+    job = {**row, "id": row["id"], "company": row["company"], "title": row["title"], "url": row["url"],
            "apply_url": row.get("apply_route"), "ats": row.get("ats"), "dedupe_key": row.get("dedupe_key"),
            "country": row.get("country"), "description": ""}
     for f in sorted(paths.me("runs").glob("*/selected.json"), reverse=True) if paths.me("runs").is_dir() else []:
@@ -261,7 +431,6 @@ def cmd_tailor(a) -> int:
     if not need_me():
         return 1
     from .build import tailor
-    from .tools import load_pack
     from .tracker import open_tracker
     prof = _profile()
     if not prof.record.jobs and not prof.record.titles_held:
@@ -277,34 +446,63 @@ def cmd_tailor(a) -> int:
         out("No posting text for this role. Paste it into a file and run: python3 -m callback tailor "
             f"{a.id} --posting <file>")
         return 1
-    field = (prof.answers.get("field") or {}).get("pack") or (prof.answers.get("goal") or {}).get("field_pack")
-    pack = load_pack(field) if field else {}
-    kw = list((pack.get("keyword_weights") or {}).keys())
+    kw = list((prof.pack().get("keyword_weights") or {}).keys())
     res = tailor(prof, job, paths.me("packs", a.id), research_line=a.research or "", pack_keywords=kw,
-                 make_pdf=not a.no_pdf)
+                 make_pdf=not a.no_pdf, style=a.style, max_pages=a.pages)
     tr = open_tracker(prof.answers.get("tracker"))
+    kws = res.get("keywords") if isinstance(res.get("keywords"), dict) else {}
     tr.update(a.id, status="ready" if res["ready"] else "packed", ats_score=res.get("ats_score") or "",
               resume_file=res["files"].get("resume", ""), cover_file=res["files"].get("cover", ""),
-              keyword_coverage=(res.get("keywords") or {}).get("coverage", "") if isinstance(res.get("keywords"), dict) else "")
+              keyword_coverage=kws.get("coverage", ""))
     d = res["dir"]
     out(f"Pack for #{a.id}: {job['title']} at {job['company']} -> {d}")
+    out(f"- Template: {res.get('style')}, {res.get('pages') or '?'} page(s) of {res.get('max_pages')}. Headline: {res.get('headline')}")
     out(f"- Claims check: {'all lines trace to your record' if not res['claims_errors'] else str(res['claims_errors']) + ' problem(s), see claims.md'}")
     out(f"- ATS check: {'PASS' if res['ats_pass'] else 'FAIL'} (structure {res.get('ats_score')}/100), see ats.txt")
     out(f"- PDF: {'made' if res['pdf'] else 'not made: ' + res['pdf_note']}")
-    out(f"- Cover letter: {res['cover_words']} words (cover.md)")
+    out(f"- Cover letter: {res['cover_words']} words (cover.md; cover.txt for paste-in boxes)")
+    if kws.get("surface"):
+        out(f"- In your record, can be added: {', '.join(kws['surface'][:12])}")
+    if kws.get("never_add"):
+        out(f"- Not in your record, never added: {', '.join(kws['never_add'][:12])}")
+    for w in (res.get("cover_warnings") or []) + (res.get("headline_warnings") or []):
+        out(f"- Note: {w}")
     out("Ready to send." if res["ready"] else "Not ready: fix what claims.md or ats.txt shows, then run tailor again.")
     return 0 if res["ready"] else 2
 
 
+def cmd_proof(a) -> int:
+    if not need_me():
+        return 1
+    from .build import proof_page
+    prof = _profile()
+    res = proof_page(prof, paths.me("proof"), make_pdf=not a.no_pdf)
+    out(f"Proof of work: {res.get('html')}")
+    out(f"- PDF: {'made' if res.get('pdf') else 'not made: ' + str(res.get('pdf_note') or 'skipped')}")
+    if res.get("score") is not None:
+        out(f"- ATS structure: {res.get('score')}/100")
+    if res.get("note"):
+        out(f"- {res['note']}")
+    return 0
+
+
 def cmd_ats(a) -> int:
     from .ats import main
-    return main([a.file] + (["--template"] if a.template else []))
+    argv = list(a.rest or [])
+    if "--guidance" not in argv and paths.me_dir().is_dir():
+        try:
+            argv += ["--guidance", _profile().guidance]
+        except Exception:  # noqa: BLE001
+            pass
+    return main(argv)
 
 
 def cmd_answers(a) -> int:
     from .answers import answer
     prof = _profile()
-    r = answer(a.question, prof.answers, {"country": a.country}, a.kind, a.options.split("|") if a.options else None)
+    ctx = {k: v for k, v in {"country": a.country, "lane": a.lane, "company": a.company, "pay": a.pay,
+                              "referrer": a.referrer, "region": a.region}.items() if v}
+    r = answer(a.question, prof.answers, ctx, a.kind, a.options.split("|") if a.options else None, pack=prof.pack())
     out(json.dumps(r, indent=1, default=str))
     return 0
 
@@ -312,23 +510,62 @@ def cmd_answers(a) -> int:
 def cmd_track(a) -> int:
     if not need_me():
         return 1
-    from .tracker import open_tracker
+    from . import tracker as T
     prof = _profile()
-    tr = open_tracker(prof.answers.get("tracker"))
+    kind = prof.answers.get("tracker")
+    tr = T.open_tracker(kind)
+    if getattr(tr, "note", ""):
+        out(tr.note)
     if a.action == "list":
         rows = tr.rows()
         if a.status:
-            rows = [r for r in rows if r.get("status") == a.status]
+            rows = [r for r in rows if r.get("status") == T.normalize_status(a.status)]
         out(md_table(rows, [("#", "id"), ("Employer", "company"), ("Role", "title"), ("Fit", "fit_score"),
                             ("Status", "status"), ("Proof", "evidence_ref")]) if rows else "No rows yet.")
         return 0
     if a.action == "add":
+        if not (a.company and a.title):
+            out("Give at least --company and --title.")
+            return 1
         added = tr.add([{"company": a.company, "title": a.title, "url": a.url or "", "source": a.source or "manual"}])
         out(f"Added #{added[0]['id']}." if added else "Already tracked.")
         return 0
-    changes = dict(kv.split("=", 1) for kv in a.set or [])
+    if a.action == "sync":
+        out(T.sync(tr, kind, prof.answers.get("tracker_settings") or {}))
+        return 0
+    if a.action == "export":
+        dest = Path(a.id) if a.id else paths.me("tracker.json")
+        T.export_json(tr.rows(), tr.events(), dest)
+        out(f"Wrote {dest}.")
+        return 0
+    if a.action == "import":
+        if not a.id:
+            out("Which file? python3 -m callback track import <file.json>")
+            return 1
+        rows, _ = T.import_json(Path(a.id))
+        st = tr.import_rows(rows)
+        out(f"Imported: {st.get('inserted', 0)} added, {st.get('updated', 0)} updated. Rows marked verified without proof "
+            "came in as submitted, not verified.")
+        return 0
+    if not a.id:
+        out(f"Which row? python3 -m callback track {a.action} <#>")
+        return 1
     try:
-        r = tr.update(a.id, **changes)
+        if a.action == "verify":
+            if not a.proof:
+                out("Give the proof: --proof \"email 2026-12-15: Application received\"")
+                return 1
+            r = tr.mark_verified(a.id, a.proof, a.kind or "email")
+        else:
+            changes = dict(kv.split("=", 1) for kv in a.set or [])
+            if a.status:
+                changes.setdefault("status", a.status)
+            if T.normalize_status(changes.get("status", "")) == "submitted":
+                row = tr.get(a.id) or {}
+                recent = [r for r in T.company_recent(tr.rows(), row.get("company", "")) if r.get("id") != a.id]
+                if len(recent) >= 2:
+                    out(f"Note: {len(recent)} other applications to {row.get('company')} in the last 30 days (the rule is 2 at most).")
+            r = tr.update(a.id, **changes)
     except (KeyError, ValueError) as e:
         out(str(e).strip("'"))
         return 1
@@ -342,7 +579,8 @@ def cmd_dashboard(a) -> int:
     from . import dashboard
     from .tracker import open_tracker
     prof = _profile()
-    p = dashboard.write(open_tracker(prof.answers.get("tracker")).rows(), dashboard.latest_matches(), prof.name)
+    p = dashboard.write(open_tracker(prof.answers.get("tracker")).rows(), dashboard.latest_matches(), prof.name,
+                        **dashboard.settings_from(prof.answers, prof.policy))
     out(f"Dashboard: {p}")
     if a.open:
         subprocess.run(["open" if platform.system() == "Darwin" else "xdg-open", str(p)], capture_output=True)
@@ -355,7 +593,9 @@ def cmd_digest(a) -> int:
     from . import notify, dashboard
     from .tracker import open_tracker
     prof = _profile()
-    text = notify.digest(open_tracker(prof.answers.get("tracker")).rows(), dashboard.latest_matches())
+    fd = int((prof.answers.get("preferences") or {}).get("follow_up_days") or 7)
+    text = notify.digest(open_tracker(prof.answers.get("tracker")).rows(), dashboard.latest_matches(),
+                         follow_days=fd, guidance=prof.guidance)
     p = notify.write_digest(text)
     out(text if a.print else f"Digest: {p}")
     return 0
@@ -369,7 +609,8 @@ def cmd_daily(a) -> int:
         return 1
     steps = [("search", cmd_search), ("score", cmd_score)]
     ns = argparse.Namespace(max_requests=a.max_requests, terms=a.terms, only=None, quiet=a.scheduled, file=None,
-                            no_track=False, show_dropped=False)
+                            no_track=False, show_dropped=False, broaden=False, tiers=None, min_kept=15, workers=4,
+                            details=10, limit=None)
     for name, fn in steps:
         out(f"\n## {name}\n")
         if fn(ns) != 0:
@@ -380,81 +621,80 @@ def cmd_daily(a) -> int:
         for j in (json.loads(sel.read_text()) if sel else [])[: a.packs]:
             if j.get("id"):
                 out(f"\n## tailor #{j['id']}\n")
-                cmd_tailor(argparse.Namespace(id=j["id"], posting=None, research=None, no_pdf=False))
+                cmd_tailor(argparse.Namespace(id=j["id"], posting=None, research=None, no_pdf=False, style=None, pages=None))
     cmd_digest(argparse.Namespace(print=False))
     cmd_dashboard(argparse.Namespace(open=False))
     if a.scheduled:
         from . import notify
         prof = _profile()
-        ch = (prof.answers.get("preferences") or {}).get("alert_channels") or []
         sel = latest("selected.json")
         n = len(json.loads(sel.read_text())) if sel else 0
-        notify.send("Callback: today's matches", f"{n} new matches. Open me/dashboard.html.", ch if isinstance(ch, list) else [ch])
+        notify.send("Callback: today's matches", f"{n} new matches. Open me/dashboard.html.", notify.channels_from(prof.answers),
+                    quiet=(prof.answers.get("preferences") or {}).get("quiet_hours"))
     return 0
 
 
 def cmd_fill(a) -> int:
+    from .schedule import is_scheduled
+    if is_scheduled():
+        out("Refused: filling forms never runs on a timer. Run /fill yourself.")
+        return 1
     if not need_me():
         return 1
-    from . import fill
-    from .tracker import open_tracker
-    prof = _profile()
-    if not prof.permission("L4") and not a.yes:
-        out("Tab filling is level L4 and you have not turned it on (Block 8). Use the apply sheet instead, or rerun with --yes "
-            "after saying yes to L4.")
-        return 1
-    tr = open_tracker(prof.answers.get("tracker"))
-    ids = a.ids or [r["id"] for r in tr.rows() if r.get("status") == "ready"]
-    items = []
-    for i in ids[: a.max]:
-        r = tr.get(i)
-        if not r:
-            continue
-        pk = paths.me("packs", i)
-        files = {"resume": str(pk / r["resume_file"]) if r.get("resume_file") else str(pk / "resume.pdf"),
-                 "cover": str(pk / r["cover_file"]) if r.get("cover_file") else str(pk / "cover.pdf")}
-        items.append({**r, "apply_url": r.get("apply_route") or r.get("url"), "files": files})
-    if not items:
-        out("Nothing ready to fill. Make packs first: python3 -m callback tailor <#>")
-        return 0
-    results = fill.run_fill(prof.answers, items, headless=a.headless)
-    for r in results:
-        status = {"Just Submit": "ready", "Needs you": "needs_you", "Blocked": "blocked"}[r["verdict"]]
-        tr.update(r["id"], status=status, needs_you="; ".join(r["reasons"]))
-    out(fill.table(results))
-    out("\nCallback never presses Submit. Check each tab, then press it yourself. Then: python3 -m callback track update <#> --set status=submitted")
-    return 0
+    from .fill.cli import main as fill_main
+    return fill_main(a, out=out)
 
 
 def cmd_inbox(a) -> int:
     if not need_me():
         return 1
-    from . import inbox
+    from . import inbox, notify
     from .tracker import open_tracker
     prof = _profile()
+    prefs = prof.answers.get("preferences") or {}
+    source = a.source or prefs.get("inbox_source") or "files"
     try:
-        msgs = (inbox.from_imap(a.days) if a.source == "imap" else inbox.from_gmail(a.days) if a.source == "gmail"
+        msgs = (inbox.from_imap(a.days, folder=a.folder) if source == "imap" else
+                inbox.from_gmail(a.days, query=a.query or "") if source == "gmail"
                 else inbox.from_eml_dir(Path(a.dir) if a.dir else paths.me("inbox")))
     except RuntimeError as e:
         out(str(e))
         return 1
-    res = inbox.sync(msgs, open_tracker(prof.answers.get("tracker")))
+    if a.action == "codes":
+        codes = inbox.recent_codes(msgs, a.minutes, a.sender or "")
+        out(md_table(codes, [("Code", "code"), ("From", "from"), ("Subject", "subject"), ("Date", "date")]) if codes
+            else f"No login codes in the last {a.minutes} minutes.")
+        return 0
+    follow = a.follow_days or int(prefs.get("follow_up_days") or 7)
+    res = inbox.sync(msgs, open_tracker(prof.answers.get("tracker")), follow_days=follow)
     if not res:
         out("No job email found.")
         return 0
-    out(md_table(res, [("Kind", "kind"), ("Employer", "company"), ("Subject", "subject"), ("Date", "date"), ("Code", "code")]))
+    out(md_table(res, [("Kind", "kind"), ("Employer", "company"), ("Subject", "subject"), ("Date", "date"),
+                       ("Match", "match"), ("Do next", "action"), ("Code", "code")]))
+    ch = notify.channels_from(prof.answers)
+    if ch:
+        notify.alert_replies(res, ch, quiet=prefs.get("quiet_hours"))
     return 0
 
 
 def cmd_notify(a) -> int:
     from . import notify
+    if a.status:
+        st = notify.setup_status()
+        out("| Channel | Setup |\n|---|---|\n" + "\n".join(f"| {c} | {v} |" for c, v in st.items()))
+        return 0
     prof = _profile()
+    ch = a.channel or notify.channels_from(prof.answers)
+    if a.test:
+        out(json.dumps(notify.send_test(ch)))
+        return 0
     p = latest_digest()
     if not p:
         out("No digest yet. Run: python3 -m callback digest")
         return 1
-    ch = a.channel or (prof.answers.get("preferences") or {}).get("alert_channels") or []
-    out(json.dumps(notify.send("Callback digest", p.read_text(), ch if isinstance(ch, list) else [ch])))
+    out(json.dumps(notify.send("Callback digest", p.read_text(), ch,
+                               quiet=(prof.answers.get("preferences") or {}).get("quiet_hours"))))
     return 0
 
 
@@ -464,10 +704,21 @@ def latest_digest() -> Path | None:
     return f[-1] if f else None
 
 
+def _hm(s: str | None) -> tuple[int, int] | None:
+    if not s:
+        return None
+    h, _, m = s.partition(":")
+    return int(h), int(m or 0)
+
+
 def cmd_schedule(a) -> int:
     from . import schedule
+    evening, outreach_at = _hm(a.evening), _hm(a.outreach)
     if a.action == "plan":
-        p = schedule.plan(a.hour, a.minute)
+        p = schedule.plan(a.hour, a.minute, evening, outreach_at, kind=a.kind)
+        guidance = _profile().guidance if paths.me_dir().is_dir() else "some_help"
+        out(schedule.explain(p, guidance))
+        out("")
         out(f"{p['os']}: {p['kind']}" + (f" at {p['path']}" if p.get("path") else ""))
         out(p["content"])
         return 0
@@ -476,10 +727,16 @@ def cmd_schedule(a) -> int:
         if not prof.permission("L5") and not a.yes:
             out("Running on a timer is level L5 and is off (Block 8). Say yes to L5 first, then rerun with --yes.")
             return 1
-        out(schedule.install(a.hour, a.minute))
+        out(schedule.install(a.hour, a.minute, evening, outreach_at, kind=a.kind))
+        return 0
+    if a.action == "status":
+        s = schedule.status(a.kind)
+        out(f"{s['kind']}: installed {', '.join(s['installed']) or 'nothing'}; kill switch {'ON' if s['kill_switch'] else 'off'}; log {s['log']}")
+        for line in s["last"]:
+            out(line)
         return 0
     if a.action == "remove":
-        out(schedule.remove())
+        out(schedule.remove(a.kind))
         return 0
     out(schedule.stop() if a.action == "stop" else schedule.start())
     return 0
@@ -490,12 +747,31 @@ def cmd_outreach(a) -> int:
     prof = _profile()
     if a.action == "list":
         items = outreach.load()
-        out(md_table(items, [("#", "id"), ("To", "to"), ("Channel", "channel"), ("Subject", "subject"), ("Status", "status")])
-            if items else "No drafts yet.")
+        out(md_table(items, [("#", "id"), ("To", "to"), ("Channel", "channel"), ("Kind", "kind"), ("Subject", "subject"),
+                             ("Status", "status")]) if items else "No drafts yet.")
     elif a.action == "draft":
-        it = outreach.add_draft(a.to, a.subject, Path(a.body).read_text() if a.body and Path(a.body).is_file() else (a.body or ""),
-                                a.channel, a.job or "")
+        if not a.to:
+            out("Who to? --to <address>")
+            return 1
+        body = Path(a.body).read_text() if a.body and Path(a.body).is_file() else (a.body or "")
+        it = outreach.add_draft(a.to, a.subject, body, a.channel, a.job or "", kind=a.kind)
         out(f"Draft #{it['id']} saved. It sends only after: python3 -m callback outreach approve {it['id']}")
+    elif a.action == "edit":
+        if not a.ids:
+            out("Which draft? python3 -m callback outreach edit <#> --body <file or text>")
+            return 1
+        ch = {}
+        if a.body is not None:
+            ch["body"] = Path(a.body).read_text() if Path(a.body).is_file() else a.body
+        if a.subject:
+            ch["subject"] = a.subject
+        it = outreach.edit(a.ids[0], **ch)
+        out(f"#{it['id']} is now {it['status']}." + (" Approve it again to send." if it["status"] == "draft" else ""))
+    elif a.action == "drop":
+        out(f"Dropped: {', '.join(i['id'] for i in outreach.drop(a.ids)) or 'none'}")
+    elif a.action == "summary":
+        s = outreach.summary()
+        out(", ".join(f"{v} {k}" for k, v in s.items()) or "No drafts yet.")
     elif a.action == "approve":
         out(f"Approved: {', '.join(i['id'] for i in outreach.approve(a.ids)) or 'none (only drafts can be approved)'}")
     else:
@@ -505,15 +781,13 @@ def cmd_outreach(a) -> int:
 
 
 def cmd_interview(a) -> int:
-    from .tools import interview_sheet, load_pack
+    from .tools import interview_pack
     prof = _profile()
     job = _find_job(a.id)
     if not job:
         out(f"No tracker row #{a.id}.")
         return 1
-    field = (prof.answers.get("field") or {}).get("pack")
-    topics = (load_pack(field).get("interview_topics") or []) if field else []
-    text = interview_sheet(prof, job, [t if isinstance(t, str) else str(t) for t in topics])
+    text = interview_pack(prof, job, prof.pack(), fmt=a.format or "")
     p = paths.me("packs", a.id, "interview.md")
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(text)
@@ -522,28 +796,76 @@ def cmd_interview(a) -> int:
 
 
 def cmd_replies(a) -> int:
+    if a.action == "draft":
+        from .tools import reply_scaffold
+        from .tracker import open_tracker
+        prof = _profile()
+        row = open_tracker(prof.answers.get("tracker")).get(a.id or "") if a.id else {}
+        if a.id and not row:
+            out(f"No tracker row #{a.id}.")
+            return 1
+        out(reply_scaffold(a.kind, row or {}, prof.answers))
+        return 0
     from . import inbox
-    from .tools import sort_replies
     msgs = inbox.from_eml_dir(Path(a.dir) if a.dir else paths.me("inbox"))
-    rows = sort_replies(msgs)
+    rows = inbox.sort_replies(msgs)
     out(md_table(rows, [("Kind", "kind"), ("From", "from"), ("Subject", "subject"), ("Do next", "action")]) if rows else "No replies found.")
     return 0
 
 
 def cmd_offer(a) -> int:
     from . import yamlite
-    from .tools import offer_compare
+    from .tools import offer_compare, counter_scaffold, _num
     data = yamlite.load_file(Path(a.file))
-    table, _ = offer_compare(data.get("offers") or [], float(data.get("hours_per_week") or 40))
+    offers = data.get("offers") or []
+    answers = _profile().answers if paths.me_dir().is_dir() else {}
+    floor = _num((answers.get("pay") or {}).get("floor")) or None
+    hours = float(data.get("hours_per_week") or 40)
+    for o in offers:
+        o.setdefault("hours_per_week", hours)
+    table, _ = offer_compare(offers, hours, floor=floor)
     out(table)
+    if a.counter:
+        mine = next((o for o in offers if str(o.get("name", "")).lower() == a.counter.lower()), None)
+        if not mine:
+            out(f"\nNo offer named {a.counter} in {a.file}.")
+            return 1
+        out("\n" + counter_scaffold(mine, answers, [o for o in offers if o is not mine], a.ask))
     return 0
 
 
 def cmd_network(a) -> int:
-    from .tools import load_pack, network_list
+    from .tools import NetworkTracker, network_list, referral_ask_scaffold
     prof = _profile()
-    field = (prof.answers.get("field") or {}).get("pack")
-    out(network_list(prof, load_pack(field) if field else {}))
+    nt = NetworkTracker()
+    try:
+        if a.action == "add":
+            if not a.name:
+                out("Who? python3 -m callback network add \"<name>\" --ask referral")
+                return 1
+            r = nt.add(a.name, a.ask, a.company or "", a.relationship or "", a.role_id or "")
+            out(f"Added #{r['id']} {r['name']} ({r['ask_kind']}).")
+        elif a.action == "update":
+            r = nt.update(a.name, status=a.status) if a.status else None
+            out(f"#{r['id']} {r['name']}: {r['status']}" if r else "Give --status.")
+        elif a.action == "due":
+            due = nt.due()
+            out(md_table(due, [("#", "id"), ("Name", "name"), ("Company", "company"), ("Asked", "asked_at")]) if due
+                else "Nobody to nudge today.")
+        elif a.action == "draft":
+            person = next((r for r in nt.rows() if r["id"] == str(a.name)), None)
+            if not person:
+                out(f"No network row #{a.name}.")
+                return 1
+            from .tracker import open_tracker
+            row = open_tracker(prof.answers.get("tracker")).get(person.get("role_id") or "") if person.get("role_id") else None
+            out(referral_ask_scaffold(person, row, prof.answers))
+        else:
+            out(network_list(prof, prof.pack()))
+            out("\n" + nt.summary())
+    except (KeyError, ValueError) as e:
+        out(str(e).strip("'"))
+        return 1
     return 0
 
 
@@ -560,82 +882,145 @@ def cmd_measure(a) -> int:
     from .tracker import open_tracker
     prof = _profile()
     m = prof.policy.get("measure") or {}
-    out(measure(open_tracker(prof.answers.get("tracker")).rows(), mature_days=int(m.get("mature_business_days") or 10),
+    tr = open_tracker(prof.answers.get("tracker"))
+    out(measure(tr.rows(), tr.events(), mature_days=int(m.get("mature_business_days") or 10),
                 min_n=int(m.get("min_n_to_steer") or 20)))
     return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="callback", description="Callback job search. Commands:\n" +
-                                 "\n".join(f"  {k:<10} {v}" for k, v in COMMANDS.items()),
+                                 "\n".join(f"  {k:<10} {v}" for k, v in COMMANDS.items()) +
+                                 "\n\nEach command has its own help: python3 -m callback <command> --help",
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--version", action="version", version=f"callback {__version__}")
     sub = ap.add_subparsers(dest="cmd")
     for name in COMMANDS:
-        sub.add_parser(name, help=COMMANDS[name])
+        sub.add_parser(name, help=COMMANDS[name], description=COMMANDS[name])
     p = sub.choices
-    p["search"].add_argument("--max-requests", type=int, default=150)
-    p["search"].add_argument("--terms", type=int, default=4)
-    p["search"].add_argument("--only", help="comma list of sources")
-    p["search"].add_argument("--quiet", action="store_true")
-    p["score"].add_argument("--file")
+    s = p["search"]
+    s.add_argument("--max-requests", type=int, default=150, help="stop after this many web requests")
+    s.add_argument("--terms", type=int, default=4, help="search terms per board")
+    s.add_argument("--only", help="comma list of sources to run")
+    s.add_argument("--quiet", action="store_true")
+    s.add_argument("--broaden", action="store_true", help="widen title families one tier at a time until enough roles")
+    s.add_argument("--tiers", help="tiers to run: core,near,wide (implies --broaden)")
+    s.add_argument("--min-kept", type=int, default=15, help="roles wanted before widening stops")
+    s.add_argument("--workers", type=int, default=4, help="sources read at the same time")
+    s.add_argument("--details", type=int, default=10, help="full descriptions fetched per source (0 is fastest)")
+    p["sources"].add_argument("--country", help="comma list of country codes (default: your places.countries)")
+    e = p["employers"]
+    e.add_argument("action", choices=["build", "pull", "check"], nargs="?", default="build")
+    e.add_argument("--csv", help="employer list (default me/employers.csv)")
+    e.add_argument("--no-probe", action="store_true", help="do not guess board names on public job APIs")
+    e.add_argument("--redetect", action="store_true", help="detect the job system again for every row")
+    e.add_argument("--max-requests", type=int, default=300)
+    p["packs"].add_argument("action", choices=["list", "show"], nargs="?", default="list")
+    p["packs"].add_argument("id", nargs="?")
+    p["score"].add_argument("--file", help="a raw.json other than the latest")
     p["score"].add_argument("--no-track", action="store_true")
     p["score"].add_argument("--show-dropped", action="store_true")
-    p["tailor"].add_argument("id")
-    p["tailor"].add_argument("--posting", help="file with the posting text")
-    p["tailor"].add_argument("--research", help="one cited line about the employer")
-    p["tailor"].add_argument("--no-pdf", action="store_true")
-    p["ats"].add_argument("file")
-    p["ats"].add_argument("--template", action="store_true")
-    p["answers"].add_argument("question")
-    p["answers"].add_argument("--kind", default="text")
-    p["answers"].add_argument("--options", help="options separated by |")
-    p["answers"].add_argument("--country")
-    p["track"].add_argument("action", choices=["list", "add", "update"], nargs="?", default="list")
-    p["track"].add_argument("id", nargs="?")
-    p["track"].add_argument("--status")
-    p["track"].add_argument("--company")
-    p["track"].add_argument("--title")
-    p["track"].add_argument("--url")
-    p["track"].add_argument("--source")
-    p["track"].add_argument("--set", nargs="*", help="field=value pairs")
+    p["score"].add_argument("--limit", type=int, help="pick at most N this run")
+    t = p["tailor"]
+    t.add_argument("id")
+    t.add_argument("--posting", help="file with the posting text")
+    t.add_argument("--research", help="one cited line about the employer")
+    t.add_argument("--no-pdf", action="store_true")
+    t.add_argument("--style", choices=["classic", "modern", "compact"])
+    t.add_argument("--pages", type=int, help="most pages allowed (default from answers.yaml, else 1)")
+    p["proof"].add_argument("--no-pdf", action="store_true")
+    p["ats"].add_argument("rest", nargs="*", help="file and options; see python3 scripts/ats_check.py --help")
+    q = p["answers"]
+    q.add_argument("question")
+    q.add_argument("--kind", default="text")
+    q.add_argument("--options", help="options separated by |")
+    q.add_argument("--country")
+    q.add_argument("--region")
+    q.add_argument("--lane")
+    q.add_argument("--company")
+    q.add_argument("--pay", help="the posted pay text")
+    q.add_argument("--referrer")
+    k = p["track"]
+    k.add_argument("action", choices=["list", "add", "update", "verify", "sync", "export", "import"], nargs="?", default="list")
+    k.add_argument("id", nargs="?", help="row id (or a file for export/import)")
+    k.add_argument("--status")
+    k.add_argument("--company")
+    k.add_argument("--title")
+    k.add_argument("--url")
+    k.add_argument("--source")
+    k.add_argument("--set", nargs="*", help="field=value pairs")
+    k.add_argument("--proof", help="verify: what proves it, e.g. the confirmation email's date and subject")
+    k.add_argument("--kind", choices=["email", "page", "screenshot"], help="verify: kind of proof")
     p["dashboard"].add_argument("--open", action="store_true")
     p["digest"].add_argument("--print", action="store_true")
     p["daily"].add_argument("--scheduled", action="store_true")
     p["daily"].add_argument("--packs", type=int, default=0, help="also make packs for the top N")
     p["daily"].add_argument("--max-requests", type=int, default=150)
     p["daily"].add_argument("--terms", type=int, default=4)
-    p["fill"].add_argument("ids", nargs="*")
-    p["fill"].add_argument("--max", type=int, default=5)
-    p["fill"].add_argument("--headless", action="store_true")
-    p["fill"].add_argument("--yes", action="store_true")
-    p["inbox"].add_argument("--source", choices=["files", "imap", "gmail"], default="files")
-    p["inbox"].add_argument("--dir")
-    p["inbox"].add_argument("--days", type=int, default=14)
-    p["notify"].add_argument("--channel", nargs="*")
-    p["schedule"].add_argument("action", choices=["plan", "install", "remove", "stop", "start"], nargs="?", default="plan")
-    p["schedule"].add_argument("--hour", type=int, default=7)
-    p["schedule"].add_argument("--minute", type=int, default=0)
-    p["schedule"].add_argument("--yes", action="store_true")
-    p["outreach"].add_argument("action", choices=["list", "draft", "approve", "send"], nargs="?", default="list")
-    p["outreach"].add_argument("ids", nargs="*")
-    p["outreach"].add_argument("--to")
-    p["outreach"].add_argument("--subject", default="")
-    p["outreach"].add_argument("--body")
-    p["outreach"].add_argument("--channel", default="email")
-    p["outreach"].add_argument("--job")
-    p["outreach"].add_argument("--go", action="store_true", help="really send (otherwise a dry run)")
+    from .fill.cli import add_arguments as fill_args
+    fill_args(p["fill"])
+    i = p["inbox"]
+    i.add_argument("action", choices=["sync", "codes"], nargs="?", default="sync")
+    i.add_argument("--source", choices=["files", "imap", "gmail"], help="default preferences.inbox_source, else files")
+    i.add_argument("--dir", help="folder of .eml files")
+    i.add_argument("--days", type=int, default=14)
+    i.add_argument("--folder", default="INBOX", help="IMAP folder")
+    i.add_argument("--query", help="Gmail search words")
+    i.add_argument("--follow-days", type=int, help="business days before a follow-up is due")
+    i.add_argument("--minutes", type=int, default=15, help="codes: how far back")
+    i.add_argument("--sender", help="codes: part of the sender, e.g. workday")
+    n = p["notify"]
+    n.add_argument("--channel", nargs="*")
+    n.add_argument("--test", action="store_true", help="send a test message to each channel")
+    n.add_argument("--status", action="store_true", help="which channels are set up (names only)")
+    c = p["schedule"]
+    c.add_argument("action", choices=["plan", "install", "status", "remove", "stop", "start"], nargs="?", default="plan")
+    c.add_argument("--hour", type=int, default=7)
+    c.add_argument("--minute", type=int, default=0)
+    c.add_argument("--evening", help="HH:MM for the evening inbox sweep")
+    c.add_argument("--outreach", help="HH:MM for approved outreach (only if you opted in)")
+    c.add_argument("--kind", choices=["launchd", "systemd", "cron", "schtasks"])
+    c.add_argument("--yes", action="store_true")
+    o = p["outreach"]
+    o.add_argument("action", choices=["list", "draft", "edit", "approve", "drop", "summary", "send"], nargs="?", default="list")
+    o.add_argument("ids", nargs="*")
+    o.add_argument("--to")
+    o.add_argument("--subject", default="")
+    o.add_argument("--body")
+    o.add_argument("--channel", default="email")
+    o.add_argument("--kind", default="message", choices=["message", "follow_up", "connect"])
+    o.add_argument("--job")
+    o.add_argument("--go", action="store_true", help="really send (otherwise a dry run)")
     p["interview"].add_argument("id")
-    p["replies"].add_argument("--dir")
+    p["interview"].add_argument("--format", choices=["phone", "video", "in_person", "working", "panel", "skills_test"])
+    r = p["replies"]
+    r.add_argument("action", choices=["list", "draft"], nargs="?", default="list")
+    r.add_argument("id", nargs="?")
+    r.add_argument("--dir")
+    r.add_argument("--kind", default="follow_up", choices=["interview", "assessment", "offer", "rejection", "recruiter", "follow_up",
+                                                           "reschedule", "withdraw", "accept", "decline"])
     p["offer"].add_argument("file")
+    p["offer"].add_argument("--counter", help="name of the offer to counter")
+    p["offer"].add_argument("--ask", type=float, help="the yearly base you want to ask for")
+    w = p["network"]
+    w.add_argument("action", choices=["list", "add", "update", "due", "draft"], nargs="?", default="list")
+    w.add_argument("name", nargs="?", help="add: the person's name; update/draft: their row id")
+    w.add_argument("--ask", default="referral", choices=["referral", "intro", "info_chat", "reference", "recruiter", "agency", "union"])
+    w.add_argument("--company")
+    w.add_argument("--role-id")
+    w.add_argument("--relationship")
+    w.add_argument("--status", choices=["to_ask", "drafted", "asked", "agreed", "referred", "declined", "no_reply", "thanked"])
     return ap
 
 
 def main(argv=None) -> int:
-    ap = build_parser()
-    a = ap.parse_args(argv)
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv[:1] == ["ats"] and not ({"-h", "--help"} & set(argv[1:2])):
+        a = argparse.Namespace(cmd="ats", rest=argv[1:])  # pass every flag straight to the ATS checker
+    else:
+        a = build_parser().parse_args(argv)
     if not a.cmd:
-        ap.print_help()
+        build_parser().print_help()
         return 0
     if a.cmd == "track" and a.action == "update" and not a.id:
         out("Which row? python3 -m callback track update <#> --set status=submitted")

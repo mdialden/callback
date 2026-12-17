@@ -9,6 +9,8 @@ Find every opening that could fit, across every channel people in their field ac
 - Profession pack (`packs/professions/<field>.yaml`) and country pack (`packs/countries/<code>.yaml`).
 
 ## Steps
+**Engine.** `python3 -m callback search` reads every channel in `me/search.yaml` (gaps filled from `me/answers.yaml`, the country pack's `sources:` and the profession pack) and saves `me/runs/<date>/raw.json` and `sources.json`. `--broaden` widens title families one tier at a time (core: the person's own words; near and wide: the profession pack) until `--min-kept` roles are found and prints the yield table; at step by step it runs core only and asks before widening (`--tiers core,near,wide`). Sources with no public feed are listed under "Check these yourself". `python3 -m callback sources` lists the sources that fit the person's countries; `python3 -m callback employers build|pull|check` keeps an employer list in `me/employers.csv` (template `templates/employers.csv`) and reads each employer's own job system. Free keys (Adzuna, Jooble, USAJOBS) are optional and widen the net. If Python cannot run here, do the steps below by hand; the result is the same files.
+
 1. **Title families from their words.** Take the work they described, not a fixed list. Build 3 to 5 families of titles they would accept (their own titles, the titles employers use for the same work, one level up and down if they want). Confirm the list with them.
 2. **Pick channels from the packs and their field.** Use every one that fits:
    - General boards: Indeed, LinkedIn, Glassdoor, ZipRecruiter, Monster, Seek, Reed, Totaljobs, Jora (by country).

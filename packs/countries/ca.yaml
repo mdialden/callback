@@ -20,3 +20,7 @@ channels:
 notes:
   - Job Bank pages load slowly and use a firewall; wait 20 seconds or more between page loads.
   - French is required for many federal and Quebec roles; ask official-language levels.
+sources:                 # read automatically by search when search.yaml chooses no channels
+  general_boards: [indeed, linkedin, google, adzuna]
+  government_banks: [jobbank]
+  community_and_nonprofit_boards: [charityvillage]

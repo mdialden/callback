@@ -7,6 +7,8 @@ Run the daily work on a timer so roles are found and prepared before the person 
 - L5 consent. The tool's scheduler: launchd (Mac), cron (Linux), Task Scheduler (Windows), or a cloud agent or scheduled task in the AI tool.
 
 ## Steps
+**Engine.** `python3 -m callback schedule plan` shows what would run (morning loop, optional `--evening` inbox sweep, optional `--outreach`) in plain words; `schedule install --yes` (L5) sets it up with launchd, systemd, cron or Task Scheduler; `schedule status`, `stop` (kill switch) and `start`. Scheduled runs never fill forms or submit. If Python cannot run here, do the steps below by hand; the result is the same files.
+
 1. Explain at their guidance level what will run and when. Get a yes.
 2. Set up jobs (times from onboarding):
    - Morning: search, score, prepare packs for top roles.

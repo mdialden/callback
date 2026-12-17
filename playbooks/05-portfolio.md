@@ -8,6 +8,8 @@ Gather proof that the person can do the work, in the form their field trusts, an
 - Whatever they have: photos of finished work, tickets and certificates, reference letters, performance reviews, awards, logbooks and apprenticeship hours, samples, case studies, code, designs.
 
 ## Steps
+**Engine.** `python3 -m callback proof` makes a one-page proof of work in `me/proof/` from the record's "Proof of work" table, using only rows with "Cleared for sharing: yes" (template `templates/proof-of-work.html`). If Python cannot run here, do the steps below by hand; the result is the same files.
+
 1. Ask which kinds of proof their field asks for (from the pack, then confirm with them). Trades and care work lean on tickets, logbooks, photos and references; office and creative work lean on samples and case studies.
 2. List what they already have. Ask for any missing pieces they can get quickly (a reference letter, a photo of a past job, a copy of a ticket).
 3. For each piece, write a one-line caption from the record: what, where, when, their part. No claims beyond the record.

@@ -29,6 +29,35 @@ One registry for every harness. The adapters and the self-install read this tabl
 | /update | playbooks/20-update.md | Update the kit without touching personal data | L1 | L1 |
 | /pace | playbooks/21-pace.md | Weekly target, costs and an easy-week option | L0 | L1 |
 
+## Engine commands
+
+The slash commands run these for the mechanical work: `python3 -m callback <command>` (or `scripts/cb <command>`). Each has `--help`. With no Python, follow the playbook by hand; the result is the same files in `me/`.
+
+| Slash command | Engine |
+|---|---|
+| /help | `doctor` (what works here, keys set or not, PDF maker, password manager), `packs [show <id>]`, `sources [--country CC]` |
+| /status | `status`, `dashboard [--open]`, `digest [--print]` |
+| /search | `search [--broaden] [--tiers core,near,wide] [--min-kept N] [--only a,b] [--workers N] [--details N]`; `sources`; `employers build\|pull\|check [--csv me/employers.csv]` |
+| /score | `score [--limit N] [--show-dropped]` (writes selected.json, rejected.json, dropped.json) |
+| /tailor | `tailor <id> [--posting file] [--style classic\|modern\|compact] [--pages N] [--no-pdf]`; `ats <file> [--posting f] [--record me/record.md] [--pdf f] [--expect a,b] [--json]`; `ats --templates` |
+| /portfolio | `proof [--no-pdf]` (rows with "Cleared for sharing: yes" only) |
+| /answers | `answers "<question>" [--kind] [--options "a\|b"] [--country] [--region] [--lane] [--company] [--pay] [--referrer]` |
+| /fill | `fill kit <id> [--route online\|email\|phone\|walk_in\|paper\|agency]`; `fill [run] [ids] [--max N] [--yes]` (L4); `fill status`; `fill refill`; `fill done <id>`; `fill accounts` |
+| /track | `track [list\|add\|update\|verify\|sync\|export\|import]`; `track update <id> --set status=submitted`; `track verify <id> --proof "..." [--kind email\|page\|screenshot]` |
+| /inbox | `inbox [--source files\|imap\|gmail] [--days N] [--follow-days N]`; `inbox codes [--minutes 15] [--sender ats]`. Each message applies once (me/runs/inbox-seen.json); kinds include request and auto-reply |
+| /notify | `notify [--channel ...]`, `notify --test`, `notify --status` (setting names only) |
+| /outreach | `outreach list\|draft\|edit\|approve\|drop\|summary\|send [--go]` (`--kind message\|follow_up\|connect`) |
+| /schedule | `schedule plan\|install\|status\|remove\|stop\|start [--evening HH:MM] [--outreach HH:MM] [--kind launchd\|systemd\|cron\|schtasks]` |
+| /daily | `daily [--packs N]` |
+| /interview | `interview <id> [--format phone\|video\|in_person\|working\|panel\|skills_test]` |
+| /replies | `replies`; `replies draft <id> --kind interview\|assessment\|offer\|rejection\|recruiter\|follow_up\|reschedule\|withdraw\|accept\|decline` |
+| /offer | `offer <file.yaml> [--counter <name>] [--ask N]` |
+| /network | `network [list\|add\|update\|due\|draft]` (people asked go to me/network.csv) |
+| /measure | `measure` |
+| /pace | `pace` |
+
+Optional free keys widen the search (environment variables, never in files): `ADZUNA_APP_ID` + `ADZUNA_APP_KEY`, `JOOBLE_API_KEY`, `USAJOBS_API_KEY` + `USAJOBS_EMAIL`. Alerts and mail read their settings from `CALLBACK_*` variables or the OS keychain (playbooks 10 and 11).
+
 ## Talking style
 
 Every command follows the person's guidance level (`preferences.guidance_level` in answers.yaml, with per-area overrides). See "How to talk to the person" in ONBOARDING.md. "Explain more" and "less detail" change it at any time.

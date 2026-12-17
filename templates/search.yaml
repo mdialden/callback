@@ -25,3 +25,7 @@ channels:                 # enable those that fit the field (see packs)
   community_and_nonprofit_boards: []
   remote_boards: []
 deny_sources: []          # sources never to fetch
+employers_csv:            # optional path to an employer list (default me/employers.csv when it exists)
+by_hand: []               # places to check yourself: each {name: , url: }
+# Channel entries may be a careers URL, {employer, url}, or {employer, ats, slug}.
+# agencies are read as kind agency, unions_and_dispatch as kind dispatch.

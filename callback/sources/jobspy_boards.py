@@ -1,4 +1,5 @@
-"""Indeed, LinkedIn, Glassdoor, ZipRecruiter and Google Jobs through python-jobspy, when installed.
+"""Indeed, LinkedIn, Glassdoor, ZipRecruiter, Google Jobs, Bayt (Gulf) and Naukri (India) through python-jobspy,
+when installed.
 
 `pip install python-jobspy` adds these. Without it the sources report "not installed" and the search
 carries on with the rest. LinkedIn here is the public job search only, never a logged-in session.
@@ -6,7 +7,7 @@ carries on with the rest. LinkedIn here is the public job search only, never a l
 from __future__ import annotations
 
 SITES = {"indeed": "indeed", "linkedin": "linkedin", "glassdoor": "glassdoor", "ziprecruiter": "zip_recruiter",
-         "google": "google"}
+         "google": "google", "bayt": "bayt", "naukri": "naukri"}
 INDEED_COUNTRY = {"US": "USA", "CA": "Canada", "GB": "UK", "AU": "Australia", "IE": "Ireland", "NZ": "New Zealand"}
 
 

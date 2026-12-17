@@ -13,6 +13,6 @@ Run search and scoring on a timer, with a kill switch.
 4. Permission: needs at least L5; does the most at L5. If the granted level (`permissions` in `me/answers.yaml`) is lower, do the minimal version and say in one line what the higher level would add.
 5. Talk at the person's guidance level (answers.yaml preferences.guidance_level, with per-area overrides): step by step = plain words, explain every term, one action at a time, confirm each step; some help = brief, explain new or risky steps; just do it = terse, batch actions. "Explain more" or "less detail" changes it.
 6. Write every change back to `me/` before saying it is saved; add one line to `me/log.md`. End by saying the next useful command.
-7. Run `python3 -m callback schedule plan` for the mechanical part and show its table as is; if Python cannot run here, do the playbook steps by hand.
+7. Engine: `python3 -m callback schedule plan`, `python3 -m callback schedule install --yes`, `python3 -m callback schedule status`, `python3 -m callback schedule stop`, `python3 -m callback schedule start` (or `scripts/cb ...`). Run it for the mechanical part and show its table as is. If Python cannot run here, do the playbook steps by hand (the no-code route).
 
 Arguments: $ARGUMENTS

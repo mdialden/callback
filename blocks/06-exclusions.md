@@ -9,3 +9,5 @@
 - Which industries or settings do you want to avoid?
 
 Only what they say here goes into the blocklist. A skip goes to needs_you.
+
+Saves to: `me/policy.yaml` blocklist (employers, title_patterns, industries) and conflict_employers; `me/facts.yaml` never_mention and employer_conflicts.
