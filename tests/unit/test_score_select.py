@@ -40,3 +40,25 @@ def test_score_and_select(prof):
 def test_per_employer_cap():
     scored = [{**job(f"Ops {i}", "Same"), "fit_score": 9} for i in range(4)]
     assert len(select(scored, {"selection": {"min_score": 1, "max_per_employer_30d": 2}}, [], NOW)) == 2
+
+
+def test_full_time_only_and_state_limits():
+    from callback.score import state_limited, wrong_type
+    pol = {"home_region": "OR", "employment_types": ["full_time"]}
+    assert wrong_type({"title": "Support Rep", "description": "You will work as an independent contractor."}, pol)
+    assert not wrong_type({"title": "Support Specialist", "description": "Full-time, benefits."}, pol)
+    assert not wrong_type({"title": "Support Rep (contract)"}, {"employment_types": ["full_time", "contract"]})
+    assert state_limited({"title": "CSM, Remote (NY, IN, OH)", "location": "Remote"}, pol)
+    assert not state_limited({"title": "CSM (OR, WA)", "location": ""}, pol)
+    assert not state_limited({"title": "CSM", "location": "Remote, US"}, pol)
+
+
+def test_blank_template_policy_scores(prof):
+    from pathlib import Path
+    from callback import yamlite
+    tpl = yamlite.load_file(Path(__file__).resolve().parents[2] / "templates" / "policy.yaml")
+    tpl["scoring"]["title_families"] = [{"name": "x", "re": None, "pts": None}]
+    tpl["scoring"]["years"] = {"have": 3, "over_ask_penalty_per_year": None}
+    pol = effective_policy(tpl, {"families": [{"name": "m", "titles": ["Marketing Operations"]}]}, prof.answers, prof.skills())
+    kept, _ = score_all([job("Marketing Operations Manager", description="5+ years of experience in HubSpot")], pol, NOW)
+    assert kept and kept[0]["fit_score"] > 0

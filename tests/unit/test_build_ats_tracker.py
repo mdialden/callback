@@ -47,3 +47,12 @@ def test_tracker(kind, tmp_path, job):
     with pytest.raises(ValueError):
         t.update(rid, status="nonsense")
     assert t.events()
+
+
+def test_estimates_and_gaps_never_written(prof, job):
+    j = prof.record.jobs[0]
+    j.results.append("Cut costs about 40% (no source; estimate; NOT used in writing)")
+    j.results.append("Numbers: needs_you (skipped for now)")
+    plan = build.plan_resume(prof, job["description"] + " costs", max_bullets=20)
+    text = " ".join(b for x in plan["jobs"] for b in x["bullets"])
+    assert "40%" not in text and "needs_you" not in text

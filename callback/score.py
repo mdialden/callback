@@ -14,6 +14,14 @@ from functools import lru_cache
 from .sources.base import norm_country
 
 
+def n(v) -> float:
+    """Points from policy.yaml; blank means 0."""
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return 0.0
+
+
 @lru_cache(maxsize=1024)
 def rx(pattern: str) -> re.Pattern:
     return re.compile(pattern, re.I)
@@ -75,6 +83,25 @@ def effective_policy(policy: dict, search: dict | None = None, answers: dict | N
     pol = {k: (dict(v) if isinstance(v, dict) else v) for k, v in (policy or {}).items()}
     sc = dict(pol.get("scoring") or {})
     search, answers = search or {}, answers or {}
+    # template rows with blank values count as not set
+    sc["title_families"] = [f for f in sc.get("title_families") or [] if isinstance(f, dict) and f.get("re")]
+    sc["lanes"] = [l for l in sc.get("lanes") or [] if isinstance(l, dict) and (l.get("re") or l.get("remote"))]
+    if not any(n((r or {}).get("pts")) for r in sc.get("recency") or []):
+        sc["recency"] = []
+    sc["must_have_skills"] = {k: v for k, v in (sc.get("must_have_skills") or {}).items() if k and n(v)}
+    goal = answers.get("goal") or {}
+    types = [str(t).lower().replace("-", "_").replace(" ", "_") for t in (goal.get("employment_types") or [])
+             if t] if isinstance(goal.get("employment_types"), list) else []
+    if types and "employment_types" not in pol:
+        pol["employment_types"] = types
+    if "home_region" not in pol:
+        ident = answers.get("identity") or {}
+        addrs = ident.get("addresses") if isinstance(ident.get("addresses"), list) else []
+        reg = next((a.get("region") for a in addrs if isinstance(a, dict) and a.get("region")), None)
+        if not reg:
+            m = re.search(r",\s*([A-Z]{2})\b", " ".join(map(str, (answers.get("places") or {}).get("regions_cities") or [])))
+            reg = m.group(1) if m else None
+        pol["home_region"] = str(reg).upper() if reg else None
     if not sc.get("title_families"):
         fams = []
         for f in search.get("families") or []:
@@ -142,13 +169,49 @@ def pick_lane(job: dict, lanes: list[dict]) -> dict | None:
 
 
 def max_points(sc: dict) -> float:
-    title = max([f.get("pts", 0) for f in sc.get("title_families") or []] + [(sc.get("adjacent_title") or {}).get("pts") or 0, 0])
-    lane = max([l.get("pts", 0) for l in sc.get("lanes") or []] + [0])
-    rec = max([r.get("pts", 0) for r in sc.get("recency") or []] + [0])
-    skills = min(float(sc.get("skill_cap") or 0) or sum((sc.get("must_have_skills") or {}).values()),
-                 sum((sc.get("must_have_skills") or {}).values()))
-    sched = (sc.get("schedule_fit") or {}).get("pts") or 0
+    title = max([n(f.get("pts")) for f in sc.get("title_families") or []] + [n((sc.get("adjacent_title") or {}).get("pts")), 0])
+    lane = max([n(l.get("pts")) for l in sc.get("lanes") or []] + [0])
+    rec = max([n(r.get("pts")) for r in sc.get("recency") or []] + [0])
+    total_sk = sum(n(v) for v in (sc.get("must_have_skills") or {}).values())
+    skills = min(n(sc.get("skill_cap")) or total_sk, total_sk)
+    sched = n((sc.get("schedule_fit") or {}).get("pts"))
     return max(1.0, title + lane + rec + skills + sched)
+
+
+US_STATES = ("AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK "
+             "OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC").split()
+NON_FULL = r"\b(contract(or)?|1099|freelance|part[- ]time|temporary|temp\b|per[- ]diem|independent contractor|gig|commission[- ]only)\b"
+
+
+def wrong_type(job: dict, pol: dict) -> str | None:
+    """Person wants full-time only and the title (or a clear line in the posting) says otherwise."""
+    types = pol.get("employment_types") or []
+    if not types or set(types) - {"full_time", "permanent"}:
+        return None
+    title = str(job.get("title") or "")
+    desc = str(job.get("description") or "")[:3000]
+    if re.search(NON_FULL, title, re.I):
+        return "not full-time (you want full-time only)"
+    m = re.search(r"(employment|job|position|contract)\s*type\s*:?\s*(contract(or)?|part[- ]time|temporary|freelance|1099)", desc, re.I) \
+        or re.search(r"\b(independent contractor|1099 contractor|this is a contract(or)? (role|position))\b", desc, re.I)
+    if m and not re.search(r"\bfull[- ]time\b", title, re.I):
+        return "not full-time (you want full-time only)"
+    return None
+
+
+def state_limited(job: dict, pol: dict) -> str | None:
+    """Remote US roles open only to some states, when the person's state is not one of them."""
+    home = pol.get("home_region")
+    if not home or home not in US_STATES:
+        return None
+    text = f"{job.get('title') or ''} | {job.get('location') or ''}"
+    for grp in re.findall(r"\(([^)]*)\)", text) + [str(job.get("location") or "")]:
+        codes = re.findall(r"\b([A-Z]{2})\b", grp)
+        codes = [c for c in codes if c in US_STATES]
+        rest = re.sub(r"\b[A-Z]{2}\b|remote|us|usa|united states|only|,|/|&|and|or|-|\s", "", grp, flags=re.I)
+        if len(codes) >= 2 and not rest and home not in codes:
+            return f"remote only for {', '.join(codes)}; you are in {home}"
+    return None
 
 
 def blocked(job: dict, pol: dict) -> str | None:
@@ -175,7 +238,7 @@ def score_job(job: dict, pol: dict, now: datetime | None = None) -> tuple[float,
     title = str(job.get("title") or "").strip()
     if not title:
         return -1, ["no title"], None
-    why = blocked(job, pol)
+    why = blocked(job, pol) or wrong_type(job, pol) or state_limited(job, pol)
     if why:
         return -1, [why], None
     reasons: list[str] = []
@@ -183,13 +246,13 @@ def score_job(job: dict, pol: dict, now: datetime | None = None) -> tuple[float,
     tp = 0
     for fam in sc.get("title_families") or []:
         if fam.get("re") and rx(fam["re"]).search(title):
-            tp = fam.get("pts", 0)
+            tp = n(fam.get("pts"))
             reasons.append(f"title fits {fam.get('name')}")
             break
     if not tp:
         adj = sc.get("adjacent_title") or {}
         if adj.get("re") and rx(adj["re"]).search(title):
-            tp = adj.get("pts", 0)
+            tp = n(adj.get("pts"))
             reasons.append("nearby title")
         elif sc.get("title_families"):
             return -1, ["title outside your families"], None
@@ -198,7 +261,7 @@ def score_job(job: dict, pol: dict, now: datetime | None = None) -> tuple[float,
     for k, label in (("over_level", "above your level"), ("under_level", "below your level")):
         r = lvl.get(k) or {}
         if r.get("re") and rx(r["re"]).search(title):
-            raw += r.get("pts") or 0
+            raw += n(r.get("pts"))
             reasons.append(label)
     desc = str(job.get("description") or "")
     yrs = [int(m) for m in re.findall(r"\b(\d{1,2})\+?\s*(?:-|to)?\s*(?:\d{1,2}\s*)?\+?\s*years?\s+(?:of\s+)?(?:\w+\s+){0,3}experience", desc.lower()) if int(m) <= 25]
@@ -206,7 +269,7 @@ def score_job(job: dict, pol: dict, now: datetime | None = None) -> tuple[float,
     if yrs and have:
         need = min(yrs)
         if need > float(have):
-            pen = (sc.get("years") or {}).get("over_ask_penalty_per_year", 1) * (need - float(have))
+            pen = (n((sc.get("years") or {}).get("over_ask_penalty_per_year")) or 1) * (need - float(have))
             raw -= pen
             reasons.append(f"asks {need}+ years, you have {have}")
     lane = pick_lane(job, sc.get("lanes") or [])
@@ -215,13 +278,13 @@ def score_job(job: dict, pol: dict, now: datetime | None = None) -> tuple[float,
             return -1, ["outside your places"], None
         reasons.append("outside your places")
     elif lane:
-        raw += lane.get("pts", 0)
+        raw += n(lane.get("pts"))
         reasons.append(lane.get("name", "in your places"))
     blob = f"{title} {desc}".lower()
     hits, sk = [], 0.0
     for skill, pts in (sc.get("must_have_skills") or {}).items():
         if re.search(r"(?<![a-z0-9])" + re.escape(str(skill).lower()) + r"(?![a-z0-9])", blob):
-            sk += float(pts)
+            sk += n(pts)
             hits.append(str(skill))
     cap = float(sc.get("skill_cap") or sk or 0)
     sk = min(cap, sk) if cap else sk
@@ -232,11 +295,11 @@ def score_job(job: dict, pol: dict, now: datetime | None = None) -> tuple[float,
     if age is not None:
         for r in sc.get("recency") or []:
             if "max_hours" in r and age <= r["max_hours"]:
-                raw += r.get("pts", 0)
+                raw += n(r.get("pts"))
                 reasons.append(f"posted {int(age // 24)}d ago")
                 break
             if "min_hours" in r and age >= r["min_hours"]:
-                raw += r.get("pts", 0)
+                raw += n(r.get("pts"))
                 reasons.append(f"old posting ({int(age // 24)}d)")
                 break
     pay = sc.get("pay") or {}

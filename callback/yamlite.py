@@ -19,7 +19,11 @@ def load_file(path: str | Path, default: Any = None) -> Any:
     p = Path(path)
     if not p.is_file():
         return {} if default is None else default
-    data = loads(p.read_text(encoding="utf-8"))
+    try:
+        data = loads(p.read_text(encoding="utf-8"))
+    except Exception as e:  # noqa: BLE001
+        raise ValueError(f"{p.name} is not valid YAML ({e}). Quote values that contain ': ', '#', commas inside "
+                         f"[...] or {{...}}, or a leading '[' or '{{'; then run the command again.") from None
     return data if data is not None else ({} if default is None else default)
 
 
@@ -209,13 +213,18 @@ class _Flow:
         if self.s[self.i] in "\"'":
             k = self._scalar(":")
         else:
-            j = self.s.index(":", self.i)
+            j = self.s.find(":", self.i)
+            if j < 0:
+                raise ValueError(f"a {{...}} entry has no 'key: value' near: {self.s[self.i:self.i + 40]!r}")
             k = self.s[self.i:j].strip()
             self.i = j
         self._ws()
         if self.i < len(self.s) and self.s[self.i] == ":":
             self.i += 1
         return str(k)
+
+
+_KEY_LINE = re.compile(r'^("(?:[^"\\]|\\.)*"|\'[^\']*\'|[^:]+?)\s*:(?:\s+(.*))?$')
 
 
 class _Parser:
@@ -240,6 +249,13 @@ class _Parser:
         if self.i < len(self.lines) and self.lines[self.i][1].startswith("- ") or (
                 self.i < len(self.lines) and self.lines[self.i][1] == "-"):
             return self._list(ind)
+        if self.i < len(self.lines) and not _KEY_LINE.match(self.lines[self.i][1]):
+            # a plain multi-line scalar (text that is not "key: value")
+            parts = []
+            while self.i < len(self.lines) and self.lines[self.i][0] >= ind:
+                parts.append(self.lines[self.i][1])
+                self.i += 1
+            return _convert(" ".join(parts))
         return self._map(ind)
 
     def _list(self, ind: int) -> list:

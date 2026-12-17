@@ -111,12 +111,18 @@ def plan_resume(prof: Profile, posting: str, max_bullets: int = 4, today: date |
     post_toks = set(claims.tokens(posting))
     headline = rec.titles_held[0] if rec.titles_held else rec.field_plain
     jobs = []
+    def usable(x: str) -> bool:
+        """Only verified lines go out: no estimates, no skipped gaps, no notes to self."""
+        low = x.lower()
+        return bool(x.strip()) and not re.search(r"\bestimate\b|not used in writing|needs_you|needs you|skipped|\bunverified\b|^numbers?:", low)
+
     for j in rec.jobs:
-        lines = [(relevance(x, post_toks) + 0.5, x) for x in j.results] + [(relevance(x, post_toks), x) for x in j.duties]
+        lines = [(relevance(x, post_toks) + 0.5, x) for x in j.results if usable(x)] + \
+                [(relevance(x, post_toks), x) for x in j.duties if usable(x)]
         lines.sort(key=lambda t: -t[0])
         jobs.append({"title": j.title, "employer": re.sub(r"\s*\(fictional\)", "", j.employer), "city": j.city,
                      "start": mon_yyyy(j.start), "end": mon_yyyy(j.end) or "Present",
-                     "bullets": [re.sub(r"\s*\((?:source|estimate)[^)]*\)\s*$", "", x).rstrip(".") + "." for _, x in lines[:max_bullets]]})
+                     "bullets": [re.sub(r"\s*\((?:source|verified|about \d)[^)]*\)\s*$", "", x).rstrip(".") + "." for _, x in lines[:max_bullets]]})
     for job in jobs:
         job["bullets"] = [re.sub(r";\s*(verified|unverified)\)", ")", b) for b in job["bullets"]]
     yrs = int(claims.years_in_record(rec, today))
