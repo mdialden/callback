@@ -1,0 +1,17 @@
+# Personal data never enters the repo
+data/
+profiles/
+personal/
+private/
+*.local.*
+.env
+.env.*
+*.pdf
+!examples/**/*.pdf
+_fill/
+# Generated per install
+/.claude/
+# Tooling
+__pycache__/
+*.pyc
+.DS_Store

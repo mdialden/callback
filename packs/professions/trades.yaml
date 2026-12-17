@@ -1,0 +1,34 @@
+id: trades
+name: Skilled trades and construction
+covers: [electrician, plumber, carpenter, welder, HVAC, millwright, heavy equipment operator, labourer, apprentice, maintenance]
+title_families:
+  - {name: apprentice, titles: [apprentice, first-year apprentice, second-year apprentice, trades helper]}
+  - {name: journeyperson, titles: [journeyman, journeyperson, licensed tradesperson, red seal]}
+  - {name: maintenance, titles: [maintenance technician, building maintenance, facilities technician, millwright]}
+  - {name: labour, titles: [general labourer, construction labourer, site labourer, carpenter helper]}
+  - {name: lead, titles: [foreman, lead hand, site supervisor, crew lead]}
+exclude_titles: [engineer, estimator, project manager]
+level_signals:
+  entry: [apprentice, helper, labourer, entry level, no experience]
+  experienced: [journeyman, journeyperson, licensed, red seal, ticketed]
+  lead: [foreman, lead hand, supervisor, superintendent]
+keyword_weights: {red seal: 3, journeyperson: 3, apprentice: 2, whmis: 2, fall protection: 2, first aid: 2, forklift: 1, scissor lift: 1, boom lift: 1, blueprint: 2, conduit: 1, commercial: 1, residential: 1, industrial: 1}
+licences:
+  - {name: Trade certificate or licence (Red Seal, state or provincial licence), where: varies, required_for: journeyperson roles}
+  - {name: Apprenticeship registration and hours, where: varies, required_for: apprentice roles}
+  - {name: Safety tickets (WHMIS, OSHA 10/30, CSCS, White Card, fall protection, confined space), where: varies, required_for: most sites}
+  - {name: First aid, where: all, required_for: many sites}
+screening_questions:
+  - {key: trade_and_level, ask: Which trade are you in and what level or year are you at?}
+  - {key: apprenticeship_hours, ask: How many logged apprenticeship hours do you have?}
+  - {key: safety_tickets, ask: Which safety tickets do you hold, and when do they expire?}
+  - {key: own_tools, ask: Do you have your own hand tools? Your own power tools?}
+  - {key: own_vehicle, ask: Do you have your own vehicle for getting to different sites?}
+  - {key: site_types, ask: Which kinds of sites have you worked on?}
+  - {key: union, ask: Are you in a union, and would you join or leave one for a job?}
+physical: [lift_limit, standing_hours, heights, outdoors_heat_cold, confined_spaces, noise, own_ppe_uniform, own_tools]
+schedule_norms: [early starts, overtime, travel to sites, camp or rotation work in some regions]
+proof_formats: [photos of finished work, apprenticeship logbook, ticket copies, reference from foreman or journeyperson, pay stubs showing hours]
+channels: [union halls and dispatch, apprenticeship portals, trade associations, contractor careers pages, staffing agencies for trades, Indeed, government job banks, job site walk-ins]
+interview_topics: [safety record and habits, tools and equipment used, reading drawings, a job that went wrong and the fix, working in a crew]
+resume_notes: [lead with tickets and level, list equipment, keep to one page]

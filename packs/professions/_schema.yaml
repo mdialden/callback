@@ -1,0 +1,20 @@
+# Profession pack schema. Copy this to make a new pack; onboarding can generate one with the person
+# (ONBOARDING.md section 5). Packs are data: no code changes are needed to add a field of work.
+id:                    # short-kebab-id, same as the file name
+name:
+covers: []             # job kinds this pack fits
+title_families: []     # each: {name: , titles: []}  starting points; the person's own words come first
+exclude_titles: []     # titles that look close but need different credentials
+level_signals:
+  entry: []
+  experienced: []
+  lead: []
+keyword_weights: {}    # skill, tool or ticket: weight 1-3
+licences: []           # each: {name: , where: , required_for: }
+screening_questions: [] # each: {key: , ask: }  asked plainly in onboarding block 5j, no examples
+physical: []           # keys from answers.yaml field: section that apply
+schedule_norms: []
+proof_formats: []
+channels: []           # where people in this field find work
+interview_topics: []
+resume_notes: []

@@ -1,0 +1,94 @@
+# SYNTHETIC PERSON. Invented for testing.
+preferences:
+  guidance_level: step_by_step
+  area_overrides: {spreadsheets: some_help}
+  language: English
+  device: phone and a shared laptop
+  alert_channel: email
+  daily_check_time: "19:00"
+  apply_days: [mon, wed, sat]
+  follow_up_days: 7
+goal:
+  target_work: "Lab assistant or phlebotomy at a hospital or community lab"
+  level: entry
+  must_haves: "Close to home or on a bus route; a real chance at permanent hours"
+  deal_breakers: "Commission sales; research labs"
+  needed_by: 03/2027
+  employment_types: [full_time, part_time, casual]
+  applications_per_week: 8
+places:
+  countries: [CA]
+  regions_cities: [Hamilton, Burlington, Stoney Creek]
+  modes: [onsite]
+  max_commute: "45 minutes"
+  commute_by: bus
+  relocate: no
+  forms_may_say_where_i_live: yes
+identity:
+  legal_name: Lena Marchetti
+  preferred_name: Lena
+  pronouns: she/her
+  email: lena.marchetti@example.com
+  phone: "+1 905 555 0142"
+  addresses:
+    - {label: home, street: "100 Example Street", city: Hamilton, region: ON, postal: L0L 0L0, country: Canada, use_for: all}
+eligibility:
+  work_authorization: [{country: CA, status: citizen, basis: born in Canada}]
+  sponsorship_now: no
+  sponsorship_future: no
+  citizenships: [Canada]
+  age_18_plus: yes
+  background_check_ok: yes
+  drug_test_ok: yes
+  convictions_to_disclose: none
+  drivers_licence: {has: no}
+  reliable_transport: yes (bus)
+  passport: no
+schedule:
+  availability: {mon: any, tue: any, wed: any, thu: any, fri: any, sat: any, sun: "after 12:00"}
+  nights: yes
+  weekends: yes
+  holidays: yes
+  overtime: yes
+  on_call: yes
+  earliest_start: "2 weeks after offer"
+  notice_period: "2 weeks"
+pay:
+  by_region: [{region: Hamilton, currency: CAD, floor: 22.00, target: 25.50, unit: hourly}]
+  posted_range_rule: midpoint
+  no_range_rule: target
+  current_pay_disclosure: always leave for me
+history:
+  - {employer: Lakeshore Regional Hospital (fictional), title: Medical Laboratory Assistant (practicum student), city: Hamilton, start: 03/2026, end: 05/2026, supervisor_name: R. Okafor (fictional), may_contact: yes, reason_for_leaving: practicum ended}
+  - {employer: Maple Street Pharmacy (fictional), title: Pharmacy Cashier, city: Hamilton, start: 06/2021, end: 02/2026, supervisor_name: D. Lin (fictional), may_contact: yes, reason_for_leaving: "Started my practicum"}
+  let_go_laid_off_suspended_10y: no
+education:
+  - {school: Lakeshore College (fictional), credential: Medical Laboratory Assistant Certificate, start: 09/2025, finish: 05/2026}
+  - {school: Westdale Secondary (fictional), credential: OSSD, finish: 06/2021}
+  transcripts_available: yes
+references:
+  - {name: R. Okafor (fictional), title: Practicum Supervisor, workplace: Lakeshore Regional Hospital (fictional), phone: "+1 905 555 0190", email: r.okafor@example.com, agreed_to_contact: yes}
+  - {name: D. Lin (fictional), title: Pharmacy Manager, workplace: Maple Street Pharmacy (fictional), phone: "+1 905 555 0191", email: d.lin@example.com, agreed_to_contact: yes}
+  - {name: S. Patel (fictional), title: Classmate and lab partner, workplace: Lakeshore College (fictional), phone: "+1 905 555 0192", email: s.patel@example.com, agreed_to_contact: yes}
+employer_checks:
+  worked_for_or_applied_before: "Lakeshore Regional Hospital (practicum)"
+  relatives_at_employers: no
+  restrictive_agreements: none
+  union_member: no
+  willing_to_join_union: yes
+how_heard: {default_source: Company website, name_referrer: ask each time}
+field:
+  lift_limit: "20 kg"
+  standing_hours: "full shift"
+  body_fluids_biohazards: yes
+  chemicals: yes
+  languages: ["English: native", "Italian: conversational"]
+  pack_questions:
+    draws_completed: "About 180 supervised, adults and elderly"
+    immunizations: "Up to date, record available"
+    casual_ok: yes
+self_id: {gender: woman, race_ethnicity: prefer not to say, nearest_option_rule: prefer_not_to_say, indigenous: no, visible_minority: prefer not to say, disability: no}
+own_words:
+  why_this_work: "I like that every sample is a person waiting for an answer, and I'm careful."
+  proudest_of: "Calming a patient who had fainted at her last draw, and getting it on the first try."
+  growing_in: "Speed on pediatric draws; I've only done a few."

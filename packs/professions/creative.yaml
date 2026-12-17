@@ -1,0 +1,26 @@
+id: creative
+name: Creative, media and design
+covers: [graphic designer, photographer, video editor, writer, social media, illustrator, content creator, production assistant]
+title_families:
+  - {name: design, titles: [graphic designer, visual designer, production artist, junior designer]}
+  - {name: video-photo, titles: [video editor, videographer, photographer, motion designer]}
+  - {name: writing, titles: [copywriter, content writer, editor, communications assistant]}
+  - {name: social, titles: [social media coordinator, content creator, community coordinator]}
+  - {name: production, titles: [production assistant, production coordinator, studio assistant]}
+exclude_titles: []
+level_signals:
+  entry: [junior, assistant, coordinator, intern]
+  experienced: [designer, editor, specialist]
+  lead: [senior, lead, art director, creative director]
+keyword_weights: {portfolio: 3, adobe: 2, figma: 2, premiere: 2, after effects: 1, photography: 2, copywriting: 2, brand: 1}
+licences: []
+screening_questions:
+  - {key: portfolio_link, ask: Where is your portfolio, and which pieces are you allowed to show publicly?}
+  - {key: tools, ask: Which creative tools do you use, and for how many years each?}
+  - {key: freelance_ok, ask: Will you take freelance or contract work?}
+physical: []
+schedule_norms: [project deadlines, some events and shoots on evenings and weekends]
+proof_formats: [portfolio site, PDF portfolio, reels, published work links, client references]
+channels: [agency careers pages, creative job boards, studios and production companies, nonprofit and arts boards, LinkedIn, freelance platforms]
+interview_topics: [walking through a piece, feedback and revisions, deadlines, tools]
+resume_notes: [portfolio link at the top, keep design simple for ATS even when the portfolio is visual]

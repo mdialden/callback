@@ -1,0 +1,45 @@
+# 02 Search (/search)
+
+## Goal
+Find every opening that could fit, across every channel people in their field actually use. Wide net first; scoring narrows it.
+
+## Inputs
+- `search.yaml` (titles, families, places, channels, sources), `answers.yaml` (places, modes, eligibility).
+- Profession pack (`packs/professions/<field>.yaml`) and country pack (`packs/countries/<code>.yaml`).
+
+## Steps
+1. **Title families from their words.** Take the work they described, not a fixed list. Build 3 to 5 families of titles they would accept (their own titles, the titles employers use for the same work, one level up and down if they want). Confirm the list with them.
+2. **Pick channels from the packs and their field.** Use every one that fits:
+   - General boards: Indeed, LinkedIn, Glassdoor, ZipRecruiter, Monster, Seek, Reed, Totaljobs, Jora (by country).
+   - Government job banks: Job Bank (CA), USAJOBS and state boards (US), Find a Job (UK), Workforce Australia (AU), and public-sector portals (NEOGOV/GovernmentJobs, provincial and state services, councils, health authorities, school districts).
+   - Employers' own careers pages, read through their ATS: Greenhouse, Lever, Ashby, Workday, SmartRecruiters, Workable, BambooHR, Recruitee, Teamtailor, Pinpoint, Breezy, Jobvite, iCIMS, UKG, ADP, Dayforce.
+   - Chains and large local employers: retail, grocery, hospitality, hospitals, care homes, logistics, construction firms, school boards.
+   - Staffing and temp agencies in their field and region.
+   - Union halls and dispatch lists (trades, longshore, some healthcare and hospitality).
+   - College and school job boards, apprenticeship portals, newcomer and settlement agencies.
+   - Hiring events, job fairs and walk-in days.
+   - Community boards, nonprofit boards (CharityVillage, Idealist), and remote boards for remote work.
+3. **Search.** With web access, run each family against each channel with dates limited to the last 30 days. Without it, ask them to paste postings or name employers, and give them a short list of searches to run themselves.
+4. **Check eligibility words** in each posting: country or state restrictions on remote roles ("must reside in"), licences required, shift patterns, closing dates.
+5. **Dedupe** on employer + title. Keep the earliest-posted copy and note other sources.
+6. **Hand to /score.**
+
+### Thin markets
+If fewer than the weekly target score 8 or more:
+- Widen by title family: 3 to 5 families of adjacent titles, 20 to 100 search terms each, over 30-day windows.
+- Report yield per family (found, scored 8+, applied, replies) and keep the families that score. The smallest family often has the best hit rate.
+- Add regional job boards, direct ATS checks on local employers, staffing agencies, and union or association job lists.
+- Widen distance or add remote only with their yes.
+
+## Outputs
+- A candidate list: employer, title, url, apply route (online ATS, email, phone, in person, paper, agency), source, location, mode, pay if posted, posted date, closing date.
+
+## Minimal vs Full
+- **Minimal (L0):** the person pastes postings or names employers; the AI gives them search strings and where to use them.
+- **L2:** the AI searches the web and reads postings.
+- **Full (L5 + scripts, later phase):** scheduled pulls from public ATS APIs, JobSpy boards, government banks, an employer list with ATS detection.
+
+## Rules that apply
+- Pacing and blocks (RULES.md): about one request a second; government sites slower; a blocked source is not retried that run; respect deny lists.
+- Never sign in to a board on the person's behalf without L4 consent.
+- Talk at the person's guidance level (ONBOARDING.md).

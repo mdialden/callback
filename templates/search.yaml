@@ -1,0 +1,27 @@
+# Search settings (playbook 02). Title families come from the person's own words.
+families: []              # each: {name: , titles: [], exclude: []}
+places:
+  - label:
+    center:
+    radius:
+    country:
+    modes: []
+remote:
+  allowed:
+  countries: []
+  states_or_provinces: []
+window_days: 30
+channels:                 # enable those that fit the field (see packs)
+  general_boards: []
+  government_banks: []
+  public_sector_portals: []
+  employer_sites: []      # each: {employer: , url: , ats: }
+  chains_and_local_employers: []
+  agencies: []
+  unions_and_dispatch: []
+  schools_and_apprenticeship: []
+  newcomer_services: []
+  events: []
+  community_and_nonprofit_boards: []
+  remote_boards: []
+deny_sources: []          # sources never to fetch

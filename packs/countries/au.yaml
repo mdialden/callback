@@ -1,0 +1,18 @@
+code: au
+name: Australia
+currency: AUD
+pay_format: "$75,000 + super per year; $30.00 per hour"
+phone_format: "+61 2 5550 0000"
+address_format: [street, suburb, state, postcode]
+document: resume, 2 to 3 pages common; no photo, no date of birth
+work_authorization_wording: [Australian citizen, permanent resident, New Zealand citizen, visa with work rights, require sponsorship]
+self_id: voluntary - Aboriginal and Torres Strait Islander, disability, gender; diversity questions vary
+background_checks: National Police Check, Working with Children Check, NDIS Worker Screening for disability support
+pay_transparency: award rates apply; ranges often posted
+channels:
+  government_banks: [Workforce Australia, APS Jobs, state government job sites]
+  general: [Seek, Indeed, Jora, LinkedIn]
+  trades: [Australian Apprenticeships, union and group training organisations]
+  education: [state education department job boards]
+notes:
+  - Many roles require a White Card (construction) or RSA (alcohol service) by state.

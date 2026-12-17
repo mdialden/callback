@@ -1,0 +1,78 @@
+# SYNTHETIC PERSON. Invented for testing.
+preferences:
+  guidance_level: just_do_it
+  area_overrides: {terminal: some_help}
+  language: English
+  device: laptop
+  alert_channel: email
+  daily_check_time: "08:00"
+  apply_days: [mon, tue, wed, thu]
+  follow_up_days: 7
+goal:
+  target_work: "Marketing operations or marketing automation, ideally B2B"
+  level: experienced
+  must_haves: "Remote or hybrid in Denver; owns the CRM"
+  deal_breakers: "Pure content roles; agencies billing by the hour"
+  needed_by: 06/2027
+  employment_types: [full_time]
+  applications_per_week: 15
+places:
+  countries: [US]
+  regions_cities: [Denver metro]
+  modes: [remote, hybrid]
+  hybrid_days_ok: 3
+  max_commute: "40 minutes"
+  commute_by: car
+  relocate: no
+  forms_may_say_where_i_live: yes
+identity:
+  legal_name: Jordan Pike
+  pronouns: they/them
+  email: jordan.pike@example.com
+  phone: "+1 303 555 0177"
+  links: {linkedin: "https://www.linkedin.com/in/example-jordan-pike"}
+  addresses:
+    - {label: home, street: "200 Example Avenue", city: Denver, county: Denver, region: CO, postal: "80000", country: US, use_for: all}
+eligibility:
+  work_authorization: [{country: US, status: citizen, basis: birth}]
+  sponsorship_now: no
+  sponsorship_future: no
+  citizenships: [US]
+  age_18_plus: yes
+  background_check_ok: yes
+  credit_check_ok: yes
+  drug_test_ok: yes
+  drivers_licence: {has: yes, class: C, issued_by: CO}
+  reliable_transport: yes
+schedule:
+  travel_ok_percent: 10
+  time_zones: [MT, CT, PT]
+  earliest_start: "3 weeks after offer"
+  notice_period: "2 weeks"
+pay:
+  by_region: [{region: US remote, currency: USD, floor: 78000, target: 92000, unit: yearly}]
+  posted_range_rule: midpoint
+  no_range_rule: target
+  other_pay_items: "401k match, health insurance"
+  current_pay_disclosure: always leave for me
+history:
+  - {employer: Ridgeway Outdoor Supply (fictional), title: Marketing Operations Specialist, city: Denver, start: 04/2022, end: present, supervisor_name: M. Alvarez (fictional), may_contact: no, reason_for_leaving: "Looking for a larger operations scope"}
+  - {employer: Copperline Events (fictional), title: Marketing Coordinator, city: Boulder, start: 06/2020, end: 03/2022, supervisor_name: K. Brandt (fictional), may_contact: yes, reason_for_leaving: "Moved to an operations role"}
+  let_go_laid_off_suspended_10y: no
+education:
+  - {school: Front Range University (fictional), credential: BA, field: Communication, start: 09/2016, finish: 05/2020}
+references:
+  - {name: K. Brandt (fictional), title: Marketing Manager, workplace: Copperline Events (fictional), email: k.brandt@example.com, agreed_to_contact: yes}
+  - {name: T. Osei (fictional), title: Sales Director, workplace: Ridgeway Outdoor Supply (fictional), email: t.osei@example.com, agreed_to_contact: yes}
+  - {name: P. Novak (fictional), title: Marketing Analyst (peer), workplace: Ridgeway Outdoor Supply (fictional), email: p.novak@example.com, agreed_to_contact: yes}
+employer_checks:
+  restrictive_agreements: "Confidentiality agreement covering client lists"
+  government_employment: no
+how_heard: {default_source: Company website, name_referrer: yes}
+field:
+  tool_years: ["HubSpot: 4", "Salesforce: 2", "Mailchimp: 2", "GA4: 3"]
+  languages: ["English: native", "Spanish: basic"]
+self_id: {gender: non-binary, transgender: prefer not to say, race_ethnicity: prefer not to say, nearest_option_rule: prefer_not_to_say, hispanic_latino: no, veteran: no, disability: prefer not to say}
+own_words:
+  why_this_work: "I like systems that make other people's work easier, and I like being the one who knows why the numbers moved."
+  proudest_of: "Rebuilding lead routing so sales heard from new leads the same day."

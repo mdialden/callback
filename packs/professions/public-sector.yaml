@@ -1,0 +1,27 @@
+id: public-sector
+name: Government and public sector
+covers: [government clerk, program officer, municipal worker, policy analyst, public works, corrections, parks]
+title_families:
+  - {name: clerical, titles: [clerk, office assistant, administrative assistant, records clerk]}
+  - {name: program, titles: [program officer, program coordinator, case worker, eligibility worker]}
+  - {name: operations, titles: [public works, maintenance worker, parks worker, utility worker]}
+  - {name: analyst, titles: [policy analyst, research officer, analyst]}
+exclude_titles: []
+level_signals:
+  entry: [clerk, assistant, trainee, level 1]
+  experienced: [officer, analyst, level 2]
+  lead: [supervisor, manager, lead]
+keyword_weights: {public service: 1, policy: 2, case management: 2, records management: 2, customer service: 1}
+licences:
+  - {name: Security screening or clearance, where: varies, required_for: many roles}
+screening_questions:
+  - {key: government_service, ask: Have you worked in government before? Which level and when?}
+  - {key: competency_examples, ask: For competency-based applications, which past situations from your record do you want to use?}
+  - {key: language_requirements, ask: For bilingual positions, what is your level in each official language?}
+  - {key: eligibility_lists, ask: Are you on any current eligibility lists or pools?}
+physical: []
+schedule_norms: [fixed hours, some shift work in operations and corrections]
+proof_formats: [references, performance reviews, credentials]
+channels: [USAJOBS, NEOGOV and GovernmentJobs, provincial and state public service sites, municipal careers pages, Civil Service Jobs (UK), APS Jobs (AU), government job banks]
+interview_topics: [competency questions, public service values, handling conflict, accuracy and confidentiality]
+resume_notes: [government resumes can run longer; follow the posting's format exactly; answer each listed qualification]

@@ -1,0 +1,33 @@
+id: healthcare-lab
+name: Medical laboratory support
+covers: [medical laboratory assistant, lab assistant, phlebotomist, specimen processor, accessioning, lab clerk]
+title_families:
+  - {name: mla, titles: [medical laboratory assistant, medical lab assistant, MLA, laboratory assistant]}
+  - {name: phlebotomy, titles: [phlebotomist, phlebotomy technician, specimen collector, patient service technician]}
+  - {name: processing, titles: [specimen processor, accessioning technician, lab processing assistant, central processing]}
+  - {name: clerical, titles: [laboratory clerk, lab reception, patient registration]}
+exclude_titles: [technologist, medical laboratory scientist, research associate, veterinary, dental]
+level_signals:
+  entry: [assistant, clerk, casual, entry, new graduate]
+  experienced: [experienced, senior assistant]
+  lead: [lead, supervisor, coordinator]
+keyword_weights: {venipuncture: 3, phlebotomy: 3, specimen: 2, accessioning: 2, ecg: 2, centrifuge: 1, urinalysis: 1, infection control: 2, lis: 1, patient identification: 2, capillary: 1, pediatric draws: 1}
+licences:
+  - {name: MLA or lab assistant certificate, where: CA, required_for: most MLA roles}
+  - {name: Phlebotomy certification (state or national), where: US, required_for: phlebotomy roles in some states}
+  - {name: Professional society membership (for example a provincial lab society), where: CA, required_for: some employers}
+  - {name: CPR or BLS, where: all, required_for: many roles}
+  - {name: Immunization record, where: all, required_for: hospital roles}
+screening_questions:
+  - {key: draws_completed, ask: About how many blood draws have you done, and on which patient groups?}
+  - {key: practicum, ask: Where did you do your practicum, and for how long?}
+  - {key: ecg, ask: Have you done ECGs? Holter hook-ups?}
+  - {key: lis, ask: Which lab information systems have you used?}
+  - {key: immunizations, ask: Are your immunizations up to date, and can you show a record?}
+  - {key: casual_ok, ask: Will you accept casual or on-call positions?}
+physical: [standing_hours, body_fluids_biohazards, chemicals, lift_limit, own_ppe_uniform]
+schedule_norms: [casual and on-call starts are common, early morning draws, weekends and holidays at hospitals, rotating shifts]
+proof_formats: [certificate, practicum evaluation, reference from supervisor, immunization record, CPR card]
+channels: [health authority careers sites, private lab chains, hospital job portals, government job banks, Indeed, college job boards, professional society job boards]
+interview_topics: [patient identification, infection control, difficult draws, handling an upset patient, specimen labelling errors]
+resume_notes: [certificate and practicum near the top, list procedures done, include casual availability]

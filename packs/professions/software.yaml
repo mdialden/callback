@@ -1,0 +1,25 @@
+id: software
+name: Software and IT
+covers: [software developer, web developer, QA, IT support, data analyst, DevOps]
+title_families:
+  - {name: developer, titles: [software developer, software engineer, web developer, full stack developer]}
+  - {name: it-support, titles: [IT support, help desk, desktop support, systems administrator]}
+  - {name: qa, titles: [QA analyst, test engineer, quality assurance]}
+  - {name: data, titles: [data analyst, BI analyst, analytics engineer]}
+exclude_titles: []
+level_signals:
+  entry: [junior, associate, new grad, entry]
+  experienced: [intermediate, engineer ii]
+  lead: [senior, staff, lead, principal, manager]
+keyword_weights: {}
+licences: []
+screening_questions:
+  - {key: stack_years, ask: Which languages, frameworks and tools do you use, for how many years each?}
+  - {key: code_links, ask: Which code or projects can employers see, and where?}
+  - {key: on_call_ok, ask: Will you take on-call rotations?}
+physical: []
+schedule_norms: [remote and hybrid common, on-call in some roles]
+proof_formats: [GitHub or code samples, shipped projects, case studies]
+channels: [company ATS boards (Greenhouse, Lever, Ashby), remote boards, LinkedIn, local tech boards]
+interview_topics: [technical screen, take-home, system design for senior, past project walkthrough]
+resume_notes: [stack per job, results with sources, links to code]

@@ -1,0 +1,22 @@
+code: ca
+name: Canada
+currency: CAD
+pay_format: "$65,000 per year; $24.50 per hour"
+phone_format: "+1 604 555 0100"
+address_format: [street, unit, city, province, postal code (A1A 1A1)]
+document: resume, 1 to 2 pages; no photo, no date of birth, no marital status
+work_authorization_wording: [legally entitled to work in Canada, Canadian citizen, permanent resident, open work permit, employer-specific work permit, study permit with work hours]
+self_id: employment equity (voluntary) - women, Indigenous peoples, persons with disabilities, members of visible minorities; 2SLGBTQI+ on some forms
+background_checks: criminal record check; vulnerable sector check for work with children or vulnerable people
+pay_transparency: posted ranges required in British Columbia, Ontario (from 2026), Prince Edward Island, Newfoundland and Labrador; asking pay history banned in BC and PEI
+channels:
+  government_banks: [Job Bank (jobbank.gc.ca), GC Jobs (federal), provincial public services (BC Public Service, Ontario Public Service, Alberta Public Service, etc.)]
+  health: [provincial health authority career sites]
+  education: [school district portals, Make a Future (BC), Apply to Education]
+  general: [Indeed, LinkedIn, Glassdoor, Workopolis, Eluta]
+  nonprofit: [CharityVillage]
+  newcomers: [settlement agencies, Job Bank for newcomers, sector bridging programs]
+  trades: [union halls, provincial apprenticeship authorities, Red Seal]
+notes:
+  - Job Bank pages load slowly and use a firewall; wait 20 seconds or more between page loads.
+  - French is required for many federal and Quebec roles; ask official-language levels.

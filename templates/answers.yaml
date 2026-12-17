@@ -1,0 +1,227 @@
+# Callback answer bank. Filled during onboarding (ONBOARDING.md block 5), in the person's own words.
+# Blank = not answered yet; it shows as "Needs you". Every self-ID field accepts "prefer not to say".
+# Never pre-fill. Never copy answers from another person's file.
+
+preferences:
+  guidance_level:            # step_by_step | some_help | just_do_it
+  area_overrides:            # set only where different from guidance_level
+    email:
+    browser:
+    files:
+    terminal:
+    scheduling:
+    spreadsheets:
+  language:
+  device:
+  alert_channel:
+  daily_check_time:
+  apply_days:
+  follow_up_days:
+
+goal:
+  target_work:               # their words
+  level:
+  must_haves:
+  deal_breakers:
+  needed_by:
+  employment_types:          # full_time, part_time, casual, contract, seasonal, apprenticeship
+  applications_per_week:
+  changing_from:
+  changing_to:
+
+places:
+  countries:
+  regions_cities:
+  modes:                     # onsite, hybrid, remote
+  hybrid_days_ok:
+  max_commute:
+  commute_by:
+  relocate:
+  relocate_where:
+  forms_may_say_where_i_live:  # yes | no | decide_each_time
+
+identity:
+  legal_name:
+  preferred_name:
+  pronouns:
+  email:
+  phone:
+  links:
+    linkedin:
+    portfolio:
+    github:
+    other:
+  addresses:                 # one entry per address
+    - label:
+      street:
+      unit:
+      city:
+      county:
+      region:
+      postal:
+      country:
+      use_for:               # which roles or places this address goes with
+
+eligibility:
+  work_authorization:        # one line per country
+    - country:
+      status:
+      basis:
+  sponsorship_now:           # per country
+  sponsorship_future:
+  citizenships:
+  age_18_plus:
+  age_range:                 # only if they want it shown
+  background_check_ok:
+  credit_check_ok:
+  drug_test_ok:
+  convictions_to_disclose:   # or "decide case by case"
+  drivers_licence:
+    has:
+    class:
+    issued_by:
+  reliable_transport:
+  passport:
+  security_clearance:
+
+schedule:
+  availability:              # each day: times available
+    mon:
+    tue:
+    wed:
+    thu:
+    fri:
+    sat:
+    sun:
+  nights:
+  weekends:
+  holidays:
+  overtime:
+  on_call:
+  split_shifts:
+  rotating_shifts:
+  travel_ok_percent:
+  time_zones:
+  earliest_start:
+  notice_period:
+
+pay:
+  by_region:                 # one entry per region and currency
+    - region:
+      currency:
+      floor:
+      target:
+      unit:                  # hourly | yearly
+  posted_range_rule:         # default: midpoint of the posted range
+  no_range_rule:
+  other_pay_items:
+  current_pay_disclosure:    # answer where legal | always leave for me
+
+history:                     # one entry per job in record.md
+  - employer:
+    title:
+    street:
+    city:
+    postal:
+    country:
+    start:                   # MM/YYYY
+    end:
+    supervisor_name:
+    supervisor_title:
+    supervisor_contact:
+    may_contact:
+    final_pay:               # only if they choose
+    reason_for_leaving:
+  let_go_laid_off_suspended_10y:
+  let_go_detail_wording:
+
+education:
+  - school:
+    city:
+    country:
+    credential:
+    credential_type:
+    field:
+    start:
+    finish:                  # or expected
+    grade_average:           # only if they want it shown
+  transcripts_available:
+  certifications:            # licences, tickets, courses
+    - name:
+      issuer:
+      number:
+      earned:
+      expires:
+  apprenticeship:
+    trade:
+    level_or_hours:
+
+references:
+  - name:
+    title:
+    workplace:
+    relationship:
+    phone:
+    email:
+    agreed_to_contact:
+
+employer_checks:
+  worked_for_or_applied_before:
+  relatives_at_employers:
+  restrictive_agreements:    # non-compete, non-solicit, confidentiality: what and until when
+  conflicts_of_interest:
+  legal_disputes_with_employers:
+  government_employment:
+  union_member:
+  union_local:
+  willing_to_join_union:
+
+how_heard:
+  default_source:
+  name_referrer:             # yes | no | ask each time
+
+field:                       # questions added by the profession pack go here too
+  lift_limit:
+  standing_hours:
+  heights:
+  outdoors_heat_cold:
+  chemicals:
+  body_fluids_biohazards:
+  animals:
+  noise:
+  confined_spaces:
+  cleanroom:
+  own_ppe_uniform:
+  own_tools:
+  tool_years:                # one line per tool, machine, system or skill
+  languages:                 # one line per language with level
+  typing_speed:
+  pack_questions:            # answers to the pack's screening_questions, by key
+
+self_id:
+  gender:
+  transgender:
+  sexual_orientation:
+  race_ethnicity:
+  nearest_option_rule:       # pick_nearest | prefer_not_to_say
+  hispanic_latino:
+  indigenous:
+  visible_minority:
+  veteran:
+  disability:
+
+own_words:                   # stored exactly; only trimmed to fit, with changes shown
+  why_this_work:
+  proudest_of:
+  short_bio:
+  growing_in:
+  supervisor_would_say:
+  context_to_explain:
+
+consents:
+  rule: never pre-answered; legal, privacy, arbitration, AI-policy, e-signature and certification boxes are left for the person; marketing and SMS opt-ins are always no
+
+new_questions:               # questions met on live forms, answered once, reused
+  - question:
+    answer:
+    first_seen:

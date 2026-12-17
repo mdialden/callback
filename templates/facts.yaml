@@ -1,0 +1,11 @@
+# Claims-check facts. Anything written about the person is checked against this file and record.md.
+titles_held: []          # exact titles; the resume headline must be one of these or their field in plain words
+years_experience:        # per field or skill, from record dates
+  total:
+  by_skill: {}
+allowed_numbers: []      # each: {value: , means: , source: }
+schools: []              # each: {school: , credential: , field: , finish: }
+credentials: []          # licences, tickets, certifications as recorded
+never_mention: []        # client, colleague, employer or project names that must not appear
+employer_conflicts: []   # employers or industries they must not apply to, or must not name their employer to
+forbidden_claims: []     # phrases that would be untrue for this person

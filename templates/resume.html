@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{name}} Resume</title>
+<!--
+  Callback resume template. One page, one column, ATS-safe.
+  Rules (playbook 04, ATS check): real text only, standard headings, contact in the body,
+  no tables or columns, no images, standard fonts, no hidden text, dates as "Mon YYYY".
+  Every line comes from record.md. Repeat the .job block per job; drop sections that are empty.
+  Print to PDF at Letter (US/CA) or A4 (UK/AU/most others) with margins on.
+-->
+<style>
+  @page { size: auto; margin: 0.5in; }
+  body { font-family: Arial, Helvetica, sans-serif; font-size: 10.5pt; line-height: 1.3; color: #111; margin: 0; }
+  h1 { font-size: 18pt; margin: 0 0 2pt 0; }
+  h2 { font-size: 11pt; text-transform: uppercase; letter-spacing: 0.5pt; border-bottom: 1px solid #444; margin: 10pt 0 4pt 0; padding-bottom: 1pt; }
+  h3 { font-size: 10.5pt; margin: 6pt 0 0 0; }
+  p { margin: 0 0 3pt 0; }
+  ul { margin: 2pt 0 4pt 16pt; padding: 0; }
+  li { margin: 0 0 1pt 0; }
+  .contact { margin-bottom: 4pt; }
+  .meta { font-style: italic; }
+</style>
+</head>
+<body>
+
+<h1>{{name}}</h1>
+<p class="contact">{{headline: a title held or their field in plain words}}</p>
+<p class="contact">{{city_region}} | {{phone}} | {{email}} | {{link_1}} | {{link_2}}</p>
+
+<h2>Summary</h2>
+<p>{{two or three lines from record.md and own_words, matched to the posting's must-haves}}</p>
+
+<h2>Experience</h2>
+
+<div class="job">
+<h3>{{title}}, {{employer}}</h3>
+<p class="meta">{{city_region}} | {{Mon YYYY}} to {{Mon YYYY or Present}}</p>
+<ul>
+  <li>{{verified duty or result that proves a must-have}}</li>
+  <li>{{verified duty or result}}</li>
+  <li>{{verified duty or result}}</li>
+</ul>
+</div>
+
+<div class="job">
+<h3>{{title}}, {{employer}}</h3>
+<p class="meta">{{city_region}} | {{Mon YYYY}} to {{Mon YYYY}}</p>
+<ul>
+  <li>{{verified duty or result}}</li>
+  <li>{{verified duty or result}}</li>
+</ul>
+</div>
+
+<h2>Education</h2>
+<p><strong>{{credential}}, {{field}}</strong>, {{school}}, {{city_region}} | {{Mon YYYY}}</p>
+
+<h2>Certifications and Licences</h2>
+<ul>
+  <li>{{name}}, {{issuer}} | {{Mon YYYY}}{{, expires Mon YYYY}}</li>
+</ul>
+
+<h2>Skills</h2>
+<p>{{skills, tools, equipment and systems from the record, posting's terms first where true}}</p>
+
+<h2>Languages</h2>
+<p>{{language (level), language (level)}}</p>
+
+</body>
+</html>

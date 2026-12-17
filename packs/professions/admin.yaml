@@ -1,0 +1,26 @@
+id: admin
+name: Administration and office support
+covers: [administrative assistant, receptionist, office manager, data entry, customer service representative, bookkeeper assistant, executive assistant]
+title_families:
+  - {name: admin, titles: [administrative assistant, office assistant, office administrator, admin coordinator]}
+  - {name: front-desk, titles: [receptionist, front desk coordinator, patient coordinator]}
+  - {name: customer-service, titles: [customer service representative, client services, call centre agent]}
+  - {name: data, titles: [data entry clerk, records clerk, operations assistant]}
+  - {name: executive, titles: [executive assistant, office manager]}
+exclude_titles: []
+level_signals:
+  entry: [assistant, clerk, receptionist]
+  experienced: [administrator, coordinator]
+  lead: [office manager, executive assistant, supervisor]
+keyword_weights: {microsoft office: 2, excel: 2, scheduling: 2, data entry: 2, crm: 1, typing: 1, bookkeeping: 1, customer service: 2}
+licences: []
+screening_questions:
+  - {key: typing_speed, ask: Do you know your typing speed, and from which test?}
+  - {key: software, ask: Which office software and systems have you used, for how many years each?}
+  - {key: phones, ask: Have you run a multi-line phone or a front desk?}
+physical: []
+schedule_norms: [weekday office hours, some evening or Saturday front-desk shifts]
+proof_formats: [references, typing test results, software certificates]
+channels: [Indeed, staffing agencies, government job banks, local employers' sites, LinkedIn]
+interview_topics: [organisation, handling many requests, confidentiality, software]
+resume_notes: [software skills listed, typing speed only if tested]

@@ -1,0 +1,31 @@
+id: retail-hospitality
+name: Retail, food service and hospitality
+covers: [cashier, sales associate, server, cook, barista, host, housekeeper, front desk, shift supervisor, store manager]
+title_families:
+  - {name: front-of-house, titles: [server, host, barista, bartender, food runner, busser]}
+  - {name: kitchen, titles: [line cook, prep cook, dishwasher, kitchen helper, cook]}
+  - {name: retail, titles: [sales associate, cashier, stock associate, merchandiser, customer service associate]}
+  - {name: hotel, titles: [front desk agent, guest services, housekeeper, room attendant, night auditor]}
+  - {name: supervisor, titles: [shift supervisor, keyholder, assistant manager, store manager, restaurant manager]}
+exclude_titles: [commission only, sales representative door to door]
+level_signals:
+  entry: [crew, associate, team member, no experience]
+  experienced: [experienced, senior]
+  lead: [supervisor, keyholder, manager]
+keyword_weights: {customer service: 2, pos: 2, cash handling: 2, food safe: 3, serving it right: 2, upselling: 1, inventory: 1, opening and closing: 1}
+licences:
+  - {name: Food handler certificate, where: varies, required_for: food service}
+  - {name: Responsible alcohol service certificate, where: varies, required_for: serving alcohol}
+  - {name: Smart Serve, RSA or TIPS by region, where: varies, required_for: bars and restaurants}
+screening_questions:
+  - {key: food_handler, ask: Do you hold a food handler certificate? When does it expire?}
+  - {key: alcohol_service, ask: Do you hold a responsible alcohol service certificate?}
+  - {key: cash_handling, ask: Have you handled cash and closed out a till?}
+  - {key: pos_systems, ask: Which point-of-sale systems have you used?}
+  - {key: peak_seasons, ask: Can you work holiday and peak seasons?}
+physical: [standing_hours, lift_limit, own_ppe_uniform, outdoors_heat_cold]
+schedule_norms: [evenings, weekends, holidays, split shifts, seasonal hiring]
+proof_formats: [certificates, references from managers, recognition or awards]
+channels: [chain careers sites, walk-in with resume, hiring events, Indeed, local community boards, government job banks, seasonal resort job boards]
+interview_topics: [handling a difficult customer, a busy rush, teamwork, availability, cash handling]
+resume_notes: [availability near the top, certificates listed, short and plain]

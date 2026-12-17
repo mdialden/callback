@@ -1,0 +1,20 @@
+code: us
+name: United States
+currency: USD
+pay_format: "$65,000 per year; $24.50 per hour"
+phone_format: "+1 206 555 0100"
+address_format: [street, unit, city, state, ZIP, county (some forms)]
+document: resume, 1 page for most, 2 for senior; no photo, no date of birth
+work_authorization_wording: [authorized to work in the US for any employer, US citizen, permanent resident, EAD, require sponsorship now or in the future (H-1B, TN, etc.)]
+self_id: EEO-1 voluntary - gender, Hispanic or Latino, race (EEO categories), protected veteran, disability (Form CC-305)
+background_checks: criminal (ban-the-box rules vary by state and city), credit for some finance roles, drug tests in some fields, E-Verify
+pay_transparency: posted ranges required in several states and cities (CA, CO, WA, NY, IL, MD, MA, MN, NJ, VT, HI, DC and others); salary-history bans in many states
+channels:
+  government_banks: [USAJOBS (federal), state job boards and workforce sites, NEOGOV and GovernmentJobs (state, county, city), CareerOneStop]
+  general: [Indeed, LinkedIn, Glassdoor, ZipRecruiter, Monster]
+  nonprofit: [Idealist]
+  trades: [union halls, state apprenticeship sites, apprenticeship.gov]
+  education: [school district portals, EdJoin, state education boards]
+notes:
+  - Many remote roles are limited to listed states; check before filling and leave the residence question for the person.
+  - Federal applications follow USAJOBS resume rules (hours per week, supervisor, exact dates).

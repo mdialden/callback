@@ -1,0 +1,61 @@
+# SYNTHETIC PERSON. Invented for testing.
+preferences:
+  guidance_level: step_by_step
+  area_overrides: {}
+  language: English
+  device: phone
+  alert_channel: WhatsApp
+  daily_check_time: "16:00"
+  apply_days: [mon, tue]
+  follow_up_days: 7
+goal:
+  target_work: "Warehouse team leader or shift supervisor, days preferred"
+  level: lead
+  must_haves: "Day shifts within a year; under 40 minutes by car"
+  deal_breakers: "Zero-hours contracts"
+  employment_types: [full_time]
+  applications_per_week: 5
+places:
+  countries: [UK]
+  regions_cities: [Greater Manchester, Warrington]
+  modes: [onsite]
+  max_commute: "40 minutes"
+  commute_by: car
+  relocate: no
+identity:
+  legal_name: Tomasz Wren
+  preferred_name: Tom
+  email: tom.wren@example.com
+  phone: "+44 161 496 0123"
+  addresses:
+    - {label: home, street: "300 Example Road", city: Salford, county: Greater Manchester, postal: "M0 0AA", country: UK, use_for: all}
+eligibility:
+  work_authorization: [{country: UK, status: settled status, basis: EU Settlement Scheme}]
+  sponsorship_now: no
+  sponsorship_future: no
+  age_18_plus: yes
+  background_check_ok: yes
+  drug_test_ok: yes
+  drivers_licence: {has: yes, class: B, issued_by: DVLA}
+  reliable_transport: yes
+schedule:
+  nights: yes
+  weekends: yes
+  overtime: yes
+  earliest_start: "4 weeks after offer"
+  notice_period: "4 weeks"
+pay:
+  by_region: [{region: Greater Manchester, currency: GBP, floor: 31000, target: 35000, unit: yearly}]
+  posted_range_rule: midpoint
+  no_range_rule: target
+field:
+  lift_limit: "25 kg"
+  standing_hours: "full shift"
+  own_ppe_uniform: "own safety boots"
+  languages: ["English: native", "Polish: fluent"]
+  pack_questions:
+    equipment: "Counterbalance and reach truck, both valid to 2027"
+    temp_to_perm: no
+self_id: {gender: man, race_ethnicity: "White Polish", nearest_option_rule: pick_nearest, disability: no}
+own_words:
+  why_this_work: "I like a shift that runs right, and I like bringing new starters up to speed."

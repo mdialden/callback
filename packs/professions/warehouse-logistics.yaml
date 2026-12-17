@@ -1,0 +1,32 @@
+id: warehouse-logistics
+name: Warehouse, logistics and driving
+covers: [warehouse associate, picker, packer, forklift operator, shipper receiver, inventory clerk, driver, delivery, dispatcher, warehouse lead]
+title_families:
+  - {name: warehouse, titles: [warehouse associate, picker packer, order selector, material handler, general warehouse]}
+  - {name: equipment, titles: [forklift operator, reach truck operator, order picker operator]}
+  - {name: shipping, titles: [shipper receiver, inventory clerk, logistics coordinator, dispatcher]}
+  - {name: driving, titles: [delivery driver, class 5 driver, CDL driver, courier, truck driver]}
+  - {name: lead, titles: [warehouse lead, team lead, shift supervisor, warehouse supervisor]}
+exclude_titles: [logistics engineer, supply chain analyst]
+level_signals:
+  entry: [associate, general labour, no experience]
+  experienced: [operator, experienced]
+  lead: [lead, supervisor, manager]
+keyword_weights: {forklift: 3, reach truck: 2, rf scanner: 2, wms: 2, shipping and receiving: 2, inventory: 2, cycle count: 1, whmis: 1, osha: 1, cdl: 3, clean abstract: 2}
+licences:
+  - {name: Forklift or powered industrial truck certificate, where: all, required_for: equipment roles}
+  - {name: Commercial driver's licence by class, where: varies, required_for: driving roles}
+  - {name: Driver's abstract or motor vehicle record, where: varies, required_for: driving roles}
+  - {name: Safety training (WHMIS, OSHA), where: varies, required_for: many sites}
+screening_questions:
+  - {key: equipment, ask: Which equipment are you certified on, and when do the certificates expire?}
+  - {key: wms, ask: Which scanners or warehouse systems have you used?}
+  - {key: pick_rate, ask: Do you know your pick or productivity rate from past jobs, and where does that number come from?}
+  - {key: driving_record, ask: For driving roles, can you get a clean driving record or abstract?}
+  - {key: temp_to_perm, ask: Will you take temp-to-hire roles through an agency?}
+physical: [lift_limit, standing_hours, outdoors_heat_cold, noise, own_ppe_uniform]
+schedule_norms: [shifts including nights, weekends, peak-season overtime, early starts]
+proof_formats: [equipment certificates, driving record, references, safety awards]
+channels: [staffing agencies, logistics company careers sites, retailer distribution centres, Indeed, government job banks, hiring events]
+interview_topics: [safety, meeting rates, handling a damaged or wrong order, teamwork on a busy shift]
+resume_notes: [certificates and equipment first, shift availability, any rates with sources]

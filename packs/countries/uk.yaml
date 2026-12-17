@@ -1,0 +1,19 @@
+code: uk
+name: United Kingdom
+currency: GBP
+pay_format: "£32,000 per annum; £12.50 per hour"
+phone_format: "+44 20 7946 0000"
+address_format: [street, town, county, postcode]
+document: CV, 2 pages common; no photo, no date of birth
+work_authorization_wording: [right to work in the UK, British or Irish citizen, settled or pre-settled status, visa with right to work, require Skilled Worker sponsorship]
+self_id: equality monitoring (voluntary) - age band, sex, gender identity, ethnicity, religion, sexual orientation, disability
+background_checks: Basic, Standard or Enhanced DBS (Disclosure Scotland, AccessNI in other nations); right-to-work check
+pay_transparency: ranges common but not required
+channels:
+  government_banks: [Find a Job (gov.uk), Civil Service Jobs, NHS Jobs, local council sites]
+  general: [Indeed, Reed, Totaljobs, CV-Library, LinkedIn]
+  nonprofit: [CharityJob]
+  trades: [CSCS-related agencies, apprenticeships.gov.uk]
+  education: [Teaching Vacancies (gov.uk), TES]
+notes:
+  - NHS and civil service forms use supporting statements against the person specification.

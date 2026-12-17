@@ -1,0 +1,51 @@
+# Scoring and selection policy (playbook 03). Values are filled from onboarding; leave blank until then.
+selection:
+  min_score:              # 0-10 scale; below this a role is not shown
+  weekly_target:          # applications per week, from goal.applications_per_week
+  tier_a_min_score: 8
+  tier_a_per_week:
+  max_per_employer_30d: 2
+  daily_cap:
+  reselect_days: 14
+
+blocklist:
+  employers: []
+  title_patterns: []      # regular expressions, case-insensitive
+  url_patterns: []
+  industries: []
+
+employer_conflict:
+  active: false
+  rule:
+
+scoring:                  # points; the total is scaled to 0-10
+  title_families: []      # each: {name: , re: , pts: }
+  adjacent_title: {re: , pts: }
+  level:
+    under_level: {re: , pts: }
+    over_level: {re: , pts: }
+  years:
+    have:
+    over_ask_penalty_per_year:
+  must_have_skills: {}    # skill or ticket: pts
+  skill_cap:
+  lanes: []               # each: {name: , country: , re: , pts: , address_label: , pay_region: }
+  off_lane: drop          # drop | penalize
+  schedule_fit: {pts: }
+  pay:
+    below_floor: drop
+    at_or_above_target_pts:
+  recency:
+    - {max_hours: 72, pts: }
+    - {max_hours: 168, pts: }
+    - {min_hours: 720, pts: }
+
+outreach:
+  daily_caps: {}          # per platform and message type
+  gap_minutes: [8, 25]
+  hours:
+  kill_switch_file: data/OUTREACH-OFF
+
+measure:
+  mature_business_days: 10
+  min_n_to_steer: 20

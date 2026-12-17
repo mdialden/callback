@@ -1,0 +1,33 @@
+# 09 Tracker and status (/track, /status)
+
+## Goal
+One place that shows every application, its proof and its next step, in the tool the person chose. And one full status table on request.
+
+## Inputs
+- Tracker choice from onboarding. Schema in `templates/tracker.csv`.
+
+## Steps
+1. **Set up** the tracker in their tool with the schema columns. Status has a dropdown where the tool supports it.
+   - **Sheets or Excel:** tab `applications`, tab `events`; status dropdown; freeze the header.
+   - **Notion or Airtable:** a database with select fields and an `events` relation.
+   - **CSV or local database:** two files or tables; `dedupe_key` unique.
+   - **Chat artifact:** a table built from JSON; give them a copy of the JSON to save.
+   - **Table in chat (phone):** a short table; reprint on /status.
+2. **Write rows** safely: look up by `dedupe_key` (employer + title, normalized) before adding; update instead of duplicating.
+3. **Statuses:** found, shortlisted, packed, filled, submitted, confirmed, replied, interview, offer; or rejected, withdrawn, skipped, blocked.
+4. **Events:** log every change as an event (time, kind, detail).
+5. **Follow-up date:** set 7 days after submitting (or their chosen gap).
+6. **/status** prints one table with four parts, nothing dropped: Builds (what is being prepared), Setup and logins (permissions, accounts, anything waiting on them), Small asks (Needs you questions), Deadlines (closing dates, follow-ups due, interviews). Use `templates/status-table.md`.
+
+## Outputs
+- The tracker, up to date. A status table on request.
+
+## Minimal vs Full
+- **Minimal (L0):** a table in chat or an artifact; they save the copy.
+- **L1:** a file in their folder.
+- **Full:** Sheets, Notion, Airtable or a database, updated automatically by other commands.
+
+## Rules that apply
+- Proof (RULES.md): `confirmed` only with a confirmation page or email.
+- Only secret names go in the tracker, never values.
+- Talk at the person's guidance level (ONBOARDING.md).
