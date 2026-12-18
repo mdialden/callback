@@ -31,7 +31,7 @@ Each is a keyword the person can type, with or without the slash (in Claude Code
 /notify - Alerts for new top matches, follow-ups due and good replies (playbooks/11-notify.md)
 /outreach - Messages to hiring managers and recruiters from an approved queue (playbooks/12-outreach.md)
 /schedule - Run search and scoring on a timer, with a kill switch (playbooks/13-schedule.md)
-/measure - Reply rate by role family and source; what to grow or cut (playbooks/14-measure.md)
+/measure - Reply and interview rates by resume, route, source and lane; what to grow or cut (playbooks/14-measure.md)
 /daily - Run today's loop: new roles, packs, follow-ups, confirmations (playbooks/15-daily-loop.md)
 /interview - Interview prep, practice and a one-page cheat sheet (playbooks/16-interview.md)
 /replies - Sort replies and draft responses (playbooks/17-replies.md)

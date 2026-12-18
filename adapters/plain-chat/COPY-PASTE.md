@@ -35,7 +35,7 @@ Type any of these at the start of a message. Type /help to see this list again w
 /notify - Alerts for new top matches, follow-ups due and good replies
 /outreach - Messages to hiring managers and recruiters from an approved queue
 /schedule - Run search and scoring on a timer, with a kill switch
-/measure - Reply rate by role family and source; what to grow or cut
+/measure - Reply and interview rates by resume, route, source and lane; what to grow or cut
 /daily - Run today's loop: new roles, packs, follow-ups, confirmations
 /interview - Interview prep, practice and a one-page cheat sheet
 /replies - Sort replies and draft responses

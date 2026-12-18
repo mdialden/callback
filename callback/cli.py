@@ -49,7 +49,7 @@ COMMANDS = {
     "offer": "Compare offers from a YAML file, or draft a counter",
     "network": "Agencies, unions and events for your field, and the people you asked for referrals",
     "pace": "This week's target and progress",
-    "measure": "Reply rate by family, source, lane and tier",
+    "measure": "Reply and interview rates by family, resume variant, route, source and lane",
 }
 
 
@@ -220,7 +220,14 @@ def cmd_status(a) -> int:
     nxt = _onboarding_next(prof)
     header = (f"Callback {__version__} · setup: {'done' if not nxt else 'at ' + nxt} · kill switch: {'ON' if paths.is_killed() else 'off'}"
               f" · {len(rows)} role{'' if len(rows) == 1 else 's'} tracked")
-    out(ui.status_report(items, dict(status_counts(rows)), header, a.level or prof.guidance))
+    tr = open_tracker(prof.answers.get("tracker"))
+    text = ui.status_report(items, dict(status_counts(rows)), header, a.level or prof.guidance)
+    try:
+        from .tools import measure_line
+        line = measure_line(rows, tr.events(), **_measure_settings(prof))
+    except Exception:  # noqa: BLE001  (status never fails on the measure line)
+        line = ""
+    out(text + (f"\n\n{line}" if line else ""))
     return 0
 
 
@@ -725,8 +732,9 @@ def cmd_dashboard(a) -> int:
     from . import dashboard
     from .tracker import open_tracker
     prof = _profile()
-    rows = open_tracker(prof.answers.get("tracker")).rows()
-    p = dashboard.write(rows, dashboard.latest_matches(), prof.name, todo=_open_items(prof, rows),
+    tr = open_tracker(prof.answers.get("tracker"))
+    rows = tr.rows()
+    p = dashboard.write(rows, dashboard.latest_matches(), prof.name, todo=_open_items(prof, rows), events=tr.events(),
                         **dashboard.settings_from(prof.answers, prof.policy))
     out(f"Dashboard: {p}")
     if a.open:
@@ -1048,14 +1056,31 @@ def cmd_pace(a) -> int:
     return 0
 
 
+def _measure_settings(prof) -> dict:
+    m = prof.policy.get("measure") or {}
+    try:
+        return {"mature_days": int(m.get("mature_business_days") or 10), "min_n": int(m.get("min_n_to_steer") or 20)}
+    except (TypeError, ValueError):
+        return {"mature_days": 10, "min_n": 20}
+
+
 def cmd_measure(a) -> int:
-    from .tools import measure
+    if not need_me():
+        return 1
+    from .tools import measure, measure_data
     from .tracker import open_tracker
     prof = _profile()
-    m = prof.policy.get("measure") or {}
     tr = open_tracker(prof.answers.get("tracker"))
-    out(measure(tr.rows(), tr.events(), mature_days=int(m.get("mature_business_days") or 10),
-                min_n=int(m.get("min_n_to_steer") or 20)))
+    rows, events, st = tr.rows(), tr.events(), _measure_settings(prof)
+    if a.json:
+        out(json.dumps(measure_data(rows, events, **st), indent=1, default=str))
+        return 0
+    text = measure(rows, events, **st)
+    if a.save:
+        p = paths.me("measure.md")
+        p.write_text(text, encoding="utf-8")
+        text += f"\nSaved to {p}.\n"
+    out(text)
     return 0
 
 
@@ -1179,6 +1204,8 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--dir")
     r.add_argument("--kind", default="follow_up", choices=["interview", "assessment", "offer", "rejection", "recruiter", "follow_up",
                                                            "reschedule", "withdraw", "accept", "decline"])
+    p["measure"].add_argument("--json", action="store_true", help="every group and call as JSON")
+    p["measure"].add_argument("--save", action="store_true", help="also write the report to me/measure.md")
     p["offer"].add_argument("file")
     p["offer"].add_argument("--counter", help="name of the offer to counter")
     p["offer"].add_argument("--ask", type=float, help="the yearly base you want to ask for")

@@ -20,7 +20,7 @@ One registry for every harness. The adapters and the self-install read this tabl
 | /notify | playbooks/11-notify.md | Alerts for new top matches, follow-ups due and good replies | L0 | L5 |
 | /outreach | playbooks/12-outreach.md | Messages to hiring managers and recruiters from an approved queue | L0 | L5 |
 | /schedule | playbooks/13-schedule.md | Run search and scoring on a timer, with a kill switch | L5 | L5 |
-| /measure | playbooks/14-measure.md | Reply rate by role family and source; what to grow or cut | L0 | L1 |
+| /measure | playbooks/14-measure.md | Reply and interview rates by resume, route, source and lane; what to grow or cut | L0 | L1 |
 | /daily | playbooks/15-daily-loop.md | Run today's loop: new roles, packs, follow-ups, confirmations | L0 | L5 |
 | /interview | playbooks/16-interview.md | Interview prep, practice and a one-page cheat sheet | L0 | L2 |
 | /replies | playbooks/17-replies.md | Sort replies and draft responses | L0 | L3 |
@@ -54,7 +54,7 @@ The slash commands run these for the mechanical work: `python3 -m callback <comm
 | /replies | `replies`; `replies draft <id> --kind interview\|assessment\|offer\|rejection\|recruiter\|follow_up\|reschedule\|withdraw\|accept\|decline` |
 | /offer | `offer <file.yaml> [--counter <name>] [--ask N]` |
 | /network | `network [list\|add\|update\|due\|draft]` (people asked go to me/network.csv) |
-| /measure | `measure` |
+| /measure | `measure [--json] [--save]` (reply and interview rates by role family, resume variant, route, source, lane, tier, job system and age; matured rows only; grow or cut only at n >= 20; replies from the tracker and its event log; a one-line summary shows in `status`, the tables on `dashboard`) |
 | /pace | `pace` |
 
 Live answers use the person's own AI command line, never a service of Callback's: `CALLBACK_AI` (claude, codex, gemini, agent, off; default the first one installed, else agent), or `CALLBACK_AI_CMD` (any command; the prompt goes to its stdin), `CALLBACK_AI_MODEL`.

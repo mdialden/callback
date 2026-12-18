@@ -538,54 +538,162 @@ def steer(n: int, rate: float | None, base: float | None, min_n: int = 20) -> st
     return "hold"
 
 
+REPLY_EVENT = re.compile(r"reply|interview|reject|offer|screen|assessment", re.I)
+ROUTE_WORDS = (("email", r"mailto:|\bemail"), ("phone", r"tel:|\bphone|\bcall\b"), ("walk_in", r"walk.?in|in person"),
+               ("agency", r"agency|recruiter"), ("paper", r"paper|mail(ed)? in|\.pdf\b"))
+DIMS = (("family", "role family"), ("resume_variant", "resume variant"), ("route", "route"), ("source", "source"),
+        ("lane", "lane"), ("tier", "tier"), ("ats", "job system"), ("age", "days since sent"))
+
+
+def route_of(r: dict) -> str:
+    """How the application went in: online, email, phone, walk_in, agency or paper (from the tracker row)."""
+    via = f"{r.get('submitted_via') or ''} {r.get('apply_route') or ''}".strip().lower()
+    for name, rx in ROUTE_WORDS:
+        if re.search(rx, via):
+            return name
+    return "online" if via or r.get("url") else ""
+
+
+def age_bucket(bd: int) -> str:
+    return "0-4 business days" if bd < 5 else "5-9" if bd < 10 else "10-19" if bd < 20 else "20+"
+
+
+def with_events(rows: list[dict], events: list[dict] | None) -> list[dict]:
+    """Rows with reply_kind / reply_at filled from the event log when the row itself has none."""
+    by_app: dict[str, list] = defaultdict(list)
+    for e in events or []:
+        if REPLY_EVENT.search(str(e.get("kind") or "")):
+            by_app[str(e.get("application_id") or "")].append(e)
+    out = []
+    for r in rows:
+        r = dict(r)
+        ev = sorted(by_app.get(str(r.get("id") or ""), []), key=lambda e: str(e.get("at") or ""))
+        if ev and not (r.get("reply_kind") or r.get("reply_at")):
+            pos = [e for e in ev if any(p in str(e.get("kind") or "").lower() for p in POSITIVE)]
+            e = (pos or ev)[0]
+            r["reply_kind"], r["reply_at"] = str(e.get("kind") or "reply"), str(e.get("at") or "")[:10]
+        out.append(r)
+    return out
+
+
+def _key(r: dict, dim: str, today: date) -> str:
+    if dim == "route":
+        v = route_of(r)
+    elif dim == "age":
+        v = age_bucket(business_days(_day(r["submitted_at"]), today))
+    else:
+        v = r.get(dim) or (r.get("tier") if dim == "family" else "")
+    return str(v or "(not set)")
+
+
 def reply_rates(rows: list[dict], dim: str = "family", today: date | None = None, mature_days: int = 10,
                 min_n: int = 20) -> dict:
-    """Reply rate per bucket of `dim`, on matured applications only (sent at least `mature_days` business days ago).
-    A bucket gets a grow / cut / hold call only at matured n >= min_n."""
+    """Reply and interview rate per bucket of `dim`, on matured applications only (sent at least `mature_days`
+    business days ago). A bucket gets a grow / cut / hold call only at matured n >= min_n."""
     today = today or date.today()
     sent = sent_rows(rows)
     mat = [r for r in sent if business_days(_day(r["submitted_at"]), today) >= mature_days]
     base = sum(replied(r) for r in mat) / len(mat) if mat else None
     g: dict[str, list] = defaultdict(list)
     for r in sent:
-        key = r.get(dim) or (r.get("tier") if dim == "family" else "") or "(not set)"
-        g[key].append(r)
+        g[_key(r, dim, today)].append(r)
     buckets = []
     for k, items in g.items():
         m = [r for r in items if r in mat]
-        rep = sum(replied(r) for r in m)
+        rep, pos = sum(replied(r) for r in m), sum(positive(r) for r in m)
         rate = rep / len(m) if m else None
-        buckets.append({"bucket": k, "sent": len(items), "matured": len(m), "replies": rep,
-                        "positive": sum(positive(r) for r in m), "rate": rate, "mature_enough": len(m) >= min_n,
+        buckets.append({"bucket": k, "sent": len(items), "matured": len(m), "replies": rep, "positive": pos,
+                        "rate": rate, "interview_rate": pos / len(m) if m else None,
+                        "replies_so_far": sum(replied(r) for r in items), "mature_enough": len(m) >= min_n,
                         "steer": steer(len(m), rate, base, min_n)})
     buckets.sort(key=lambda b: (-b["matured"], -b["sent"], b["bucket"]))
-    return {"dim": dim, "sent": len(sent), "matured": len(mat), "rate": base, "buckets": buckets,
-            "mature_days": mature_days, "min_n": min_n}
+    return {"dim": dim, "sent": len(sent), "matured": len(mat), "rate": base,
+            "positive": sum(positive(r) for r in mat), "buckets": buckets, "mature_days": mature_days, "min_n": min_n}
+
+
+def measure_data(rows: list[dict], events: list[dict] | None = None, mature_days: int = 10, min_n: int = 20,
+                 today: date | None = None) -> dict:
+    """Every dimension at once, plus the grow / cut / hold / too-early lists. Dimensions with nothing set are left out."""
+    today = today or date.today()
+    rows = with_events(rows, events)
+    first = reply_rates(rows, "family", today, mature_days, min_n)
+    sent = sent_rows(rows)
+    dims = {}
+    for dim, _ in DIMS:
+        res = first if dim == "family" else reply_rates(rows, dim, today, mature_days, min_n)
+        if res["buckets"] and not (len(res["buckets"]) == 1 and res["buckets"][0]["bucket"] == "(not set)"):
+            dims[dim] = res
+    calls: dict[str, list] = {"grow": [], "cut": [], "hold": [], "too early": []}
+    for dim, label in DIMS:
+        if dim == "age" or dim not in dims:
+            continue
+        for b in dims[dim]["buckets"]:
+            word = b["steer"].split(" ")[0] if b["mature_enough"] else "too early"
+            calls.setdefault(word, []).append(f"{label}: {b['bucket']}" + ("" if b["mature_enough"] else f" (n={b['matured']})"))
+    return {"today": today.isoformat(), "sent": len(sent), "matured": first["matured"], "replies": sum(replied(r) for r in sent
+            if business_days(_day(r["submitted_at"]), today) >= mature_days), "positive": first["positive"],
+            "rate": first["rate"], "interview_rate": (first["positive"] / first["matured"]) if first["matured"] else None,
+            "replies_so_far": sum(replied(r) for r in sent), "verified": sum(1 for r in sent if r.get("verified") == "yes"),
+            "mature_days": mature_days, "min_n": min_n, "dims": dims, "calls": calls}
+
+
+def _pct(x) -> str:
+    return "-" if x is None else f"{x:.0%}"
 
 
 def measure(rows: list[dict], events: list[dict] | None = None, mature_days: int = 10, min_n: int = 20,
             today: date | None = None) -> str:
-    """Reply rate by role family, source, lane, tier, resume variant and ATS, on matured applications only."""
-    today = today or date.today()
-    first = reply_rates(rows, "family", today, mature_days, min_n)
-    if not first["matured"]:
+    """Reply and interview rates by role family, resume variant, route, source, lane, tier, job system and age,
+    on matured applications only, with grow / cut calls only where a group has enough data."""
+    d = measure_data(rows, events, mature_days, min_n, today)
+    if not d["matured"]:
         return (f"Nothing to measure yet: applications need {mature_days} business days before reply rates mean anything"
-                f" ({first['sent']} sent so far).")
-    pct = lambda x: "-" if x is None else f"{x:.0%}"
-    verified = sum(1 for r in sent_rows(rows) if r.get("verified") == "yes")
-    out = [f"Matured: {first['matured']} of {first['sent']} sent (at least {mature_days} business days old). "
-           f"Reply rate: {pct(first['rate'])}. Verified with proof: {verified} of {first['sent']}.", ""]
-    for dim in ("family", "source", "lane", "tier", "resume_variant", "ats"):
-        res = first if dim == "family" else reply_rates(rows, dim, today, mature_days, min_n)
-        if len(res["buckets"]) == 1 and res["buckets"][0]["bucket"] == "(not set)":
+                f" ({d['sent']} sent so far, {d['replies_so_far']} replies already).")
+    out = [f"Matured: {d['matured']} of {d['sent']} sent (at least {mature_days} business days old). "
+           f"Reply rate: {_pct(d['rate'])}. Interviews: {d['positive']} ({_pct(d['interview_rate'])}). "
+           f"Verified with proof: {d['verified']} of {d['sent']}.", ""]
+    if d["verified"] < d["sent"]:
+        out += [f"Note: {d['sent'] - d['verified']} sent without proof (no confirmation page or email); they count as sent.", ""]
+    for dim, label in DIMS:
+        res = d["dims"].get(dim)
+        if not res:
             continue
-        out += [f"## By {dim.replace('_', ' ')}", "", "| Group | Sent | Matured | Replies | Rate | Call |", "|---|---|---|---|---|---|"]
-        out += [f"| {b['bucket']} | {b['sent']} | {b['matured']} | {b['replies']} | {pct(b['rate'])} | {b['steer']} |"
-                for b in res["buckets"]]
+        out += [f"## By {label}", "", "| Group | Sent | Matured | Replies | Rate | Interviews | Call |", "|---|---|---|---|---|---|---|"]
+        out += [f"| {b['bucket']} | {b['sent']} | {b['matured']} | {b['replies']} | {_pct(b['rate'])} | {b['positive']} | "
+                f"{b['steer']} |" for b in res["buckets"]]
         out.append("")
-    if first["matured"] < min_n:
-        out.append(f"Under {min_n} matured applications: treat these as hints, not decisions.")
+    c = d["calls"]
+    out += ["## What to change", ""]
+    if not (c["grow"] or c["cut"] or c["hold"]):
+        out.append(f"Too early to steer: no group has {min_n} matured applications yet. Keep the mix and look again next week.")
+    else:
+        out += [f"- Grow: {'; '.join(c['grow']) or 'none yet'}", f"- Cut: {'; '.join(c['cut']) or 'none yet'}"]
+        if c["hold"]:
+            out.append(f"- Hold: {'; '.join(c['hold'])}")
+        out.append("Change one thing at a time, so the next reading says what worked.")
+    if c["too early"]:
+        out.append(f"- Too early (under {min_n} matured): " + "; ".join(c["too early"][:12]) + (" ..." if len(c["too early"]) > 12 else ""))
+    if d["matured"] < min_n:
+        out += ["", f"Small sample: {d['matured']} matured applications in all. Treat every rate above as a hint, not a decision."]
     return "\n".join(out).rstrip() + "\n"
+
+
+def measure_line(rows: list[dict], events: list[dict] | None = None, mature_days: int = 10, min_n: int = 20,
+                 today: date | None = None) -> str:
+    """One line for /status and the digest."""
+    d = measure_data(rows, events, mature_days, min_n, today)
+    if not d["sent"]:
+        return ""
+    if not d["matured"]:
+        return f"Replies: {d['replies_so_far']} so far on {d['sent']} sent; rates show once applications are {mature_days} business days old."
+    line = (f"Replies: {d['replies']} of {d['matured']} matured ({_pct(d['rate'])}), interviews {d['positive']} "
+            f"({_pct(d['interview_rate'])}).")
+    c = d["calls"]
+    if c["grow"] or c["cut"]:
+        line += " " + " ".join(x for x in (f"Grow: {c['grow'][0]}." if c["grow"] else "", f"Cut: {c['cut'][0]}." if c["cut"] else "") if x)
+    else:
+        line += f" Too early to steer (a group needs {min_n} matured)."
+    return line + " Details: python3 -m callback measure"
 
 
 # ---------------------------------------------------------------- pace

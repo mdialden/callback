@@ -1,11 +1,11 @@
 ---
 name: callback-measure
-description: Callback /measure: Reply rate by role family and source; what to grow or cut. Use when the person types /measure or asks for this in their own words.
+description: Callback /measure: Reply and interview rates by resume, route, source and lane; what to grow or cut. Use when the person types /measure or asks for this in their own words.
 ---
 
 # Callback /measure
 
-Reply rate by role family and source; what to grow or cut.
+Reply and interview rates by resume, route, source and lane; what to grow or cut.
 
 1. Read `CORE.md` (how to talk, pinned rules, saving) if it is not already in context.
 2. Re-read the person's files now, every time: `me/progress.md`, `me/record.md`, `me/answers.yaml`, `me/policy.yaml`, `me/search.yaml`, `me/facts.yaml`, `me/tracker.csv`. If `me/` does not exist, run `python3 scripts/init_me.py` and start /onboard.

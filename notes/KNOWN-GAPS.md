@@ -9,10 +9,11 @@ What is not built or not proven yet. Remove a line when it is fixed.
 - Tested only through fakes: the weasyprint PDF route, openpyxl, the 1Password and Bitwarden CLIs, systemd, Task Scheduler.
 
 ## Limits by design
-- Dayforce, Taleo, SuccessFactors and Oracle are by hand only. Australia has no public government feed.
+- Taleo, SuccessFactors and Oracle are by hand only. Dayforce is read only with `employers pull --browser` (headless Chrome, tested on a synthetic portal, not live). Wellfound, Built In, YC jobs and Superpath parsers follow their page data as seen when ported (tested on synthetic pages, not checked live from Callback); Wellfound often refuses automated readers, which shows as blocked. YC role pages cover a fixed set of role kinds; applying there needs a YC account. Handshake (no public listing without sign-in), Work at a Startup and other sign-in boards stay by hand. Signal feeds default to two public startup-news feeds; company names come from headlines and can be wrong. Australia has no public government feed.
 - Job Bank's city filter is left to the scorer; Job Bank is searched once per province.
 - Routing by form system is from the porting notes; the page-marker check (Turnstile, hCaptcha) runs only when `fill tab` has the page open, not before `fill run` opens anything. The Job Bank stager is tested with fixtures and fakes, not live.
 - Find a Job (UK) answered 503 from outside the UK during the E2E run; not checked from inside the UK.
+- Measure counts tracker rows only: outreach messages and referral asks are not part of the reply rates. Route is read from `submitted_via` and the apply link; rows with neither show as not set.
 - Tracker: no `selected_at` column (earlier picks come from `me/runs/*/selected.json`). Remote tracker copies receive changes; nothing syncs back.
 
 ## Not built

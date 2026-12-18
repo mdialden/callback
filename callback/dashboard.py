@@ -158,6 +158,34 @@ def _rates(rows: list[dict], today: date, mature_days: int, min_n: int) -> str:
             f"<p class=note>Matured means sent at least {mature_days} business days ago. {overall}</p>")
 
 
+def _what_works(rows: list[dict], events: list[dict] | None, today: date, mature_days: int, min_n: int) -> str:
+    """Reply and interview rates by resume variant, route, source and lane, with grow / cut calls only on enough data."""
+    from .tools import DIMS, measure_data
+    d = measure_data(rows, events, mature_days, min_n, today)
+    if not d["sent"]:
+        return ""
+    labels = dict(DIMS)
+    blocks = []
+    for dim in ("resume_variant", "route", "source", "lane"):
+        res = d["dims"].get(dim)
+        if not res:
+            continue
+        trs = []
+        for b in res["buckets"][:8]:
+            ok = b["mature_enough"]
+            rate = f"{b['rate']:.0%}" if ok and b["rate"] is not None else "too early"
+            call = b["steer"] if ok else f"{b['matured']} of {min_n} needed"
+            trs.append(f"<tr><td>{e(b['bucket'])}</td><td class=n>{b['sent']}</td><td class=n>{b['matured']}</td>"
+                       f"<td class=n>{e(rate)}</td><td class=n>{b['positive'] if ok else ''}</td><td>{e(call)}</td></tr>")
+        blocks.append(f"<section><h2>By {e(labels[dim])}</h2><div class=scroll><table><tr><th>Group</th><th class=n>Sent</th>"
+                      f"<th class=n>Matured</th><th class=n>Rate</th><th class=n>Interviews</th><th>Call</th></tr>{''.join(trs)}</table></div></section>")
+    if not blocks:
+        return ""
+    note = (f"Interviews: {d['positive']} of {d['matured']} matured." if d["matured"] >= min_n
+            else f"Small sample: {d['matured']} matured. Rates show once a group reaches {min_n}.")
+    return f"<div class=grid>{''.join(blocks)}</div><p class=note>{e(note)}</p>"
+
+
 def _more(items: list, cap: int) -> str:
     return f"oldest {cap} of {len(items)}" if len(items) > cap else ""
 
@@ -196,7 +224,7 @@ def _pay(j: dict) -> str:
 
 def render(rows: list[dict], matches: list[dict] | None = None, name: str = "", today: date | None = None,
            goal_per_week: int = 5, mature_days: int = 10, min_n: int = 20, follow_days: int = 7,
-           todo: list[dict] | None = None) -> str:
+           todo: list[dict] | None = None, events: list[dict] | None = None) -> str:
     today = today or date.today()
     counts = status_counts(rows)
     needs = [r for r in rows if r.get("status") == "needs_you" or (r.get("needs_you") and r.get("status") not in ENDED)]
@@ -234,6 +262,7 @@ def render(rows: list[dict], matches: list[dict] | None = None, name: str = "", 
 <section><h2>Weekly pace</h2>{_weeks(rows, goal_per_week, today)}</section>
 <section><h2>Reply rate by role family</h2>{_rates(rows, today, mature_days, min_n)}</section>
 </div>
+{_what_works(rows, events, today, mature_days, min_n)}
 <section><h2>Open applications</h2>{_table(active, [('#', 'id'), ('Employer', 'company'), ('Role', 'title'), ('Fit', 'fit_score'), ('Status', 'status'), ('Sent', 'submitted_at'), ('Proof', 'evidence_ref')], 'No open applications.')}</section>
 </main><footer>Made by Callback from your own files. Nothing on this page was sent anywhere.</footer></body></html>
 """
