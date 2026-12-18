@@ -6,6 +6,9 @@
     fill kit <id> [--route R]                   apply sheet + email draft / call script / walk-in kit / paper prep
     fill done <id>                              mark a tab as submitted in the progress log
     fill accounts                               which password manager Callback can save account passwords to
+    fill route [ids] [--url U]                  how each role is applied to, by its form system, and why
+    fill jobbank [ids]                          Job Bank postings at the slow government pace: how-to-apply emails
+                                                become email drafts; one Direct Apply staged at a time
     fill tab <id> [--port 9222]                 the tabs method: a new tab, filled, every field dumped (tabs_cli.py)
     fill dump|set|file|text|secret|nav|opts|indeed-check   work on one open tab (tabs_cli.py)
 """
@@ -18,7 +21,7 @@ from .. import paths
 
 from .tabs_cli import TAB_ACTIONS
 
-ACTIONS = ("run", "refill", "status", "kit", "done", "accounts") + TAB_ACTIONS
+ACTIONS = ("run", "refill", "status", "kit", "done", "accounts", "route", "jobbank") + TAB_ACTIONS
 
 
 def add_arguments(p: argparse.ArgumentParser) -> None:
@@ -36,6 +39,7 @@ def add_arguments(p: argparse.ArgumentParser) -> None:
     p.add_argument("--no-live", action="store_true", help="fill tab / run: skip the live AI answers pass")
     p.add_argument("--max-tabs", type=int, help="most tabs left open for you at once (default 6, CALLBACK_MAX_TABS)")
     p.add_argument("--retries", type=int, default=2, help="reopen a crashed or closed tab this many times")
+    p.add_argument("--force", action="store_true", help="fill tab: open a tab even where the route says your own browser")
 
 
 def _split(args: list[str]) -> tuple[str, list[str]]:
@@ -104,6 +108,20 @@ def main(a: argparse.Namespace, out=print) -> int:
         out("Callback drafts only. You send the email, make the call, hand in the form and press Submit.")
         return 0
 
+    if action == "route":
+        from . import systems
+        rows = [r for r in (tr.get(i) for i in ids) if r] if ids else [r for r in tr.rows() if r.get("status") in ("ready", "packed", "needs_you")]
+        if a.url:
+            rows = [{"id": "link", "url": a.url}]
+        if not rows:
+            out("No roles to route. Give ids, or --url <link>.")
+            return 1
+        out("| # | Employer | Role | Route | Why |\n|---|---|---|---|---|")
+        for r in rows:
+            x = systems.route_for(_item(r) if r.get("id") != "link" else r)
+            out(f"| {r.get('id')} | {r.get('company') or ''} | {r.get('title') or ''} | {x['route']} ({x['system'] or '-'}) | {x['why']} |")
+        return 0
+
     if action == "done":
         for rid in ids:
             prog.mark(rid, "Submitted", "you pressed Submit")
@@ -114,6 +132,9 @@ def main(a: argparse.Namespace, out=print) -> int:
         out("Filling tabs needs level L4 (browser), which is off. Say yes to L4 in Block 8, or use apply sheets: "
             "python3 -m callback fill kit <id>")
         return 1
+
+    if action == "jobbank":
+        return _jobbank(a, ids, prof, tr, prog, out)
 
     if action == "refill":
         by_id = {r["id"]: _item(r) for r in tr.rows()}
@@ -131,8 +152,14 @@ def main(a: argparse.Namespace, out=print) -> int:
         if not items:
             out("Nothing ready to fill. Make packs first: python3 -m callback tailor <id>")
             return 0
+        from . import systems
+        items, other = systems.split(items)
+        routed = [_routed(it, r, prof, guidance) for it, r in other]
+        if not items:
+            out(fill.table(routed, guidance))
+            return 0
         try:
-            results = fill.run_fill(prof.answers, items, port=a.port, headless=a.headless, progress=prog,
+            results = routed + fill.run_fill(prof.answers, items, port=a.port, headless=a.headless, progress=prog,
                                    max_tabs=getattr(a, "max_tabs", None), retries=getattr(a, "retries", 2))
         except RuntimeError as e:
             out(str(e))
@@ -151,4 +178,70 @@ def main(a: argparse.Namespace, out=print) -> int:
     out(fill.table(results, guidance))
     out(f"\nProgress log: {prog.md}")
     out("Callback never presses Submit. Check each tab, then press it yourself. Then: python3 -m callback fill done <id>")
+    return 0
+
+
+def _routed(item: dict, r: dict, prof, guidance: str) -> dict:
+    """A role that is not filled in a tab: write its apply sheet (and kit) and say why."""
+    from . import routes, systems
+    rid = str(item.get("id"))
+    pk = paths.me("packs", rid)
+    try:
+        route = r["route"] if r["route"] in routes.ROUTES else "online"
+        cover = pk / "cover.md"
+        routes.write_kit(prof.answers, item, pk / "apply", route=route,
+                         files={k: v for k, v in (item.get("files") or {}).items() if Path(v).is_file()},
+                         cover_text=cover.read_text(encoding="utf-8") if cover.is_file() else None, guidance=guidance)
+        where = f"apply sheet in me/packs/{rid}/apply/"
+    except Exception as e:  # noqa: BLE001
+        where = f"apply sheet not written ({str(e)[:60]})"
+    nxt = {"jobbank": f"run `fill jobbank {rid}`"}.get(r["route"], where)
+    return {"id": item.get("id"), "company": item.get("company"), "title": item.get("title"), "verdict": "Needs you",
+            "route": r["route"], "reasons": [f"{systems.say(r)}; {nxt}"], "notes": []}
+
+
+def _jobbank(a, ids, prof, tr, prog, out) -> int:
+    """Job Bank postings at the slow pace, in the dedicated browser."""
+    import os
+    from datetime import date
+    from . import jobbank, systems
+    if not prof.permission("L4") and not a.yes:
+        out("The Job Bank stager uses the browser (L4), which is off. Use the apply sheets: python3 -m callback fill kit <id>")
+        return 1
+    flag = prog.dir / "jobbank-blocked.txt"
+    if flag.is_file() and flag.read_text(encoding="utf-8").startswith(date.today().isoformat()):
+        out("Job Bank showed its firewall page earlier today: it is not retried today. " + flag.read_text(encoding="utf-8").strip())
+        return 1
+    rows = [r for r in (tr.get(i) for i in ids) if r] if ids else [
+        r for r in tr.rows() if r.get("status") in ("ready", "packed") and systems.route_for(_item(r))["route"] == "jobbank"]
+    if not rows:
+        out("No Job Bank roles to stage.")
+        return 0
+    from . import launch
+    from .cdp import Browser
+    port = a.port or int(os.environ.get("CALLBACK_CDP_PORT", "9333"))
+    launch(port, headless=a.headless)
+    b = Browser(port)
+    try:
+        tab = b.new_tab("about:blank")
+        out(f"Job Bank: {len(rows[: a.max])} posting(s), 20 seconds or more apart. Leave the browser alone until it says done.")
+        results = jobbank.stage(tab, [_item(r) for r in rows[: a.max]], prof.answers)
+    finally:
+        b.close()
+    for r in results:
+        prog.record({**r, "ats": "jobbank"})
+        ch = {"needs_you": "; ".join(r.get("reasons") or [])}
+        if r.get("apply_route"):
+            ch["apply_route"] = r["apply_route"]
+        if r.get("verdict") == "Blocked":
+            ch["status"] = "blocked"
+            prog.dir.mkdir(parents=True, exist_ok=True)
+            flag.write_text(f"{date.today().isoformat()} {r['reasons'][0]}\n", encoding="utf-8")
+        try:
+            tr.update(str(r["id"]), **ch)
+        except Exception:  # noqa: BLE001
+            pass
+    from .. import fill
+    out(fill.table(results, prof.guidance))
+    out("Callback drafts only: you send each email and press Submit on Job Bank.")
     return 0

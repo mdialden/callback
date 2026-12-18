@@ -14,7 +14,8 @@ Use the job inbox to prove applications, catch replies fast, fetch login codes, 
 3. **Replies:** sort into interview request, request for information, assessment, rejection, auto-reply, other. Hand to /replies.
 4. **Login codes:** when a form sends a one-time code, read it only for an application the person approved, and only while filling.
 5. **Follow-ups due:** draft a short follow-up for each application 7 days old with no reply. Drafts only.
-6. **Evening sweep:** run steps 2 and 3 each evening if /schedule is on.
+6. **Apply-by-email roles:** a role whose apply route is an email (for example a Job Bank posting read by `fill jobbank`) gets its application email drafted by `fill kit <id>` (resume and cover attached). Drafts only: the person sends it, or approves it for sending.
+7. **Evening sweep:** run steps 2 and 3 each evening if /schedule is on.
 
 ## Outputs
 - Tracker updates, sorted replies, follow-up drafts.

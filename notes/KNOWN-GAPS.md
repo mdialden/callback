@@ -11,6 +11,7 @@ What is not built or not proven yet. Remove a line when it is fixed.
 ## Limits by design
 - Dayforce, Taleo, SuccessFactors and Oracle are by hand only. Australia has no public government feed.
 - Job Bank's city filter is left to the scorer; Job Bank is searched once per province.
+- Routing by form system is from the porting notes; the page-marker check (Turnstile, hCaptcha) runs only when `fill tab` has the page open, not before `fill run` opens anything. The Job Bank stager is tested with fixtures and fakes, not live.
 - Find a Job (UK) answered 503 from outside the UK during the E2E run; not checked from inside the UK.
 - Tracker: no `selected_at` column (earlier picks come from `me/runs/*/selected.json`). Remote tracker copies receive changes; nothing syncs back.
 

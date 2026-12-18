@@ -249,6 +249,12 @@ def _tab(b: Browser, prog: Progress, ids: list[str], a, out) -> int:
     from .workday import apply_url
     url = apply_url(url)
     q = quirks.for_url(url, item.get("ats"))
+    from . import systems
+    rt = systems.route_for({**item, "apply_url": url})
+    if rt["route"] != systems.TABS and not getattr(a, "force", False):
+        out(f"Not a tab for role {rid}: {systems.say(rt)}.")
+        out(f"Apply sheet: python3 -m callback fill kit {rid}. To try a tab anyway (no check is ever bypassed): add --force.")
+        return 2
     tab = tabs.open_tab(b, url, wait=40 if q.get("slow_pages") else 25)
     tab.eval(forms.GUARD_JS)
     store = None
@@ -256,6 +262,12 @@ def _tab(b: Browser, prog: Progress, ids: list[str], a, out) -> int:
         from . import vault
         store = vault.store_for(prof.answers)
     except Exception:  # noqa: BLE001  (no manager: account steps go to the person)
+        pass
+    try:  # page markers: a Turnstile or hCaptcha widget means the person's own browser for Submit
+        seen = systems.route_for({**item, "apply_url": url}, tab.eval("document.documentElement.outerHTML.slice(0, 300000)") or "")
+        if seen["route"] != systems.TABS:
+            out(f"Note: {systems.say(seen)}")
+    except CDPError:
         pass
     if q.get("ats") == "workday" and not getattr(a, "no_live", False):
         item["_live_pass"] = lambda t: live_pass(t, {**item, "apply_url": url}, prog, None, out)

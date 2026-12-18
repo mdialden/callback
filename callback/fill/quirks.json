@@ -1,5 +1,5 @@
 {
-  "_about": "ATS quirks seen on real forms (playbook 08). The filler reads this file. Keys per ATS: hosts (regex on the URL), form_in_iframe, iframe_hosts, open_iframe_directly, bot_check (none|at_submit|before_form), bot_kind, needs_account (per_employer|shared|none), login (password|email_code|session), consent_gate, unlabeled_files, parser_junk, multi_step, next_buttons (regex), signed_in_session, slow_pages, closed_signals (regex on URL or text), employer_address_questions, notes (shown to the person).",
+  "_about": "ATS quirks seen on real forms (playbook 08). The filler reads this file. Keys per ATS: hosts (regex on the URL), form_in_iframe, iframe_hosts, open_iframe_directly, bot_check (none|at_submit|before_form), bot_kind, needs_account (per_employer|shared|none), login (password|email_code|session), consent_gate, unlabeled_files, parser_junk, multi_step, next_buttons (regex), signed_in_session, slow_pages, closed_signals (regex on URL or text), employer_address_questions, notes (shown to the person). route (tabs|apply_sheet|your_chrome|jobbank|by_hand) and route_why: how `fill` applies on this system and why (systems.py).",
   "greenhouse": {
     "hosts": "greenhouse\\.io|gh_jid=",
     "form_in_iframe": true,
@@ -7,18 +7,24 @@
     "open_iframe_directly": true,
     "bot_check": "none",
     "closed_signals": "[?&]error=true",
-    "notes": "Form often sits in an iframe on the company site; Callback opens the form page itself. Closed jobs redirect to the board with ?error=true. New boards use searchable dropdowns, a phone Country code dropdown (already set), a file-name chip in place of the file input once a file is attached, and reCAPTCHA at Submit (yours)."
+    "notes": "Form often sits in an iframe on the company site; Callback opens the form page itself. Closed jobs redirect to the board with ?error=true. New boards use searchable dropdowns, a phone Country code dropdown (already set), a file-name chip in place of the file input once a file is attached, and reCAPTCHA at Submit (yours).",
+    "route": "tabs",
+    "route_why": "filled in a tab; you check it and press Submit"
   },
   "lever": {
     "hosts": "jobs\\.lever\\.co",
     "bot_check": "at_submit",
     "bot_kind": "hCaptcha",
-    "notes": "hCaptcha may show when you press Submit; that part is yours. If the form refuses the dedicated browser, use the apply sheet in your regular browser."
+    "notes": "hCaptcha may show when you press Submit; that part is yours. If the form refuses the dedicated browser, use the apply sheet in your regular browser.",
+    "route": "your_chrome",
+    "route_why": "Lever's anti-bot check rejects automated browsers: open the link in your regular Chrome and copy from the apply sheet"
   },
   "ashby": {
     "hosts": "ashbyhq\\.com",
     "bot_check": "none",
-    "notes": "Yes/No questions are buttons (pills), not radios; check each one by eye. Location is a searchable dropdown."
+    "notes": "Yes/No questions are buttons (pills), not radios; check each one by eye. Location is a searchable dropdown.",
+    "route": "tabs",
+    "route_why": "filled in a tab; you check it and press Submit"
   },
   "workday": {
     "hosts": "myworkdayjobs\\.com|myworkday\\.com",
@@ -27,7 +33,9 @@
     "multi_step": true,
     "next_buttons": "^(next|save and continue|continue)$",
     "parser_junk": true,
-    "notes": "One account per employer. Callback creates it only with your yes, and the password goes straight to your password manager. Several pages; Callback stops at Review. Dropdowns are button lists."
+    "notes": "One account per employer. Callback creates it only with your yes, and the password goes straight to your password manager. Several pages; Callback stops at Review. Dropdowns are button lists.",
+    "route": "tabs",
+    "route_why": "filled in a tab; you check it and press Submit"
   },
   "successfactors": {
     "hosts": "successfactors\\.(com|eu)|jobs\\.sap\\.com",
@@ -80,13 +88,17 @@
     "hosts": "apply\\.workable\\.com|workable\\.com/j/",
     "bot_check": "at_submit",
     "bot_kind": "Turnstile",
-    "notes": "Cloudflare Turnstile at Submit; if it fails in this browser, submit from your regular browser with the apply sheet. Workable keeps drafts."
+    "notes": "Cloudflare Turnstile at Submit; if it fails in this browser, submit from your regular browser with the apply sheet. Workable keeps drafts.",
+    "route": "apply_sheet",
+    "route_why": "Cloudflare Turnstile blocks automated Chrome on this system at Submit: fill it from the apply sheet in your own browser"
   },
   "jazzhr": {
     "hosts": "applytojob\\.com",
     "bot_check": "at_submit",
     "bot_kind": "Turnstile",
-    "notes": "Turnstile at Submit."
+    "notes": "Turnstile at Submit.",
+    "route": "apply_sheet",
+    "route_why": "Cloudflare Turnstile blocks automated Chrome on this system at Submit: fill it from the apply sheet in your own browser"
   },
   "paylocity": {
     "hosts": "recruiting\\.paylocity\\.com",
@@ -96,20 +108,26 @@
     "next_buttons": "^(next|continue|save and continue)$",
     "parser_junk": true,
     "employer_address_questions": true,
-    "notes": "Several steps; the resume parser puts junk into work history (city in the street line): fix it. Asks each past employer's street, postal code and reason for leaving. Turnstile at the end."
+    "notes": "Several steps; the resume parser puts junk into work history (city in the street line): fix it. Asks each past employer's street, postal code and reason for leaving. Turnstile at the end.",
+    "route": "apply_sheet",
+    "route_why": "Cloudflare Turnstile blocks automated Chrome on this system at Submit: fill it from the apply sheet in your own browser"
   },
   "rippling": {
     "hosts": "ats\\.rippling\\.com|rippling\\.com/.*/jobs",
     "bot_check": "at_submit",
     "bot_kind": "Turnstile",
     "unlabeled_files": true,
-    "notes": "File inputs have no label: first is the resume, second the cover letter. Turnstile at Submit."
+    "notes": "File inputs have no label: first is the resume, second the cover letter. Turnstile at Submit.",
+    "route": "apply_sheet",
+    "route_why": "Cloudflare Turnstile blocks automated Chrome on this system at Submit: fill it from the apply sheet in your own browser"
   },
   "clearcompany": {
     "hosts": "clearcompany\\.com|hrmdirect\\.com",
     "bot_check": "at_submit",
     "bot_kind": "Turnstile",
-    "notes": "Turnstile at Submit."
+    "notes": "Turnstile at Submit.",
+    "route": "apply_sheet",
+    "route_why": "Cloudflare Turnstile blocks automated Chrome on this system at Submit: fill it from the apply sheet in your own browser"
   },
   "bamboohr": {
     "hosts": "bamboohr\\.com",
@@ -149,7 +167,9 @@
     "multi_step": true,
     "parser_junk": true,
     "employer_address_questions": true,
-    "notes": "Asks for past employers' addresses and supervisors; parser entries need cleaning."
+    "notes": "Asks for past employers' addresses and supervisors; parser entries need cleaning.",
+    "route": "by_hand",
+    "route_why": "Dayforce forms refuse automated filling: apply by hand from the apply sheet (postings are read by the dayforce source)"
   },
   "breezy": {
     "hosts": "breezy\\.hr",
@@ -181,17 +201,31 @@
   "linkedin": {
     "hosts": "linkedin\\.com",
     "signed_in_session": true,
-    "notes": "Easy Apply needs your own signed-in session. Sign in once in the dedicated browser profile, or apply from the company's own site."
+    "notes": "Easy Apply needs your own signed-in session. Sign in once in the dedicated browser profile, or apply from the company's own site.",
+    "route": "your_chrome",
+    "route_why": "needs your own signed-in session: apply in your regular browser from the apply sheet"
   },
   "indeed": {
     "hosts": "indeed\\.com",
     "signed_in_session": true,
-    "notes": "Indeed apply needs your own signed-in session. It reuses the last uploaded resume: check the file name on the review page (fill indeed-check) before you submit. Once the review step has shown, Continue on an earlier page submits; Callback never presses Continue on Indeed. Swap a resume only through the file input."
+    "notes": "Indeed apply needs your own signed-in session. It reuses the last uploaded resume: check the file name on the review page (fill indeed-check) before you submit. Once the review step has shown, Continue on an earlier page submits; Callback never presses Continue on Indeed. Swap a resume only through the file input.",
+    "route": "your_chrome",
+    "route_why": "needs your own signed-in session: apply in your regular browser from the apply sheet"
   },
   "wellfound": {
     "hosts": "wellfound\\.com|angel\\.co",
     "signed_in_session": true,
-    "notes": "Needs your own signed-in session."
+    "notes": "Needs your own signed-in session.",
+    "route": "your_chrome",
+    "route_why": "needs your own signed-in session: apply in your regular browser from the apply sheet"
+  },
+  "jobbank": {
+    "hosts": "jobbank\\.gc\\.ca",
+    "slow_pages": true,
+    "route": "jobbank",
+    "route_why": "Job Bank: its own slow stager (fill jobbank): 20 seconds or more between pages, stops at a firewall page",
+    "consent_gate": false,
+    "notes": "Direct Apply asks to share your email with the employer; that box is yours. Other postings show how to apply (often an email) behind 'Show how to apply'."
   },
   "_generic": {
     "closed_signals": "no longer (available|accepting)|position has been filled|job (is )?(not found|closed|expired)|this (job|posting) (has )?(expired|closed)|page not found",
