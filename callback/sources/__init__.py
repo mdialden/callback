@@ -7,7 +7,8 @@ report[source] = {"found": n, "kept": n, "status": "ok" | "blocked" | "error" | 
 "by hand" lines are places worth checking that have no public feed; the note holds the link.
 
 Channel groups read from search.yaml `channels:`
-    general_boards                 indeed linkedin glassdoor ziprecruiter google (python-jobspy), adzuna, jooble
+    general_boards                 indeed linkedin glassdoor ziprecruiter google (python-jobspy), adzuna, jooble,
+                                   wellfound, builtin, ycjobs, superpath
     government_banks               usajobs jobbank findajob nhsjobs
     remote_boards                  remotive remoteok weworkremotely himalayas jobicy arbeitnow
     community_and_nonprofit_boards charityvillage

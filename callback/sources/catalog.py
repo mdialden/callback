@@ -38,6 +38,11 @@ SOURCES: dict[str, dict] = {
     "himalayas": {"group": "remote_boards", "via": "boards", "countries": ANY, "term": True},
     "jobicy": {"group": "remote_boards", "via": "boards", "countries": ANY, "term": True},
     "arbeitnow": {"group": "remote_boards", "via": "boards", "countries": ["DE", "AT", "CH", "NL"], "term": False},
+    # startup and tech boards (Wellfound applies need a Wellfound account: the person applies in their own browser)
+    "wellfound": {"group": "general_boards", "via": "boards", "countries": ANY, "term": True, "fields": ["tech", "marketing", "sales", "design", "admin", "finance"]},
+    "builtin": {"group": "general_boards", "via": "boards", "countries": ["US"], "term": True, "fields": ["tech", "marketing", "sales", "design", "finance"]},
+    "ycjobs": {"group": "general_boards", "via": "boards", "countries": ANY, "term": True, "fields": ["tech", "marketing", "sales", "design"]},
+    "superpath": {"group": "general_boards", "via": "boards", "countries": ANY, "term": False, "fields": ["marketing"]},
     # community and nonprofit
     "charityvillage": {"group": "community_and_nonprofit_boards", "via": "boards", "countries": ["CA"], "term": True},
 }
@@ -97,6 +102,9 @@ BY_HAND: dict[str, list[dict]] = {
         {"name": "Ethical Jobs (community sector)", "url": "https://www.ethicaljobs.com.au", "group": "community_and_nonprofit_boards"},
     ],
     "*": [
+        {"name": "Handshake (students and new grads; sign-in only, no public feed)", "url": "https://joinhandshake.com", "group": "schools_and_apprenticeship"},
+        {"name": "Work at a Startup (Y Combinator; sign-in to see roles)", "url": "https://www.workatastartup.com", "group": "general_boards", "fields": ["tech", "marketing", "sales"]},
+        {"name": "Remote Rocketship (refuses automated readers)", "url": "https://www.remoterocketship.com", "group": "remote_boards"},
         {"name": "Randstad", "url": "https://www.randstad.com", "group": "agencies"},
         {"name": "Adecco", "url": "https://www.adecco.com", "group": "agencies"},
         {"name": "ManpowerGroup", "url": "https://www.manpowergroup.com", "group": "agencies"},
@@ -178,6 +186,9 @@ def channels_for(countries: list[str], modes: list[str] | None = None, *, region
             add(group, [i for i in items if not isinstance(i, str) or i not in SOURCES or source_fits(i, cc)])
     if fields and "health" not in fields and "healthcare" not in fields:
         ch["government_banks"] = [n for n in ch.get("government_banks", []) if "health" not in SOURCES.get(n, {}).get("fields", [])]
+    for name in STARTUP_BOARDS:
+        if fields and any(f in fields for f in SOURCES[name]["fields"]) and any(source_fits(name, cc) for cc in ccs):
+            add("general_boards", [name])
     if any(str(m).lower() == "remote" for m in modes or []):
         add("remote_boards", REMOTE_DEFAULT)
     add("public_sector_portals", portals(ccs, regions))
@@ -191,7 +202,8 @@ PACK_FIELDS = {"healthcare-lab": ["health"], "care-aide": ["health"], "childcare
                "retail-hospitality": ["retail"], "retail": ["retail"], "hospitality": ["retail"],
                "customer-service": ["retail", "admin"], "admin": ["admin"], "finance-accounting": ["finance", "admin"],
                "public-sector": ["public"], "security": ["retail"], "first-job": ["retail", "warehouse"],
-               "newcomer": [], "creative": [], "software": [], "marketing-ops": []}
+               "newcomer": [], "creative": ["design", "marketing"], "software": ["tech"], "marketing-ops": ["marketing"]}
+STARTUP_BOARDS = ("wellfound", "builtin", "ycjobs", "superpath")  # added for the fields they list
 
 
 def fields_for_packs(pack_ids: list[str]) -> list[str]:

@@ -380,6 +380,8 @@ def cmd_employers(a) -> int:
         return 1
     from . import http as H, dedupe
     from .sources import universe
+    if a.action == "signals":
+        return _signals(a)
     csv_path = Path(a.csv) if a.csv else paths.me("employers.csv")
     if not csv_path.is_file():
         out(f"No employer list at {csv_path}. Copy templates/employers.csv there and add one employer per line "
@@ -400,6 +402,8 @@ def cmd_employers(a) -> int:
         stale = [r for r in rows if str(r.get("ats", "")).startswith("stale-")]
         out(f"Checked {len(rows)} employers; {len(stale)} boards no longer answer: " + (", ".join(r.get("company", "") for r in stale) or "none"))
         return 0
+    if getattr(a, "browser", False):  # Dayforce portals read in Callback's own headless Chrome
+        rows = [{**r, "_browser": True} for r in rows]
     got, report = universe.pull(rows, http)
     got = dedupe.dedupe(got)
     if a.details:  # read the full posting for roles whose titles fit, so scoring sees pay, shifts and requirements
@@ -418,6 +422,26 @@ def cmd_employers(a) -> int:
     out(f"Read {len(got)} openings from {len(rows)} employers; {len(allrows)} in today's results ({raw}).\n")
     _report_table(report)
     out("\nNext: python3 -m callback score")
+    return 0
+
+
+def _signals(a) -> int:
+    """Employers likely to hire soon: funding and new-office news for your places, and fast growth in your results."""
+    from . import http as H
+    from .sources import signals
+    prof = _profile()
+    cfg = search_config(prof)
+    cfg["countries"] = _countries(prof)
+    http = H.for_person(paths.me_dir(), max_requests=a.max_requests)
+    rows, report = signals.collect(cfg, http, paths.me("runs"), days=a.days)
+    d = run_dir()
+    (d / "signals.json").write_text(json.dumps(rows, indent=1))
+    out(f"{len(rows)} hiring signals (no posting yet). Saved to {d / 'signals.json'}.\n")
+    if rows:
+        out(md_table(rows, [("Employer", "company"), ("Signal", "title"), ("Date", "posted_at"), ("Link", "url")]))
+    _report_table(report)
+    out("\nThese are not postings. To reach out: python3 -m callback outreach (drafts only). "
+        "To watch one for postings: add it to me/employers.csv.")
     return 0
 
 
@@ -1060,7 +1084,9 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--details", type=int, default=10, help="full descriptions fetched per source (0 is fastest)")
     p["sources"].add_argument("--country", help="comma list of country codes (default: your places.countries)")
     e = p["employers"]
-    e.add_argument("action", choices=["build", "pull", "check"], nargs="?", default="build")
+    e.add_argument("action", choices=["build", "pull", "check", "signals"], nargs="?", default="build")
+    e.add_argument("--browser", action="store_true", help="pull: read Dayforce portals in a headless browser (read only)")
+    e.add_argument("--days", type=int, default=30, help="signals: how far back to look")
     e.add_argument("--csv", help="employer list (default me/employers.csv)")
     e.add_argument("--no-probe", action="store_true", help="do not guess board names on public job APIs")
     e.add_argument("--redetect", action="store_true", help="detect the job system again for every row")

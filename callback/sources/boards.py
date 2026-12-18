@@ -9,6 +9,7 @@ Job Bank (Canada) and Find a Job (UK) are read from their public search pages at
 """
 from __future__ import annotations
 
+import html as html_lib
 import json
 import os
 import re
@@ -199,6 +200,132 @@ def _parse_jobicy(data: dict) -> list[dict]:
     return out
 
 
+# ---------------------------------------------------------------- startup and tech boards
+
+def _slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", (text or "").lower()).strip("-")
+
+
+def _apollo(html: str) -> dict:
+    m = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', html or "", re.S)
+    if not m:
+        return {}
+    try:
+        d = json.loads(m.group(1))
+    except ValueError:
+        return {}
+    ap = ((d.get("props") or {}).get("pageProps") or {}).get("apolloState") or {}
+    return ap.get("data") if isinstance(ap.get("data"), dict) else ap
+
+
+def parse_wellfound(html: str) -> list[dict]:
+    """Role and location pages (wellfound.com/role/r/<role>, /role/l/<role>/<city>): the page's own Apollo data."""
+    data = _apollo(html)
+    out, seen = [], set()
+
+    def deref(x):
+        return data.get(x["__ref"], {}) if isinstance(x, dict) and "__ref" in x else x
+
+    for key, st in data.items():
+        if not isinstance(st, dict) or not str(st.get("__typename") or key).startswith("StartupResult"):
+            continue
+        for ref in st.get("highlightedJobListings") or []:
+            j = deref(ref) or {}
+            if not j.get("title") or j.get("id") in seen:
+                continue
+            seen.add(j.get("id"))
+            locs = j.get("locationNames") or []
+            if isinstance(locs, dict):
+                locs = locs.get("json") or []
+            url = f"https://wellfound.com/jobs/{j.get('id')}-{j.get('slug') or _slug(j['title'])}"
+            out.append(make_row("wellfound", company=st.get("name") or "", title=j["title"], location=", ".join(locs),
+                                url=url, posted_at=j.get("liveStartAt"), description=j.get("description") or "",
+                                ats="wellfound", remote=bool(j.get("remote")) or None, pay=j.get("compensation") or None,
+                                req_id=j.get("id"), employment_type=j.get("jobType") or None))
+    return out
+
+
+def parse_builtin(html: str) -> list[dict]:
+    out = []
+    for card in re.split(r'<div[^>]+id="job-card-', html or "")[1:]:
+        jid = re.match(r"(\d+)", card)
+        m = re.search(r'<a[^>]*href="([^"]+)"[^>]*data-id="job-card-title"[^>]*>(.*?)</a>', card, re.S) or \
+            re.search(r'<a[^>]*data-id="job-card-title"[^>]*href="([^"]+)"[^>]*>(.*?)</a>', card, re.S)
+        if not m:
+            continue
+        href, title = m.group(1), strip_html(m.group(2))
+        co = re.search(r'data-id="company-title"[^>]*>(.*?)</', card, re.S)
+
+        def after(icon):
+            x = re.search(icon + r'.*?</i>\s*</div>\s*<div[^>]*>\s*<span[^>]*>(.*?)</span>', card, re.S) or \
+                re.search(icon + r'.*?<span[^>]*>(.*?)</span>', card, re.S)
+            return strip_html(x.group(1)) if x else ""
+        where, mode, pay = after("fa-location-dot"), after("fa-house-building"), after("fa-sack-dollar")
+        url = href if href.startswith("http") else "https://builtin.com" + href
+        out.append(make_row("builtin", company=strip_html(co.group(1)) if co else "", title=title, location=where,
+                            url=url, ats="builtin", default_country="US", pay=pay or None,
+                            remote=True if re.search(r"remote", mode, re.I) else (False if mode else None),
+                            req_id=jid.group(1) if jid else None))
+    return out
+
+
+YC_ROLES = {  # ycombinator.com/jobs/role/<role>: the public pages (workatastartup.com itself needs a YC sign-in)
+    "software-engineer": r"engineer|developer|software|devops|data|machine learning|\bml\b",
+    "design": r"design|ux|ui\b", "product-manager": r"product", "marketing": r"marketing|growth|content|brand|seo",
+    "sales": r"sales|account|business development|\bsdr\b|\bbdr\b", "operations": r"operations|\bops\b|office|admin",
+    "recruiting-hr": r"recruit|talent|people|\bhr\b", "support": r"support|customer|success",
+    "finance": r"finance|accounting|bookkeep|controller",
+}
+
+
+def yc_role(term: str) -> str:
+    return next((r for r, rx in YC_ROLES.items() if re.search(rx, term or "", re.I)), "")
+
+
+def _data_page(page: str) -> dict:
+    m = re.search(r'data-page="([^"]+)"', page or "")
+    if not m:
+        return {}
+    try:
+        return json.loads(html_lib.unescape(m.group(1)))
+    except ValueError:
+        return {}
+
+
+def parse_ycjobs(page: str) -> list[dict]:
+    """Role pages on ycombinator.com/jobs (the page's own data-page JSON). Applying needs a free YC account,
+    or the company's own site."""
+    out = []
+    for j in ((_data_page(page).get("props") or {}).get("jobPostings") or []):
+        if not isinstance(j, dict) or not j.get("title") or j.get("type") == "Internship":
+            continue
+        u = j.get("url") or ""
+        url = u if u.startswith("http") else "https://www.ycombinator.com" + u
+        out.append(make_row("ycjobs", company=j.get("companyName") or "", title=j["title"], location=j.get("location") or "",
+                            url=url, description=j.get("companyOneLiner") or "", ats="ycjobs",
+                            pay=j.get("salaryRange") or None, req_id=j.get("id"),
+                            apply_note="Applying on YC needs a free YC account; the company's own site is the other way in."))
+    return out
+
+
+def parse_superpath(xml_text: str) -> list[dict]:
+    """Superpath's content-marketing board (public RSS). Titles read 'Title @ Company'."""
+    root = ET.fromstring(xml_text.encode("utf-8"))
+    out = []
+    for it in root.iter("item"):
+        t = strip_html(it.findtext("title") or "")
+        title, _, company = t.rpartition(" @ ")
+        if not title:
+            title, company = t, ""
+        desc = strip_html(it.findtext("description") or "")
+        loc = (re.search(r"Location:\s*([^\n]+?)(?:\s+Salary:|$)", desc, re.M) or [None, ""])[1].strip()
+        pay = (re.search(r"Salary:\s*([^\n]+?)(?:\s+Location:|$)", desc, re.M) or [None, ""])[1].strip()
+        out.append(make_row("superpath", company=company, title=title, location=loc or "Remote", url=it.findtext("link") or "",
+                            posted_at=it.findtext("pubDate"), description=desc, ats="superpath", pay=pay or None,
+                            req_id=it.findtext("guid")))
+    return out
+
+
 # ---------------------------------------------------------------- national boards with public feeds or free keys
 
 def parse_nhsjobs(xml_text: str) -> list[dict]:
@@ -284,12 +411,35 @@ def fetch_board(name: str, http, term: str = "", place: str = "", country: str =
         if term:
             rows = []
             for page in (1, 2, 3):
-                got = parse_himalayas(http.get_json("https://himalayas.app/jobs/api/search", params={"q": term, "page": page}))
+                params = {"q": term, "page": page}
+                if country:
+                    params["country"] = country  # roles open to people in that country
+                got = parse_himalayas(http.get_json("https://himalayas.app/jobs/api/search", params=params))
                 rows += got
                 if len(got) < 20:
                     break
             return rows
         return parse_himalayas(http.get_json("https://himalayas.app/jobs/api", params={"limit": 100}))
+    if name == "wellfound":
+        role = _slug(term or "software engineer")
+        city = _slug(place.split(",")[0]) if place else ""
+        url = f"https://wellfound.com/role/l/{role}/{city}" if city else f"https://wellfound.com/role/r/{role}"
+        return parse_wellfound(http.get(url).text)
+    if name == "builtin":
+        params = {"search": term} if term else {}
+        if not place:
+            return parse_builtin(http.get("https://builtin.com/jobs/remote", params=params).text)
+        return parse_builtin(http.get("https://builtin.com/jobs", params={**params, "city": place.split(",")[0].strip()}).text)
+    if name == "ycjobs":
+        role = yc_role(term)
+        if not role:
+            return []  # no YC role page for this kind of work
+        rows = parse_ycjobs(http.get(f"https://www.ycombinator.com/jobs/role/{role}").text)
+        if not place:
+            rows += parse_ycjobs(http.get(f"https://www.ycombinator.com/jobs/role/{role}/remote").text)
+        return _keyword_filter(rows, term) if len(rows) > 40 else rows
+    if name == "superpath":
+        return _keyword_filter(parse_superpath(http.get("https://jobs.superpath.co/api/rss.xml", check_bot=False).text), term)
     if name == "jobicy":
         params = {"count": 100}
         if term:
@@ -345,10 +495,10 @@ class NeedsKey(Exception):
     pass
 
 
-BOARDS = ("remotive", "remoteok", "weworkremotely", "arbeitnow", "himalayas", "jobicy",
-          "jobbank", "findajob", "nhsjobs", "charityvillage", "usajobs", "adzuna", "jooble")
-BOARD_COUNTRY = {"jobbank": "CA", "findajob": "GB", "usajobs": "US", "nhsjobs": "GB", "charityvillage": "CA"}
-TERM_IGNORED = ("remoteok", "weworkremotely", "arbeitnow")  # one pull covers every term
+BOARDS = ("remotive", "remoteok", "weworkremotely", "arbeitnow", "himalayas", "jobicy", "wellfound", "builtin",
+          "ycjobs", "superpath", "jobbank", "findajob", "nhsjobs", "charityvillage", "usajobs", "adzuna", "jooble")
+BOARD_COUNTRY = {"builtin": "US", "jobbank": "CA", "findajob": "GB", "usajobs": "US", "nhsjobs": "GB", "charityvillage": "CA"}
+TERM_IGNORED = ("remoteok", "weworkremotely", "arbeitnow", "superpath")  # one pull covers every term
 REMOTE_BOARDS = ("remotive", "remoteok", "weworkremotely", "arbeitnow", "himalayas", "jobicy")
 
 

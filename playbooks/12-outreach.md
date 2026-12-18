@@ -8,7 +8,7 @@ Reach hiring managers, recruiters and owners directly, in the person's voice, on
 - Channel consent: email, LinkedIn (L5 with written risk acceptance), or drafts only.
 
 ## Steps
-**Engine.** `python3 -m callback outreach list|draft|edit|approve|drop|summary`; `outreach send --go` sends at most one approved item, inside hours and caps. Without `--go` it is a dry run. If Python cannot run here, do the steps below by hand; the result is the same files.
+**Engine.** `python3 -m callback outreach list|draft|edit|approve|drop|summary`; `outreach send --go` sends at most one approved item, inside hours and caps. Without `--go` it is a dry run. Employers from `employers signals` (funding, new office, fast growth; no posting yet) are good first names for a draft; say what the signal was. If Python cannot run here, do the steps below by hand; the result is the same files.
 
 1. **Find the right person** for each role: hiring manager, team lead, owner of a small business, recruiter. Cite where the name came from.
 2. **Draft** a short message: who they are, the role, one proof from the record, one true line about the employer, a plain ask. No claims beyond the record. Run the claims check.

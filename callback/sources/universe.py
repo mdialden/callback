@@ -184,8 +184,12 @@ def pull_one(entry: dict, http, text: str = "") -> tuple[list[dict], str, str]:
     try:
         if fam in ats_mod.FAMILIES and slug:
             rows = ats_mod.board(fam, slug, company, http, text)
+        elif fam == "dayforce" and entry.get("_browser") and slug:
+            from . import dayforce
+            ns, _, board = slug.replace("/", "|").partition("|")
+            rows = dayforce.pull(ns, board or "CANDIDATEPORTAL", company, url=url or None)
         elif fam in ats_mod.BY_HAND:
-            return [], "by hand", f"{ats_mod.BY_HAND[fam]}: {url}"
+            return [], "by hand", f"{ats_mod.BY_HAND[fam]}" + (" (or: employers pull --browser)" if fam == "dayforce" else "") + f": {url}"
         elif fam == "blocked":
             return [], "blocked", f"the site refused automated reading; check it by hand: {url}"
         elif url:

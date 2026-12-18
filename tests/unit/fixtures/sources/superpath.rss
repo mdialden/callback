@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>Sample content jobs</title>
+<item><title>Content Marketing Manager @ Example Co</title><link>https://jobs.example.org/content-marketing-manager</link>
+<guid>sp-1</guid><pubDate>Mon, 14 Dec 2026 10:00:00 GMT</pubDate>
+<description>&lt;p&gt;Location: Remote (US)&lt;/p&gt;&lt;p&gt;Salary: $90K - $110K&lt;/p&gt;&lt;p&gt;Own the blog.&lt;/p&gt;</description></item>
+<item><title>Technical Writer @ Sample Inc</title><link>https://jobs.example.org/technical-writer</link>
+<guid>sp-2</guid><pubDate>Tue, 15 Dec 2026 10:00:00 GMT</pubDate>
+<description>Location: Denver, CO</description></item>
+</channel></rss>

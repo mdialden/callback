@@ -38,7 +38,7 @@ The slash commands run these for the mechanical work: `python3 -m callback <comm
 | /onboard | `init` (make `me/`), `setup [--level ...]` (the 9 first-run steps: step N of 9, minutes left, the exact next command) |
 | /help | `card [--level step_by_step\|some_help\|just_do_it]` (capability card and your permission levels), `doctor` (what works here, keys set or not, PDF maker, password manager), `packs [show <id>]`, `sources [--country CC]` |
 | /status | `status [--level ...]` (every open item with the exact next step: needs you, due, ready to send, approvals, setup left), `dashboard [--open]`, `digest [--print]` |
-| /search | `search [--broaden] [--tiers core,near,wide] [--min-kept N] [--only a,b] [--workers N] [--details N]`; `sources`; `employers build\|pull\|check [--csv me/employers.csv]` |
+| /search | `search [--broaden] [--tiers core,near,wide] [--min-kept N] [--only a,b] [--workers N] [--details N]`; `sources`; `employers build\|pull\|check [--csv me/employers.csv]`; `employers pull --browser` (Dayforce portals, read only); `employers signals [--days N]` (funding, new-office and growth signals; no posting yet) |
 | /score | `score [--limit N] [--show-dropped]` (writes selected.json, rejected.json, dropped.json) |
 | /tailor | `tailor <id> [--posting file] [--style classic\|modern\|compact] [--pages N] [--no-pdf]`; `tailor <id> --cover-edited` (after editing cover.md: claims check again, remake cover files); `ats <file> [--posting f] [--record me/record.md] [--pdf f] [--expect a,b] [--json]`; `ats --templates` |
 | /portfolio | `proof [--no-pdf]` (rows with "Cleared for sharing: yes" only) |

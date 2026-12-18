@@ -44,7 +44,7 @@ RULES_SHORT = """- Never solve or bypass CAPTCHA, Turnstile, reCAPTCHA, bot chec
 
 CLI = {  # slash command -> the engine commands that do its mechanical part (python3 -m callback ...)
     "status": ["status"],
-    "search": ["search", "search --broaden", "sources", "employers build", "employers pull"],
+    "search": ["search", "search --broaden", "sources", "employers build", "employers pull", "employers signals"],
     "score": ["score", "score --show-dropped"],
     "tailor": ["tailor <id>", "ats <file> --posting <posting.txt> --record me/record.md"],
     "portfolio": ["proof"],

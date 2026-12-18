@@ -1,0 +1,35 @@
+{
+ "jobPostings": [
+  {
+   "jobPostingId": 701,
+   "jobTitle": "Marketing Coordinator",
+   "jobReqId": "R-701",
+   "postingStartTimestampUTC": "2026-12-10T08:00:00Z",
+   "hasVirtualLocation": false,
+   "postingLocations": [
+    {
+     "formattedAddress": "Denver, CO, US",
+     "cityName": "Denver",
+     "stateCode": "CO",
+     "isoCountryCode": "US"
+    }
+   ],
+   "jobDescription": "<p>Plan and run email campaigns.</p>"
+  },
+  {
+   "jobPostingId": 702,
+   "jobTitle": "Digital Marketing Specialist",
+   "jobReqId": "R-702",
+   "postingStartTimestampUTC": "2026-12-12T08:00:00Z",
+   "hasVirtualLocation": true,
+   "postingLocations": [
+    {
+     "cityName": "Boulder",
+     "stateCode": "CO",
+     "isoCountryCode": "US"
+    }
+   ],
+   "jobDescription": "Paid social."
+  }
+ ]
+}

@@ -1,0 +1,14 @@
+<!doctype html><html><head><title>Synthetic Dayforce portal</title></head><body>
+<ul id="list"></ul>
+<ul class="ant-pagination"><li class="ant-pagination-next" aria-disabled="false"><button type="button">Next</button></li></ul>
+<script>
+let page = 1;
+async function load() {
+  const r = await fetch('/api/geo/jobposting/search?page=' + page, {method: 'POST', body: '{}'});
+  const d = await r.json();
+  document.getElementById('list').innerHTML = d.jobPostings.map((j) => '<li>' + j.jobTitle + '</li>').join('');
+  if (page >= 2) { const li = document.querySelector('.ant-pagination-next'); li.setAttribute('aria-disabled', 'true'); li.classList.add('ant-pagination-disabled'); }
+}
+document.querySelector('.ant-pagination-next button').addEventListener('click', () => { page++; load(); });
+load();
+</script></body></html>

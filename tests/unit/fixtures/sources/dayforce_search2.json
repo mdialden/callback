@@ -1,0 +1,15 @@
+{
+ "jobPostings": [
+  {
+   "jobPostingId": 703,
+   "jobTitle": "Events Assistant",
+   "postingLocations": [
+    {
+     "cityName": "Denver",
+     "stateCode": "CO",
+     "isoCountryCode": "US"
+    }
+   ]
+  }
+ ]
+}
