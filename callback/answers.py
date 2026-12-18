@@ -156,8 +156,8 @@ NO_AI_RE = r"\b(no ai|without (using )?ai|not (use|using) ai|ai[- ](generated|wr
 YESNO_START = r"^(are|can|could|do|does|did|have|has|will|would|is|were|was|if (required|needed|necessary)|able to|willing to)\b"
 
 IDENTITY = [
-    (r"^(legal )?first name( \(legal\))?$|^given name$|^first$", "first_name"),
-    (r"^(legal )?last name( \(legal\))?$|^(family name|surname)$|^last$", "last_name"),
+    (r"^(legal )?first name( \(legal\))?$|^given name(\(s\)|s)?$|^first$", "first_name"),  # Workday: Given Name(s)
+    (r"^(legal )?last name( \(legal\))?$|^(family name(\(s\)|s)?|surname)$|^last$", "last_name"),
     (r"^(preferred|nick) ?(first )?name$", "preferred_name"),
     (r"^(full|legal|your)? ?name$|^full legal name$|^name \(first and last\)$", "full_name"),
     (r"^(your )?e-?mail( address)?$", "email"),

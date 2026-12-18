@@ -49,7 +49,8 @@ CLI = {  # slash command -> the engine commands that do its mechanical part (pyt
     "tailor": ["tailor <id>", "ats <file> --posting <posting.txt> --record me/record.md"],
     "portfolio": ["proof"],
     "answers": ["answers \"<question>\" --kind radio --options \"Yes|No\""],
-    "fill": ["fill kit <id>", "fill run", "fill status", "fill refill", "fill done <id>"],
+    "fill": ["fill route <id>", "fill kit <id>", "fill run", "fill tab <id>", "fill live <id>", "fill next <id>",
+             "fill status", "fill refill", "fill done <id>"],
     "track": ["track", "track update <id> --set status=submitted", "track verify <id> --proof \"<proof>\"", "track sync"],
     "inbox": ["inbox", "inbox codes"],
     "notify": ["notify --status", "notify --test", "notify"],
@@ -76,6 +77,13 @@ def skill_md(c: dict) -> str:
                  "`resume.html` from `templates/resume.html`, `cover.md` and `claims.md` (the claims table) by hand, then run "
                  "`python3 scripts/ats_check.py me/packs/<id>/resume.html --keywords \"<must-haves>\"` and save it as `ats.txt`. "
                  "Do not show the resume as ready until the check passes.")
+    if c["name"] == "fill":
+        extra = ("\n7. Online forms at L4 use the tabs method (playbook 08): `fill tab <id>` (answer bank, then live answers from "
+                 "the record through the person's own AI), then `fill set` fixes by question text and `fill dump` until every "
+                 "required field is filled; `fill next <id>` carries on page by page (Workday) up to Review. With no headless "
+                 "AI, answer `_fill/live-<id>.json` from the record yourself and run `fill live <id> --answers <file>`. "
+                 "Never Submit, never a CAPTCHA, never a consent, terms or signature; never Next/Continue after a review page, "
+                 "never on Indeed or LinkedIn.")
     if c["name"] == "onboard":
         extra = ("\n7. Read `me/progress.md`; continue at `next_block_file`. After every block write the answers to `me/` and update "
                  "`me/progress.md` before saying saved.")

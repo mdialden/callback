@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 
 from .. import answers as bank
-from . import accounts, forms, guard, quirks, routes
+from . import accounts, forms, guard, quirks, recover, routes
 from .cdp import FIND_JS as cdp_FIND_JS, CDPError
 from .guard import SubmitRefused
 
@@ -117,6 +117,16 @@ def read_back(tab, plan: list[dict]) -> int:
     return lost
 
 
+def _workday_page(tab) -> bool:
+    """A real Workday page (its progress bar, page header or sign-in markers); otherwise the generic flow runs."""
+    from . import workday
+    try:
+        st = workday.state(tab)
+    except (CDPError, SubmitRefused):
+        return False
+    return isinstance(st, dict) and workday.step_of(st) != "unknown"
+
+
 def fill_tab(tab, item: dict, answers: dict, q: dict | None = None, max_steps: int = 6, store=None, sleep=time.sleep) -> dict:
     """Fill whatever is open in `tab`. Returns {verdict, reasons, notes, filled, fields, steps, final_url, account_secret_name}."""
     url = item.get("apply_url") or item.get("url") or ""
@@ -125,6 +135,18 @@ def fill_tab(tab, item: dict, answers: dict, q: dict | None = None, max_steps: i
     ctx = {"country": item.get("country"), "company": item.get("company"), "source_label": item.get("source_label"),
            "pay_range": item.get("pay_range")}
     files = {k: v for k, v in (item.get("files") or {}).items() if v and Path(v).is_file()}
+    if q.get("ats") == "workday" and _workday_page(tab):
+        from . import workday
+        from ..profile import load
+        r = workday.drive(tab, {**item, "files": files}, answers, item.get("_record") or load().record, q, store,
+                          live_pass=item.get("_live_pass"), sleep=sleep)
+        if q.get("notes") and r["verdict"] != "Blocked":
+            r["notes"].append(q["notes"])
+        try:
+            r["final_url"] = tab.url()
+        except CDPError:
+            r["final_url"] = url
+        return r
     filled = fields = steps = 0
     notes: list[str] = []
     secret = None
@@ -157,6 +179,12 @@ def fill_tab(tab, item: dict, answers: dict, q: dict | None = None, max_steps: i
         for n in forms.submit_notes(page, q):
             if n not in notes:
                 notes.append(n)
+        if item.get("_live_pass"):
+            try:
+                item["_live_pass"](tab)
+                plan = forms.plan_fill(read(tab)["fields"], answers, ctx, files)  # what is still empty after the live answers
+            except (CDPError, OSError, ValueError) as e:
+                notes.append(f"live answers skipped: {str(e)[:80]}")
         verdict, reasons = forms.outcome(plan, None)
         if verdict == "Just Submit" and q.get("multi_step") and steps < max_steps:
             nxt = tab.eval("{" + forms.NEXT_JS + f"({json.dumps(tab.next_re.pattern)})" + "}")
@@ -192,7 +220,7 @@ def fill_tab(tab, item: dict, answers: dict, q: dict | None = None, max_steps: i
 
 
 def fill_one(browser, item: dict, answers: dict, log_path: Path | None = None, progress=None, max_steps: int = 6,
-             store=None) -> dict:
+             store=None, reuse_tab=None) -> dict:
     url = item.get("apply_url") or item.get("url") or ""
     base = {"id": item.get("id"), "company": item.get("company"), "title": item.get("title"), "url": url}
     route = routes.pick_route(item)
@@ -205,13 +233,18 @@ def fill_one(browser, item: dict, answers: dict, log_path: Path | None = None, p
     direct = forms.greenhouse_direct(url)
     if direct:
         url = direct
+    from .workday import apply_url
+    url = apply_url(url)
     q = quirks.for_url(url, item.get("ats"))
-    tab = None
+    tab = reuse_tab
     try:
-        tab = browser.new_tab("about:blank")
-        tab.goto(url, wait=40 if q.get("slow_pages") else 20)
+        if tab is None:
+            tab = browser.new_tab("about:blank")
+            tab.goto(url, wait=40 if q.get("slow_pages") else 20)
         tab.eval(forms.GUARD_JS)
         r = fill_tab(tab, {**item, "apply_url": url}, answers, q, max_steps, store)
+        if recover.crashed(tab):
+            raise CDPError("Page crashed")
         try:
             tab.set_title_prefix(f"[{r['verdict']}]")
         except CDPError:
@@ -219,8 +252,11 @@ def fill_one(browser, item: dict, answers: dict, log_path: Path | None = None, p
         res = {**base, "url": url, "route": "online", "ats": q.get("ats") or item.get("ats") or "", "tab": tab.target_id,
                "quirk": q.get("notes", ""), **r}
     except (CDPError, OSError, ValueError) as e:
-        res = {**base, "route": "online", "ats": q.get("ats") or "", "verdict": "Blocked", "tab": getattr(tab, "target_id", None),
-               "reasons": [f"could not open or read the form: {str(e)[:160]}"], "notes": [], "filled": 0, "fields": 0, "quirk": ""}
+        crash = recover.is_crash(e) or (tab is not None and recover.crashed(tab))
+        res = {**base, "route": "online", "ats": q.get("ats") or "", "verdict": "Needs you" if crash else "Blocked",
+               "tab": getattr(tab, "target_id", None), "crashed": crash,
+               "reasons": [f"{'tab lost' if crash else 'could not open or read the form'}: {str(e)[:160]}"],
+               "notes": [], "filled": 0, "fields": 0, "quirk": ""}
     _record(res, log_path, progress)
     return res
 

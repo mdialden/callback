@@ -20,12 +20,13 @@ What is not built or not proven yet. Remove a line when it is fixed.
 - No engine command to write one answer into me/ files; agents edit the YAML with their file tools.
 - Gmail sign-in (the person supplies a token or an IMAP app password).
 - Calendar booking.
-- AI answers for unknown live form questions (they go to Needs you).
 - Shadow DOM fields, and out-of-process iframes nested inside another out-of-process iframe (one level is handled).
 - The answer bank reads a phone "Country" code dropdown as an address question (it is usually preset; the dump shows its value).
-- Self-ID answers in `me/answers.yaml` are not yet used by `fill tab` for every wording; the agent sets them with `fill set`.
+- Self-ID wordings the answer bank does not recognise get the decline option from the live pass when the page has one; any other self-ID answer is set by the agent with `fill set`.
 - Indeed resume swap: only a check (`fill indeed-check`); swapping through the file input is by hand.
 - Account creation inside the tabs method relies on the existing engine step; creating the account is often the person's click (consent box).
+- Workday: school and field of study are typed only when they are plain text boxes; a search box (prompt) is left for the person. Languages, websites and skills sections are not filled from the record.
+- Live answers: the headless AI call is tested with a fake command only; which CLIs and flags work is from their documentation (Claude Code `-p`, `codex exec`, `gemini -p`).
 
 ## Cleanups
 - `profile.parse_record` does not read "Equipment and systems" lines as tools; `build.py` works around it.

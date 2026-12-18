@@ -43,7 +43,7 @@ The slash commands run these for the mechanical work: `python3 -m callback <comm
 | /tailor | `tailor <id> [--posting file] [--style classic\|modern\|compact] [--pages N] [--no-pdf]`; `tailor <id> --cover-edited` (after editing cover.md: claims check again, remake cover files); `ats <file> [--posting f] [--record me/record.md] [--pdf f] [--expect a,b] [--json]`; `ats --templates` |
 | /portfolio | `proof [--no-pdf]` (rows with "Cleared for sharing: yes" only) |
 | /answers | `answers "<question>" [--kind] [--options "a\|b"] [--country] [--region] [--lane] [--company] [--pay] [--referrer]` |
-| /fill | `fill kit <id> [--route online\|email\|phone\|walk_in\|paper\|agency]`; `fill [run] [ids] [--max N] [--yes]` (L4); `fill status`; `fill refill`; `fill done <id>`; `fill accounts`; tabs method (L4): `fill tab <id> [--port P]`, `fill dump`, `fill set <id> <actions>`, `fill file`, `fill text`, `fill secret <name>`, `fill nav`, `fill opts`, `fill indeed-check` |
+| /fill | `fill kit <id> [--route online\|email\|phone\|walk_in\|paper\|agency]`; `fill [run] [ids] [--max N] [--yes]` (L4); `fill status`; `fill refill`; `fill done <id>`; `fill accounts`; tabs method (L4): `fill tab <id> [--port P] [--no-live]`, `fill dump`, `fill set <id> <actions>`, `fill file`, `fill text`, `fill secret <name>`, `fill nav`, `fill opts`, `fill indeed-check`; `fill live <id> [--answers F]` (questions still empty, answered from your record by your own AI; with no headless AI it writes a questions file for the agent); `fill next <id>` (carry on in the open tab: Workday page by page up to Review); `fill run --max-tabs N --retries N` (open-tab cap, crash recovery) |
 | /track | `track [list\|add\|update\|verify\|sync\|export\|import]`; `track update <id> --set status=submitted`; `track verify <id> --proof "..." [--kind email\|page\|screenshot]` |
 | /inbox | `inbox [--source files\|imap\|gmail] [--days N] [--follow-days N]`; `inbox codes [--minutes 15] [--sender ats]`. Each message applies once (me/runs/inbox-seen.json); kinds include request and auto-reply |
 | /notify | `notify [--channel ...]`, `notify --dry-run` (what would go where; sends nothing), `notify --test`, `notify --status` (setting names only) |
@@ -56,6 +56,8 @@ The slash commands run these for the mechanical work: `python3 -m callback <comm
 | /network | `network [list\|add\|update\|due\|draft]` (people asked go to me/network.csv) |
 | /measure | `measure` |
 | /pace | `pace` |
+
+Live answers use the person's own AI command line, never a service of Callback's: `CALLBACK_AI` (claude, codex, gemini, agent, off; default the first one installed, else agent), or `CALLBACK_AI_CMD` (any command; the prompt goes to its stdin), `CALLBACK_AI_MODEL`.
 
 Optional free keys widen the search (environment variables, never in files): `ADZUNA_APP_ID` + `ADZUNA_APP_KEY`, `JOOBLE_API_KEY`, `USAJOBS_API_KEY` + `USAJOBS_EMAIL`. Alerts and mail read their settings from `CALLBACK_*` variables or the OS keychain (playbooks 10 and 11).
 

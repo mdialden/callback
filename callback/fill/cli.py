@@ -32,6 +32,10 @@ def add_arguments(p: argparse.ArgumentParser) -> None:
     p.add_argument("--url", help="fill tab: the application link, when the role is not in the tracker")
     p.add_argument("--resume", help="fill tab: resume file (default: the pack's)")
     p.add_argument("--cover", help="fill tab: cover letter file (default: the pack's)")
+    p.add_argument("--answers", help="fill live: answers file written by the agent for the questions file")
+    p.add_argument("--no-live", action="store_true", help="fill tab / run: skip the live AI answers pass")
+    p.add_argument("--max-tabs", type=int, help="most tabs left open for you at once (default 6, CALLBACK_MAX_TABS)")
+    p.add_argument("--retries", type=int, default=2, help="reopen a crashed or closed tab this many times")
 
 
 def _split(args: list[str]) -> tuple[str, list[str]]:
@@ -120,16 +124,23 @@ def main(a: argparse.Namespace, out=print) -> int:
     else:
         pick = ids or [r["id"] for r in tr.rows() if r.get("status") == "ready"]
         items = [_item(r) for r in (tr.get(i) for i in pick[: a.max]) if r]
+        if not getattr(a, "no_live", False):
+            from .tabs_cli import live_pass
+            for it in items:
+                it["_live_pass"] = (lambda x: lambda t: live_pass(t, x, prog, None, lambda *_: None))(it)
         if not items:
             out("Nothing ready to fill. Make packs first: python3 -m callback tailor <id>")
             return 0
         try:
-            results = fill.run_fill(prof.answers, items, port=a.port, headless=a.headless, progress=prog)
+            results = fill.run_fill(prof.answers, items, port=a.port, headless=a.headless, progress=prog,
+                                   max_tabs=getattr(a, "max_tabs", None), retries=getattr(a, "retries", 2))
         except RuntimeError as e:
             out(str(e))
             return 1
     status = {"Just Submit": "ready", "Needs you": "needs_you", "Blocked": "blocked"}
     for r in results:
+        if r.get("verdict") == "Waiting":
+            continue
         changes = {"status": status.get(r["verdict"], "needs_you"), "needs_you": "; ".join(r.get("reasons") or [])}
         if r.get("account_secret_name"):
             changes["account_secret_name"] = r["account_secret_name"]

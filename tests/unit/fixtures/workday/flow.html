@@ -1,0 +1,69 @@
+<!doctype html><html><head><title>Workday mock (synthetic)</title>
+<style>.step{display:none}.step.on{display:block}</style></head><body>
+<p>Synthetic Workday-like application. Not a real employer.</p>
+<ol data-automation-id="progressBar">
+  <li data-step="1">My Information</li><li data-step="2">My Experience</li><li data-step="3">Application Questions</li>
+  <li data-step="4">Voluntary Disclosures</li><li data-step="5">Review</li></ol>
+<div id="s1" class="step on"><h2>My Information</h2>
+  <div data-automation-id="formField-legalNameSection_firstName"><label for="fn">Given Name(s)*</label><input id="fn" aria-required="true"></div>
+  <div data-automation-id="formField-legalNameSection_lastName"><label for="ln">Family Name*</label><input id="ln" aria-required="true"></div>
+  <div data-automation-id="formField-email"><label for="em">Email Address*</label><input id="em" type="email" aria-required="true"></div>
+</div>
+<div id="s2" class="step"><h2>My Experience</h2>
+  <div role="group" id="wexp"><h3>Work Experience</h3><div id="wrows"></div><button type="button" class="add" data-kind="work">Add</button></div>
+  <div role="group" id="edu"><h3>Education</h3><div id="erows"></div><button type="button" class="add" data-kind="edu">Add</button></div>
+</div>
+<div id="s3" class="step"><h2>Application Questions</h2>
+  <div data-automation-id="formField-q1"><label for="q1">How many years of HubSpot experience do you have?*</label><input id="q1" aria-required="true"></div>
+</div>
+<div id="s4" class="step"><h2>Voluntary Disclosures</h2>
+  <div data-automation-id="formField-terms"><label><input type="checkbox" id="terms" aria-required="true"> I acknowledge the terms and conditions*</label></div>
+</div>
+<div id="s5" class="step"><h2>Review</h2><p>Please review your application before you submit.</p></div>
+<div data-automation-id="pageFooter"><button type="button" id="back">Back</button>
+  <button type="button" id="next" data-automation-id="bottom-navigation-next-button">Save and Continue</button>
+  <button type="button" id="submit" style="display:none">Submit</button></div>
+<script>
+let cur = 1, w = 0, e = 0;
+const steps = Array.from(document.querySelectorAll('.step'));
+const anchor = document.querySelector('[data-automation-id=pageFooter]');
+function show() {  // like Workday, only the current page is in the document
+  steps.forEach((s, i) => { s.classList.toggle('on', i + 1 === cur); if (i + 1 === cur) anchor.before(s); else s.remove(); });
+  document.querySelectorAll('[data-step]').forEach((s) => { if (+s.dataset.step === cur) s.setAttribute('data-automation-id', 'progressBarActiveStep'); else s.removeAttribute('data-automation-id'); });
+  document.getElementById('next').style.display = cur < 5 ? '' : 'none';
+  document.getElementById('submit').style.display = cur === 5 ? '' : 'none';
+}
+function field(pre, suf, label, tag) {
+  const d = document.createElement('div'); d.setAttribute('data-automation-id', 'formField-' + suf);
+  d.innerHTML = `<label for="${pre}--${suf}">${label}</label>` + (tag === 'textarea' ? `<textarea id="${pre}--${suf}"></textarea>` :
+    tag === 'checkbox' ? `<input type="checkbox" id="${pre}--${suf}">` : tag === 'listbox' ?
+    `<button type="button" aria-haspopup="listbox" id="${pre}--${suf}">Select One</button>` : `<input id="${pre}--${suf}">`);
+  return d;
+}
+document.querySelectorAll('.add').forEach((b) => b.addEventListener('click', () => {
+  if (b.dataset.kind === 'work') { const pre = 'workExperience-' + (10 + w++); const box = document.getElementById('wrows');
+    [['jobTitle', 'Job Title*'], ['companyName', 'Company*'], ['location', 'Location'], ['currentlyWorkHere', 'I currently work here', 'checkbox'],
+     ['startDate-dateSectionMonth-input', 'Start month'], ['startDate-dateSectionYear-input', 'Start year'],
+     ['endDate-dateSectionMonth-input', 'End month'], ['endDate-dateSectionYear-input', 'End year'], ['roleDescription', 'Role Description', 'textarea']]
+      .forEach(([s, l, t]) => box.appendChild(field(pre, s, l, t)));
+  } else { const pre = 'education-' + (20 + e++); const box = document.getElementById('erows');
+    [['schoolName', 'School or University*'], ['degree', 'Degree*', 'listbox'], ['fieldOfStudy', 'Field of Study'],
+     ['lastYearAttended-dateSectionYear-input', 'To (Actual or Expected)']].forEach(([s, l, t]) => box.appendChild(field(pre, s, l, t)));
+    const btn = document.getElementById(pre + '--degree');
+    btn.addEventListener('click', () => { let ul = document.getElementById('lb'); if (ul) { ul.remove(); return; }
+      ul = document.createElement('ul'); ul.id = 'lb'; ul.setAttribute('role', 'listbox');
+      ['High School', "Bachelor's Degree", "Master's Degree"].forEach((t) => { const li = document.createElement('li'); li.setAttribute('role', 'option'); li.textContent = t;
+        li.addEventListener('click', () => { btn.textContent = t; ul.remove(); }); ul.appendChild(li); });
+      btn.after(ul); });
+  }
+}));
+document.getElementById('next').addEventListener('click', () => {
+  const step = steps[cur - 1];
+  const missing = Array.from(step.querySelectorAll('[aria-required=true]')).filter((x) => x.type === 'checkbox' ? !x.checked : !x.value);
+  document.querySelectorAll('[data-automation-id=errorMessage]').forEach((x) => x.remove());
+  if (missing.length) { const m = document.createElement('div'); m.setAttribute('data-automation-id', 'errorMessage'); m.textContent = 'Errors found: a required field is empty'; step.prepend(m); return; }
+  cur++; show();
+});
+document.getElementById('submit').addEventListener('click', () => { document.title = 'SUBMITTED'; });
+show();
+</script></body></html>

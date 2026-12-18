@@ -9,6 +9,11 @@
     fill nav <id|--page P> [button-regex]    press Next / Continue, after the review-step checks
     fill opts <id|--page P> <label-regex>    open one dropdown and list its options (then Escape)
     fill indeed-check <id|--page P>          which resume an Indeed review page will send
+    fill next <id|--page P>                  carry on in the role's open tab: fill what is empty, then Save and
+                                             Continue up to Review (Workday page by page); never Submit
+    fill live <id|--page P> [--answers F]    answer the questions still empty from your record through your AI
+                                             (two rounds; with no headless AI it writes a questions file for the
+                                             agent, which answers and runs this again with --answers)
 
 <id> is a role id from the tracker (its tab is found from the progress log); --page takes a tab id or a URL
 substring and must match exactly one page in the browser's default context.
@@ -25,7 +30,7 @@ from .cdp import Browser, CDPError
 from .guard import SubmitRefused
 from .progress import Progress
 
-TAB_ACTIONS = ("tab", "dump", "set", "file", "text", "secret", "nav", "opts", "indeed-check")
+TAB_ACTIONS = ("tab", "dump", "set", "file", "text", "secret", "nav", "opts", "indeed-check", "live", "next")
 
 
 def _port(a) -> int:
@@ -111,6 +116,15 @@ def run(action: str, ids: list[str], a, out=print) -> int:
                 out("  " + o["text"])
             tab.press("Escape")
             return 0
+        if action == "live":
+            e = prog.latest().get(str(ref)) if ref else None
+            item = {**(e or {}), "id": ref or (e or {}).get("id") or "adhoc"}
+            res = live_pass(tab, item, prog, getattr(a, "answers", None), out)
+            rows = tabs.dump(tab)
+            _restate(prog, tab, rows, out)
+            return 0 if not tabs.required_empty(rows) else 3
+        if action == "next":
+            return _next(tab, prog, ref, a, out)
         if action == "indeed-check":
             e = prog.latest().get(str(ref)) if ref else None
             want = (e or {}).get("resume") or (ids[0] if ids else "")
@@ -123,6 +137,63 @@ def run(action: str, ids: list[str], a, out=print) -> int:
         return 1
     finally:
         b.close()
+
+
+def _next(tab, prog: Progress, ref, a, out) -> int:
+    from ..profile import load
+    from . import engine, quirks
+    prof = load()
+    e = prog.latest().get(str(ref)) if ref else None
+    item = {**(e or {}), "id": ref or "adhoc"}
+    q = quirks.for_url(tab.url(), (e or {}).get("ats"))
+    tab.review_seen = _memory(prog).seen(tab.target_id)
+    if not getattr(a, "no_live", False):
+        item["_live_pass"] = lambda t: live_pass(t, item, prog, None, out)
+    r = engine.fill_tab(tab, item, prof.answers, q)
+    tabs.observe(tab, _memory(prog))
+    verdict = r["verdict"]
+    try:
+        tab.set_title_prefix(f"[{verdict}]")
+    except CDPError:
+        pass
+    if e:
+        prog.record({**e, "verdict": verdict, "reasons": r.get("reasons") or [], "notes": r.get("notes") or []})
+    out(f"Role {item['id']}: {verdict}" + (f" on {r.get('step', '').replace('_', ' ')}" if r.get("step") else ""))
+    for x in r.get("reasons") or []:
+        out("  " + x)
+    out("Callback never presses Submit.")
+    return 0 if verdict == "Just Submit" else 3
+
+
+def live_pass(tab, item: dict, prog: Progress, answers_file: str | None, out) -> dict:
+    """Run the live-answer pass on one tab and print what it did (callback/fill/live.py)."""
+    from ..profile import load
+    from . import live
+    prof = load()
+    rid = str(item.get("id") or "adhoc")
+    given = None
+    if answers_file:
+        data = json.loads(Path(answers_file).read_text(encoding="utf-8"))
+        qfile = prog.dir / f"live-{rid}.json"
+        texts = {}
+        if qfile.is_file():
+            texts = {q["id"]: q["q"] for q in json.loads(qfile.read_text(encoding="utf-8")).get("questions") or []}
+        given = {}
+        for x in data.get("answers") or []:
+            if isinstance(x, dict) and x.get("value") is not None:
+                given[texts.get(str(x.get("id")), str(x.get("id")))] = x["value"]
+    res = live.run(tab, item, prof.answers, prof.record, prof.facts, prof.root, given=given,
+                   agent_file=prog.dir / f"live-{rid}.json", name=prof.name)
+    out(f"Live answers ({res['mode']}): filled {len(res['filled'])}, left {len(res['left'])}.")
+    for q, v in res["filled"]:
+        out(f"  ok  {q} => {v}")
+    for q, why in res["left"]:
+        out(f"  --  {q}: {why}")
+    for f in res["findings"]:
+        out(f"  claims check kept blank: {f['q']} ({'; '.join(f['problems'])[:160]})")
+    for n in res["notes"]:
+        out(f"  Note: {n}")
+    return res
 
 
 def still_open(reasons: list[str], rows: list[dict]) -> list[str]:
@@ -175,6 +246,8 @@ def _tab(b: Browser, prog: Progress, ids: list[str], a, out) -> int:
         out(f"No link for role {rid}. Give one with --url.")
         return 1
     url = forms.greenhouse_direct(url) or url
+    from .workday import apply_url
+    url = apply_url(url)
     q = quirks.for_url(url, item.get("ats"))
     tab = tabs.open_tab(b, url, wait=40 if q.get("slow_pages") else 25)
     tab.eval(forms.GUARD_JS)
@@ -184,7 +257,15 @@ def _tab(b: Browser, prog: Progress, ids: list[str], a, out) -> int:
         store = vault.store_for(prof.answers)
     except Exception:  # noqa: BLE001  (no manager: account steps go to the person)
         pass
+    if q.get("ats") == "workday" and not getattr(a, "no_live", False):
+        item["_live_pass"] = lambda t: live_pass(t, {**item, "apply_url": url}, prog, None, out)
     r = engine.fill_tab(tab, {**item, "apply_url": url}, prof.answers, q, store=store)
+    if r["verdict"] != "Blocked" and not getattr(a, "no_live", False) and q.get("ats") != "workday":
+        try:
+            lr = live_pass(tab, {**item, "apply_url": url}, prog, None, out)
+            r["notes"] = (r.get("notes") or []) + [n for n in lr["notes"] if n not in (r.get("notes") or [])]
+        except (CDPError, OSError, ValueError) as e:
+            out(f"Live answers skipped: {e}")
     rows = tabs.dump(tab)
     tabs.observe(tab, _memory(prog))
     empty = tabs.required_empty(rows)

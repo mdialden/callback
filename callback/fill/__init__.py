@@ -27,7 +27,7 @@ from . import forms  # noqa: F401
 from .cdp import Browser, CDPError  # noqa: F401
 from .progress import Progress
 
-ORDER = {"Just Submit": 0, "Needs you": 1, "Blocked": 2}
+ORDER = {"Just Submit": 0, "Needs you": 1, "Blocked": 2, "Waiting": 3}
 
 
 def launch(port: int = 9333, profile_dir: Path | None = None, headless: bool = False) -> subprocess.Popen | None:
@@ -64,9 +64,10 @@ def log(path: Path, **rec) -> None:
         f.write(json.dumps(rec) + "\n")
 
 
-def fill_one(browser, item: dict, answers: dict, log_path: Path | None = None, progress=None, max_steps: int = 6, store=None) -> dict:
+def fill_one(browser, item: dict, answers: dict, log_path: Path | None = None, progress=None, max_steps: int = 6, store=None,
+             reuse_tab=None) -> dict:
     from .engine import fill_one as _f
-    return _f(browser, item, answers, log_path, progress, max_steps, store)
+    return _f(browser, item, answers, log_path, progress, max_steps, store, reuse_tab)
 
 
 def _port(port: int | None) -> int:
@@ -74,23 +75,40 @@ def _port(port: int | None) -> int:
 
 
 def run_fill(answers: dict, items: list[dict], port: int | None = None, headless: bool = False,
-             log_path: Path | None = None, progress: Progress | None = None, pause: float = 1.0, store=None) -> list[dict]:
-    """Fill each item in its own tab, one at a time, with a pause between roles. Stops if the kill switch exists."""
-    port = _port(port)
-    launch(port, headless=headless)
-    b = Browser(port)
+             log_path: Path | None = None, progress: Progress | None = None, pause: float = 1.0, store=None,
+             max_tabs: int | None = None, retries: int = 2, browser=None) -> list[dict]:
+    """Fill each item in its own tab, one at a time, with a pause between roles. Stops if the kill switch exists.
+    At most `max_tabs` tabs stay open for the person; roles past the cap come back as verdict 'Waiting'.
+    A crashed or closed tab is retried up to `retries` times (recover.py)."""
+    from . import recover
+    if browser is None:
+        port = _port(port)
+        launch(port, headless=headless)
+    b = browser or Browser(port)
     progress = progress or Progress()
+    cap = recover.max_tabs(max_tabs)
     out = []
     try:
         for i, it in enumerate(items):
             if paths.is_killed():
                 break
+            try:
+                open_ids = {t["id"] for t in b.targets()}
+            except Exception:  # noqa: BLE001
+                open_ids = set()
+            waiting = recover.open_tabs(open_ids, progress)
+            if len(waiting) >= cap:
+                out += [{"id": x.get("id"), "company": x.get("company"), "title": x.get("title"), "verdict": "Waiting",
+                         "reasons": [f"{len(waiting)} tabs are open for you (cap {cap}): submit or close some, then run fill again"],
+                         "notes": []} for x in items[i:]]
+                break
             if i:
                 time.sleep(pause)
-            out.append(fill_one(b, it, answers, log_path, progress, store=store))
+            out.append(recover.fill_with_recovery(b, it, answers, fill_one, progress, retries, log_path=log_path, store=store))
         return out
     finally:
-        b.close()
+        if browser is None:
+            b.close()
 
 
 def refill(answers: dict, items_by_id: dict[str, dict], port: int | None = None, headless: bool = False,
@@ -108,7 +126,8 @@ def refill(answers: dict, items_by_id: dict[str, dict], port: int | None = None,
             if paths.is_killed():
                 break
             item = {**{k: e.get(k) for k in ("id", "company", "title", "url", "ats")}, **(items_by_id.get(str(e.get("id"))) or {})}
-            out.append(fill_one(b, item, answers, None, progress, store=store))
+            from . import recover
+            out.append(recover.fill_with_recovery(b, item, answers, fill_one, progress, store=store))
         return out
     finally:
         b.close()
@@ -117,7 +136,8 @@ def refill(answers: dict, items_by_id: dict[str, dict], port: int | None = None,
 def table(results: list[dict], guidance: str = "some_help") -> str:
     rows = sorted(results, key=lambda r: ORDER.get(r.get("verdict"), 3))
     counts = {k: sum(r.get("verdict") == k for r in results) for k in ORDER}
-    lines = [f"Just Submit: {counts['Just Submit']}  Needs you: {counts['Needs you']}  Blocked: {counts['Blocked']}", "",
+    lines = [f"Just Submit: {counts['Just Submit']}  Needs you: {counts['Needs you']}  Blocked: {counts['Blocked']}"
+             + (f"  Waiting: {counts['Waiting']}" if counts['Waiting'] else ""), "",
              "| # | Employer | Role | Status | What is left for you | At Submit |", "|---|---|---|---|---|---|"]
     for i, r in enumerate(rows, 1):
         left = "; ".join(r.get("reasons") or []) or "check every field, then press Submit"
