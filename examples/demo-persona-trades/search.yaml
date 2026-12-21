@@ -1,0 +1,15 @@
+# SYNTHETIC PERSON. Invented for testing.
+families:
+  - name: Maintenance and HVAC
+    tier: core
+    titles: [HVAC Technician, Maintenance Technician, Building Maintenance Technician, Facilities Technician]
+    exclude: []
+places:
+  - label: Columbus, OH
+    center: Columbus, OH
+    radius: 40 km
+    country: US
+    modes: [onsite]
+window_days: 30
+channels: {}
+deny_sources: []

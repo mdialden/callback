@@ -7,6 +7,9 @@ Every person, employer, school, number and contact detail in this folder is inve
 | demo-persona-lab | Lena Marchetti | Medical lab assistant, new graduate | Canada (Ontario) | Short resume |
 | demo-persona-marketing | Jordan Pike | Marketing operations, 6 years | United States (Colorado) | Full resume and LinkedIn |
 | demo-persona-warehouse | Tomasz Wren | Warehouse team lead | United Kingdom (Greater Manchester) | No resume; described work out loud |
+| demo-persona-trades | Dale Ferrow | HVAC and building maintenance | United States (Ohio) | Record only; used to test the search |
+| demo-persona-care | Priya Nandlal | Aged and disability support work | Australia (Queensland) | Record only; used to test the search |
+| demo-persona-retail | Cole Abernathy-Ruiz | Cashier and store work | Canada (British Columbia) | Record only; used to test the search |
 
 Each folder is a complete `me/` folder: record, answers, policy, search settings, facts, progress, tracker with a few applications at different stages, and an employer list. Point the engine at one to see every command working without touching your own files:
 

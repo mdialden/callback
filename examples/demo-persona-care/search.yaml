@@ -1,0 +1,15 @@
+# SYNTHETIC PERSON. Invented for testing.
+families:
+  - name: Care and support
+    tier: core
+    titles: [Support Worker, Disability Support Worker, Aged Care Worker, Personal Care Worker, Assistant in Nursing]
+    exclude: []
+places:
+  - label: Brisbane, QLD
+    center: Brisbane, QLD
+    radius: 30 km
+    country: AU
+    modes: [onsite]
+window_days: 30
+channels: {}
+deny_sources: []

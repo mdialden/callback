@@ -1,0 +1,54 @@
+# SYNTHETIC PERSON. Invented for testing.
+preferences:
+  guidance_level: some_help
+  language: English
+  device: phone
+  alert_channel: email
+  daily_check_time: "07:30"
+  apply_days: [mon, wed, fri]
+  follow_up_days: 7
+goal:
+  target_work: "Aged care or disability support worker"
+  level: experienced
+  deal_breakers: ""
+  employment_types: [full_time, part_time, casual]
+  applications_per_week: 8
+places:
+  countries: [AU]
+  regions_cities: ["Brisbane, QLD"]
+  modes: [onsite]
+  relocate: no
+identity:
+  legal_name: Priya Nandlal
+  preferred_name: Priya
+  email: priya.nandlal@example.com
+  phone: "+61 7 5550 0123"
+  addresses:
+    - {label: home, street: "500 Example Parade", city: Brisbane, region: QLD, postal: "4000", country: Australia, use_for: all}
+eligibility:
+  work_authorization: [{country: AU, status: permanent resident, basis: visa}]
+  sponsorship_now: no
+  sponsorship_future: no
+  age_18_plus: yes
+  background_check_ok: yes
+  drivers_licence: {has: yes, class: C, issued_by: QLD}
+  reliable_transport: yes
+schedule:
+  nights: no
+  weekends: yes
+  on_call: no
+  overtime: yes
+  earliest_start: "2 weeks after offer"
+pay:
+  by_region: [{region: "Brisbane, QLD", currency: AUD, floor: 30, target: 36, unit: hourly}]
+  posted_range_rule: midpoint
+  no_range_rule: target
+field:
+  pack: care-aide
+  lift_limit: "25 kg"
+  standing_hours: "full shift"
+  languages: ["English: native"]
+self_id: {gender: prefer not to say, nearest_option_rule: prefer_not_to_say, disability: prefer not to say}
+own_words:
+  why_this_work: "I like finishing a shift knowing something works better than when I started."
+permissions: {L1: yes, L2: yes}

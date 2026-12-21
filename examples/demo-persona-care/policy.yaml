@@ -1,0 +1,19 @@
+# SYNTHETIC PERSON. Invented for testing.
+selection:
+  min_score: 6
+  weekly_target: 8
+  tier_a_min_score: 8
+  max_per_employer_30d: 2
+  reselect_days: 14
+blocklist:
+  employers: []
+  title_patterns: []
+  industries: []
+scoring:
+  pay:
+    below_floor: drop
+    floors: {AUD: 30}
+    target: 36
+measure:
+  mature_business_days: 10
+  min_n_to_steer: 20

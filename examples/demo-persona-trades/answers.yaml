@@ -1,0 +1,54 @@
+# SYNTHETIC PERSON. Invented for testing.
+preferences:
+  guidance_level: some_help
+  language: English
+  device: phone
+  alert_channel: email
+  daily_check_time: "07:30"
+  apply_days: [mon, wed, fri]
+  follow_up_days: 7
+goal:
+  target_work: "HVAC or building maintenance technician"
+  level: experienced
+  deal_breakers: "Commission sales"
+  employment_types: [full_time]
+  applications_per_week: 6
+places:
+  countries: [US]
+  regions_cities: [Columbus]
+  modes: [onsite]
+  relocate: no
+identity:
+  legal_name: Dale Ferrow
+  preferred_name: Dale
+  email: dale.ferrow@example.com
+  phone: "+1 614 555 0133"
+  addresses:
+    - {label: home, street: "400 Example Lane", city: Columbus, region: OH, postal: "43000", country: US, use_for: all}
+eligibility:
+  work_authorization: [{country: US, status: citizen, basis: birth}]
+  sponsorship_now: no
+  sponsorship_future: no
+  age_18_plus: yes
+  background_check_ok: yes
+  drivers_licence: {has: yes, class: D, issued_by: OH}
+  reliable_transport: yes
+schedule:
+  nights: no
+  weekends: yes
+  on_call: yes
+  overtime: yes
+  earliest_start: "2 weeks after offer"
+pay:
+  by_region: [{region: "Columbus, OH", currency: USD, floor: 45000, target: 58000, unit: yearly}]
+  posted_range_rule: midpoint
+  no_range_rule: target
+field:
+  pack: trades
+  lift_limit: "25 kg"
+  standing_hours: "full shift"
+  languages: ["English: native"]
+self_id: {gender: prefer not to say, nearest_option_rule: prefer_not_to_say, disability: prefer not to say}
+own_words:
+  why_this_work: "I like finishing a shift knowing something works better than when I started."
+permissions: {L1: yes, L2: yes}

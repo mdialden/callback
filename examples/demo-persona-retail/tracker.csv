@@ -1,0 +1,2 @@
+id,dedupe_key,company,title,url,apply_route,ats,source,lane,location,mode,country,posted_at,closes_at,pay_min,pay_max,currency,pay_unit,fit_score,fit_reasons,tier,family,resume_file,cover_file,resume_variant,ats_score,keyword_coverage,status,submitted_at,submitted_via,verified,evidence_kind,evidence_ref,follow_up_at,reply_at,reply_kind,contact,needs_you,account_secret_name,notes
+1,demo-demo-persona-retail-1,Demo Employer (fictional),Grocery Clerk,https://jobs.example.com/demo-persona-retail/1,,,demo,,Vancouver,onsite,CA,,,,,,,8.0,,,,,,,,,found,,,,,,,,,,,,SYNTHETIC demo row

@@ -1,0 +1,54 @@
+# SYNTHETIC PERSON. Invented for testing.
+preferences:
+  guidance_level: some_help
+  language: English
+  device: phone
+  alert_channel: email
+  daily_check_time: "07:30"
+  apply_days: [mon, wed, fri]
+  follow_up_days: 7
+goal:
+  target_work: "Cashier or store associate"
+  level: entry
+  deal_breakers: "Commission only"
+  employment_types: [full_time, part_time]
+  applications_per_week: 10
+places:
+  countries: [CA]
+  regions_cities: ["Vancouver, BC", "Burnaby, BC"]
+  modes: [onsite]
+  relocate: no
+identity:
+  legal_name: Cole Abernathy-Ruiz
+  preferred_name: Cole
+  email: cole.ar@example.com
+  phone: "+1 604 555 0155"
+  addresses:
+    - {label: home, street: "600 Example Way", city: Vancouver, region: BC, postal: V0V 0V0, country: Canada, use_for: all}
+eligibility:
+  work_authorization: [{country: CA, status: citizen, basis: birth}]
+  sponsorship_now: no
+  sponsorship_future: no
+  age_18_plus: yes
+  background_check_ok: yes
+  drivers_licence: {has: no}
+  reliable_transport: yes
+schedule:
+  nights: no
+  weekends: yes
+  on_call: no
+  overtime: yes
+  earliest_start: "2 weeks after offer"
+pay:
+  by_region: [{region: "Vancouver, BC", currency: CAD, floor: 17.85, target: 22, unit: hourly}]
+  posted_range_rule: midpoint
+  no_range_rule: target
+field:
+  pack: retail
+  lift_limit: "25 kg"
+  standing_hours: "full shift"
+  languages: ["English: native"]
+self_id: {gender: prefer not to say, nearest_option_rule: prefer_not_to_say, disability: prefer not to say}
+own_words:
+  why_this_work: "I like finishing a shift knowing something works better than when I started."
+permissions: {L1: yes, L2: yes}

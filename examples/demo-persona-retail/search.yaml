@@ -1,0 +1,15 @@
+# SYNTHETIC PERSON. Invented for testing.
+families:
+  - name: Store work
+    tier: core
+    titles: [Retail Sales Associate, Cashier, Store Associate, Grocery Clerk]
+    exclude: []
+places:
+  - label: Vancouver, BC
+    center: Vancouver, BC
+    radius: 20 km
+    country: CA
+    modes: [onsite]
+window_days: 30
+channels: {}
+deny_sources: []
