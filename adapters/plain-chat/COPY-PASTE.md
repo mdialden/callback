@@ -1,6 +1,6 @@
 # Callback in any chat (copy and paste)
 
-Last resort. The best setup is linking your own copy of the repo to an AI that can save files (see README). Use it only when all you have is a chat app on a phone or a shared computer.
+This is **Lite mode**: the chat can ask, write and look things up, but nothing searches by itself. The full version puts a real job scraper on a Mac, Windows or Linux computer with one line (see README). Use this page only when all you have is a chat app on a phone or a shared computer.
 
 ## Before you start
 1. **Sign in first.** A free account is enough. Without signing in, ChatGPT stops the chat after about 20 messages and everything is lost; others show ads or forget the chat.
@@ -19,7 +19,7 @@ Last resort. The best setup is linking your own copy of the repo to an AI that c
 
 Type any of these at the start of a message. Type /help to see this list again with what is turned on.
 
-/onboard - Start or resume the setup interview
+/onboard - Install Callback, get the first real jobs, then set up the rest one step at a time
 /help - Reprint the capability card with each command's current level
 /status - Every open item in one table with its next step: needs you, due, ready to send, approvals, setup
 /record - Build, check and upgrade the record everything else is drawn from

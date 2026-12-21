@@ -7,7 +7,7 @@ One place that shows every application, its proof and its next step, in the tool
 - Tracker choice from onboarding. Schema in `templates/tracker.csv`.
 
 ## Steps
-**Engine.** `python3 -m callback track` lists rows; `track update <id> --set status=submitted`, `track verify <id> --proof "..."`, `track sync` (Sheets, Notion, Airtable), `track export` and `track import` (chat artifact). `python3 -m callback status` and `dashboard` show where everything stands. If Python cannot run here, do the steps below by hand; the result is the same files.
+**Engine.** `callback track` lists rows; `track update <id> --set status=submitted`, `track verify <id> --proof "..."`, `track sync` (Sheets, Notion, Airtable), `track export` and `track import` (chat artifact). `callback status` and `dashboard` show where everything stands. If Callback cannot run here, do the steps below by hand; the result is the same files.
 
 1. **Set up** the tracker in their tool with the schema columns. Status has a dropdown where the tool supports it.
    - **Sheets or Excel:** tab `applications`, tab `events`; status dropdown; freeze the header.
@@ -19,7 +19,7 @@ One place that shows every application, its proof and its next step, in the tool
 3. **Statuses:** found, shortlisted, packed, filled, ready, needs_you, submitted, confirmed, replied, interview, offer, accepted; or rejected, withdrawn, skipped, blocked, closed. Applied and sent mean submitted. Confirmed needs proof (a confirmation email or page).
 4. **Events:** log every change as an event (time, kind, detail).
 5. **Follow-up date:** set 7 days after submitting (or their chosen gap).
-6. **/status** prints every open item in one table, nothing dropped, each with its exact next step: Needs you, Due (follow-ups, interviews, offers, closing dates, sent with no proof), Ready to send, Approve (outreach drafts), Setup (first-run steps left), Running. Use `templates/status-table.md`; the engine prints the same table (`python3 -m callback status`).
+6. **/status** prints every open item in one table, nothing dropped, each with its exact next step: Needs you, Due (follow-ups, interviews, offers, closing dates, sent with no proof), Ready to send, Approve (outreach drafts), Setup (first-run steps left), Running. Use `templates/status-table.md`; the engine prints the same table (`callback status`).
 
 ## Outputs
 - The tracker, up to date. A status table on request.

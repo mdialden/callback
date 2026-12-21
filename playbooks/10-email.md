@@ -7,7 +7,7 @@ Use the job inbox to prove applications, catch replies fast, fetch login codes, 
 - L3 email access (read; drafts optional). Tracker.
 
 ## Steps
-**Engine.** `python3 -m callback inbox [--source files|imap|gmail]` reads job email read-only, matches it to tracker rows with evidence and moves status forward on clear language only; `inbox codes` shows login codes from the last minutes for a form the person has open. If Python cannot run here, do the steps below by hand; the result is the same files.
+**Engine.** `callback inbox [--source files|imap|gmail]` reads job email read-only, matches it to tracker rows with evidence and moves status forward on clear language only; `inbox codes` shows login codes from the last minutes for a form the person has open. If Callback cannot run here, do the steps below by hand; the result is the same files.
 
 1. **Set up at their guidance level:** connect the inbox through the tool's connector or an app password. Recommend a label or filter for job mail, and limit reading to it where possible.
 2. **Confirmations:** match "application received" emails to tracker rows by employer domain or name plus job title. Set `confirmed`, `evidence_kind: email`, and the message reference.

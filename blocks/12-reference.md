@@ -3,7 +3,7 @@
 > Say first: Step 14 of 14, about 1 minute (about 1 minutes left in setup).
 
 ### Install per tool
-- File harness (Claude Code, Codex, Gemini CLI, Antigravity, Cursor, Windsurf): the root CLAUDE.md, AGENTS.md or GEMINI.md runs the bootstrap. Commands for Claude Code are already in `.claude/`. The person's files live in `me/` (made by `python3 scripts/init_me.py`).
+- A tool on the person's own computer (Claude Code, Codex, Gemini CLI, Antigravity, Cursor, Windsurf): the root CLAUDE.md, AGENTS.md or GEMINI.md starts the installer after one yes, then follows `callback next`. Commands for Claude Code are already in `.claude/`. The person's files live in `me/`.
 - Claude.ai, ChatGPT, Gemini with the repo linked or uploaded: the repo is read-only. Keep the person's files in their project files, an artifact, canvas, or a Google Doc or Sheet, and say where.
 - Any other chat or a phone: the commands work as typed words; print the state pack after every block; reprint the card on /help.
 

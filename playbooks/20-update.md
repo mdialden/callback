@@ -7,13 +7,13 @@ Get new playbooks, packs and scripts without touching the person's data.
 - L1 files. The kit's source (a git remote or a downloaded copy).
 
 ## Steps
-**Engine.** No engine step. After an update, run `python3 tests/check.py` and `python3 -m callback doctor`. If Python cannot run here, do the steps below by hand; the result is the same files.
+**Engine.** Run the installer again: `sh install.sh` on Mac and Linux, `powershell -ExecutionPolicy Bypass -File install.ps1` on Windows. A downloaded copy fetches the newest Callback and keeps `me/`; a git copy needs `git pull` first. Then `callback repair` tests every part. If Callback cannot run here, do the steps below by hand; the result is the same files.
 
 1. Show what changed (CHANGELOG or git log since their version).
 2. Back up their data folder names first (record, answers, policy, search, facts, tracker, secret names) and confirm nothing under `me/` is touched.
 3. Update only kit files: ONBOARDING.md, RULES.md, COMMANDS.md, playbooks, templates, packs, adapters, scripts.
 4. Re-run the self-install for their tool so new commands appear.
-5. Run `tests/check.py`. On failure, roll back.
+5. Run `callback repair`. On failure, roll back.
 6. List any new questions the update added to the bank, and ask them.
 
 ## Outputs

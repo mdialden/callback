@@ -4,7 +4,7 @@ One registry for every harness. The adapters and the self-install read this tabl
 
 | Command | Playbook | What it does | Lowest | Full |
 |---|---|---|---|---|
-| /onboard | ONBOARDING.md | Start or resume the setup interview | L0 | L0 |
+| /onboard | ONBOARDING.md | Install Callback, get the first real jobs, then set up the rest one step at a time | L0 | L1 |
 | /help | ONBOARDING.md | Reprint the capability card with each command's current level | L0 | L0 |
 | /status | playbooks/09-tracker.md | Every open item in one table with its next step: needs you, due, ready to send, approvals, setup | L0 | L1 |
 | /record | playbooks/01-record.md | Build, check and upgrade the record everything else is drawn from | L0 | L2 |
@@ -31,12 +31,12 @@ One registry for every harness. The adapters and the self-install read this tabl
 
 ## Engine commands
 
-The slash commands run these for the mechanical work: `python3 -m callback <command>` (or `scripts/cb <command>`). Each has `--help`. With no Python, follow the playbook by hand; the result is the same files in `me/`.
+The slash commands run these for the mechanical work: `callback <command>`. If the shell does not know `callback` yet, `scripts/cb <command>` in this folder is the same (`scripts\cb` on Windows). Each has `--help`. Where it is not installed, follow the playbook by hand; the result is the same files in `me/`.
 
 | Slash command | Engine |
 |---|---|
-| /onboard | `init` (make `me/`), `setup [--level ...]` (the 9 first-run steps: step N of 9, minutes left, the exact next command) |
-| /help | `card [--level step_by_step\|some_help\|just_do_it]` (capability card and your permission levels), `doctor` (what works here, keys set or not, PDF maker, password manager), `packs [show <id>]`, `sources [--country CC]` |
+| /onboard | `next [--json] [--all] [--guide] [--later STEP] [--now STEP]` (tests every setup step for real and gives the one thing to do); `essentials --work "..." --place "..." --mode onsite\|hybrid\|remote\|any [--country] [--level]` (the three questions; without options it asks them in the terminal); `setup` (the whole list); `init` (make `me/`) |
+| /help | `card [--level step_by_step\|some_help\|just_do_it]` (capability card and your permission levels), `repair [--check] [--offline] [--json]` (test every part, fix what can be fixed, explain the rest); `doctor` (what works here, keys set or not, PDF maker, password manager), `packs [show <id>]`, `sources [--country CC]` |
 | /status | `status [--level ...]` (every open item with the exact next step: needs you, due, ready to send, approvals, setup left), `dashboard [--open]`, `digest [--print]` |
 | /search | `search [--broaden] [--tiers core,near,wide] [--min-kept N] [--only a,b] [--workers N] [--details N]`; `sources`; `employers build\|pull\|check [--csv me/employers.csv]`; `employers pull --browser` (Dayforce portals, read only); `employers signals [--days N]` (funding, new-office and growth signals; no posting yet) |
 | /score | `score [--limit N] [--show-dropped]` (writes selected.json, rejected.json, dropped.json) |
@@ -48,7 +48,7 @@ The slash commands run these for the mechanical work: `python3 -m callback <comm
 | /inbox | `inbox [--source files\|imap\|gmail] [--days N] [--follow-days N]`; `inbox codes [--minutes 15] [--sender ats]`. Each message applies once (me/runs/inbox-seen.json); kinds include request and auto-reply |
 | /notify | `notify [--channel ...]`, `notify --dry-run` (what would go where; sends nothing), `notify --test`, `notify --status` (setting names only) |
 | /outreach | `outreach list\|draft\|edit\|approve\|drop\|summary\|send [--go]` (`--kind message\|follow_up\|connect`) |
-| /schedule | `schedule plan\|install [--dry-run\|--yes]\|status\|remove\|stop\|start [--evening HH:MM] [--outreach HH:MM] [--kind launchd\|systemd\|cron\|schtasks]` |
+| /schedule | `schedule plan\|install [--dry-run\|--yes] [--hour H] [--minute M]\|status\|remove\|stop\|start [--evening HH:MM] [--outreach HH:MM] [--kind launchd\|systemd\|cron\|schtasks]` |
 | /daily | `daily [--packs N]` |
 | /interview | `interview <id> [--format phone\|video\|in_person\|working\|panel\|skills_test]` |
 | /replies | `replies`; `replies draft <id> --kind interview\|assessment\|offer\|rejection\|recruiter\|follow_up\|reschedule\|withdraw\|accept\|decline` |
@@ -56,6 +56,7 @@ The slash commands run these for the mechanical work: `python3 -m callback <comm
 | /network | `network [list\|add\|update\|due\|draft]` (people asked go to me/network.csv) |
 | /measure | `measure [--json] [--save]` (reply and interview rates by role family, resume variant, route, source, lane, tier, job system and age; matured rows only; grow or cut only at n >= 20; replies from the tracker and its event log; a one-line summary shows in `status`, the tables on `dashboard`) |
 | /pace | `pace` |
+| /update | Run the installer again (it keeps `me/`), then `repair`; `uninstall [--yes] [--delete-my-files]` takes Callback off this computer |
 
 Live answers use the person's own AI command line, never a service of Callback's: `CALLBACK_AI` (claude, codex, gemini, agent, off; default the first one installed, else agent), or `CALLBACK_AI_CMD` (any command; the prompt goes to its stdin), `CALLBACK_AI_MODEL`.
 
