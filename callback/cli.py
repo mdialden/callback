@@ -227,7 +227,9 @@ def cmd_status(a) -> int:
         line = measure_line(rows, tr.events(), **_measure_settings(prof))
     except Exception:  # noqa: BLE001  (status never fails on the measure line)
         line = ""
-    out(text + (f"\n\n{line}" if line else ""))
+    from .sources import grow, health
+    more = "\n".join(x for x in (health.lines(paths.me_dir()), grow.lines(paths.me_dir())) if x)
+    out(text + (f"\n\n{line}" if line else "") + (f"\n\n{more}" if more else ""))
     return 0
 
 
@@ -292,6 +294,7 @@ def search_config(prof) -> dict:
                 merged[k] = v
         cfg["channels"] = merged
     cfg.setdefault("pack", prof.pack())
+    cfg.setdefault("pack_ids", prof.pack_ids)
     cfg.setdefault("level", (prof.answers.get("goal") or {}).get("level"))
     emp = paths.me("employers.csv")
     if not cfg.get("employers_csv") and emp.is_file():
@@ -300,7 +303,14 @@ def search_config(prof) -> dict:
 
 
 def _report_table(report: dict) -> None:
-    main = {k: v for k, v in report.items() if v.get("status") != "by hand"}
+    own = [v for v in report.values() if v.get("own_board")]
+    main = {k: v for k, v in report.items() if v.get("status") != "by hand" and not v.get("own_board")}
+    if own:  # dozens of employers: one line here, the detail is in sources.json
+        read = [v for v in own if v.get("status") == "ok"]
+        rest = len(own) - len(read)
+        main["employers' own boards"] = {"status": "ok" if read else "error", "found": sum(v.get("found", 0) for v in own),
+                                         "kept": sum(v.get("kept", 0) for v in own),
+                                         "note": f"{len(read)} read, {len([v for v in read if v.get('kept')])} with matches" + (f", {rest} not read this time" if rest else "")}
     hand = {k: v for k, v in report.items() if v.get("status") == "by hand"}
     from .ui import table
     out(table(["Source", "Status", "Seen", "Matched your titles", "Note"],
@@ -316,7 +326,8 @@ def cmd_search(a) -> int:
     if not need_me():
         return 1
     from . import http as H, dedupe
-    from .sources import run_all, families as F
+    from .sources import run_all, families as F, grow, health
+    from .score import pick_lane
     prof = _profile()
     cfg = prof.search or {}
     if not (cfg.get("families") or (prof.answers.get("goal") or {}).get("target_work")):
@@ -327,9 +338,22 @@ def cmd_search(a) -> int:
     say = (lambda m: print("  " + m, file=sys.stderr)) if not a.quiet else None
     only = a.only.split(",") if a.only else None
 
+    lanes = (prof.scoring_policy().get("scoring") or {}).get("lanes") or []
+    cfg["near"] = (lambda r: pick_lane(r, lanes) is not None) if lanes else None
+    left: list[dict] = []
+    grown: dict = {}
+
+    def sources(c, seen):
+        return run_all(c, http, pasted_dir=paths.me("pasted") if c.get("channels") else None, max_terms=a.terms, only=only,
+                       progress=say, workers=a.workers, details_cap=a.details, seen=seen, left=left)
+
     def run(c):
-        return run_all(c, http, pasted_dir=paths.me("pasted"), max_terms=a.terms, only=only, progress=say,
-                       workers=a.workers, details_cap=a.details)
+        minutes = float(getattr(a, "minutes", 5) or 0)
+        if only or minutes <= 0:
+            return sources(c, [])
+        got, rep, info = grow.run(c, http, paths.me_dir(), sources, minutes=minutes, progress=say)
+        grown.update(info)
+        return got, rep
 
     d = run_dir()
     info = None
@@ -346,8 +370,19 @@ def cmd_search(a) -> int:
     rows = dedupe.dedupe(rows)
     (d / "raw.json").write_text(json.dumps(rows, indent=1))
     (d / "sources.json").write_text(json.dumps(report, indent=1))
+    health.record(paths.me_dir(), report)
+    groups, text = health.left_out(left)
+    (d / "left-out.json").write_text(json.dumps(groups, indent=1))
     out(f"Found {len(rows)} openings after removing duplicates. Saved to {d / 'raw.json'}.\n")
     _report_table(report)
+    if grown:
+        out(f"\nEmployer boards: {grown['known']} known, {grown['new']} found in this search, {grown['read']} read."
+            + (f" {grown['later']} are left for the next run." if grown["later"] else ""))
+    if text:
+        out("\n" + text)
+    bad = health.problems(paths.me_dir())
+    if bad:
+        out("\nSources to look at: " + "; ".join(f"{b['source']} ({b['state']})" for b in bad) + ".")
     if info:
         out("\n" + F.yield_table(info))
         if info.get("thin") and tuple(info.get("tiers_run") or ()) == ("core",):
@@ -766,7 +801,7 @@ def cmd_daily(a) -> int:
         return 1
     steps = [("search", cmd_search), ("score", cmd_score)]
     ns = argparse.Namespace(max_requests=a.max_requests, terms=a.terms, only=None, quiet=a.scheduled, file=None,
-                            no_track=False, show_dropped=False, broaden=False, tiers=None, min_kept=15, workers=4,
+                            no_track=False, show_dropped=False, broaden=False, tiers=None, min_kept=15, workers=8, minutes=a.minutes,
                             details=10, limit=None)
     for name, fn in steps:
         out(f"\n## {name}\n")
@@ -1100,14 +1135,15 @@ def build_parser() -> argparse.ArgumentParser:
         p[name].add_argument("--level", choices=["step_by_step", "some_help", "just_do_it"],
                              help="how much detail (default: your guidance_level)")
     s = p["search"]
-    s.add_argument("--max-requests", type=int, default=150, help="stop after this many web requests")
+    s.add_argument("--max-requests", type=int, default=900, help="stop after this many web requests")
+    s.add_argument("--minutes", type=float, default=5, help="time for reading employers' own boards (0 skips them)")
     s.add_argument("--terms", type=int, default=4, help="search terms per board")
     s.add_argument("--only", help="comma list of sources to run")
     s.add_argument("--quiet", action="store_true")
     s.add_argument("--broaden", action="store_true", help="widen title families one tier at a time until enough roles")
     s.add_argument("--tiers", help="tiers to run: core,near,wide (implies --broaden)")
     s.add_argument("--min-kept", type=int, default=15, help="roles wanted before widening stops")
-    s.add_argument("--workers", type=int, default=4, help="sources read at the same time")
+    s.add_argument("--workers", type=int, default=8, help="sources read at the same time")
     s.add_argument("--details", type=int, default=10, help="full descriptions fetched per source (0 is fastest)")
     p["sources"].add_argument("--country", help="comma list of country codes (default: your places.countries)")
     e = p["employers"]
@@ -1160,7 +1196,8 @@ def build_parser() -> argparse.ArgumentParser:
     p["digest"].add_argument("--print", action="store_true")
     p["daily"].add_argument("--scheduled", action="store_true")
     p["daily"].add_argument("--packs", type=int, default=0, help="also make packs for the top N")
-    p["daily"].add_argument("--max-requests", type=int, default=150)
+    p["daily"].add_argument("--max-requests", type=int, default=900)
+    p["daily"].add_argument("--minutes", type=float, default=5, help="time for reading employers' own boards")
     p["daily"].add_argument("--terms", type=int, default=4)
     from .fill.cli import add_arguments as fill_args
     fill_args(p["fill"])

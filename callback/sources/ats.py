@@ -5,11 +5,13 @@ which fetches and parses. Slugs come from search.yaml `channels.employer_sites` 
 """
 from __future__ import annotations
 
+import json
 import re
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
+from urllib.parse import quote
 
-from .base import iso_date, make_row, strip_html
+from .base import infer_country, iso_date, make_row, strip_html
 
 
 def parse_greenhouse(data: dict, company: str) -> list[dict]:
@@ -277,20 +279,49 @@ def parse_adp(data: dict, cid: str, company: str) -> list[dict]:
     return out
 
 
+def parse_oracle(data: dict, host: str, site: str, company: str) -> list[dict]:
+    """Oracle Recruiting Cloud: the list its own public careers page loads."""
+    out = []
+    for item in data.get("items") or []:
+        for j in item.get("requisitionList") or []:
+            locs = [j.get("PrimaryLocation") or ""] + [x.get("Name") or "" for x in j.get("secondaryLocations") or []]
+            wp = str(j.get("WorkplaceTypeCode") or "")
+            out.append(make_row("oracle", company=company, title=j.get("Title", ""), location="; ".join(x for x in locs[:6] if x),
+                                url=f"https://{host}/hcmUI/CandidateExperience/en/sites/{site}/job/{j.get('Id')}",
+                                posted_at=j.get("PostedDate"), description=j.get("ShortDescriptionStr") or "", ats="oracle",
+                                remote=True if wp == "ORA_REMOTE" else None, country=j.get("PrimaryLocationCountry"),
+                                req_id=j.get("Id"), employment_type=j.get("JobSchedule")))
+    return out
+
+
+def parse_paylocity(html: str, company: str) -> list[dict]:
+    """Paylocity: the page carries its own list of openings as data."""
+    m = re.search(r"window\.pageData\s*=\s*(\{.*?\});?\s*(?:</script>|\n)", html, re.S)
+    if not m:
+        return []
+    out = []
+    for j in json.loads(m.group(1)).get("Jobs") or []:
+        a = j.get("JobLocation") or {}
+        loc = ", ".join(x for x in [a.get("City"), a.get("State")] if x) or j.get("LocationName") or ""
+        out.append(make_row("paylocity", company=company, title=j.get("JobTitle", ""), location=loc,
+                            url=f"https://recruiting.paylocity.com/Recruiting/Jobs/Details/{j.get('JobId')}",
+                            posted_at=j.get("PublishedDate"), description=j.get("Description") or "", ats="paylocity",
+                            remote=True if j.get("IsRemote") else None, country=ULTI_CC.get(a.get("Country") or ""), req_id=j.get("JobId")))
+    return out
+
+
 # --------------------------------------------------------------------------- registry
 
 FAMILIES = ("greenhouse", "lever", "ashby", "workable", "smartrecruiters", "recruitee", "teamtailor", "bamboohr",
-            "workday", "pinpoint", "breezy", "personio", "jibe", "ukg", "adp",
+            "workday", "pinpoint", "breezy", "personio", "jibe", "ukg", "adp", "oracle", "paylocity",
             "jobvite", "icims", "neogov", "hrsmart", "jazzhr")
 # Seen often, but there is no public feed a plain reader can use. The person checks these by hand.
 BY_HAND = {
     "taleo": "Taleo boards need a browser session",
     "successfactors": "SuccessFactors boards need a browser session",
-    "oracle": "Oracle Recruiting Cloud boards need a browser session",
     "dayforce": "Dayforce portals refuse plain readers; check the board in a browser",
     "peoplesoft": "PeopleSoft boards need a browser session",
     "paycom": "Paycom boards need a browser session",
-    "paylocity": "Paylocity boards need a browser session",
 }
 ALIASES = {"ultipro": "ukg", "jazz": "jazzhr", "governmentjobs": "neogov", "bcps": "hrsmart", "icims-attract": "jibe"}
 
@@ -309,7 +340,24 @@ def board(ats: str, slug: str, company: str, http, text: str = "") -> list[dict]
     if ats == "workable":
         return parse_workable(http.get_json(f"https://apply.workable.com/api/v1/widget/accounts/{slug}?details=true"), slug, company)
     if ats == "smartrecruiters":
-        return parse_smartrecruiters(http.get_json(f"https://api.smartrecruiters.com/v1/companies/{slug}/postings?limit=100"), slug, company)
+        return parse_smartrecruiters(http.get_json(f"https://api.smartrecruiters.com/v1/companies/{slug}/postings",
+                                                   params={"limit": 100, "q": text}), slug, company)
+    if ats == "oracle":
+        host, site = slug.split("|")
+        rows, off = [], 0
+        while off < (75 if text else 200):
+            word = f',keyword="{text}"' if text else ""
+            d = http.get_json(f"https://{host}/hcmRestApi/resources/latest/recruitingCEJobRequisitions?onlyData=true"
+                              f"&expand=requisitionList.secondaryLocations&finder="
+                              + quote(f"findReqs;siteNumber={site},limit=25,offset={off},sortBy=POSTING_DATES_DESC{word}", safe=";=,"))
+            got = parse_oracle(d, host, site, company)
+            rows += got
+            off += 25
+            if len(got) < 25 or off >= int(((d.get("items") or [{}])[0]).get("TotalJobsCount") or 0):
+                break
+        return rows
+    if ats == "paylocity":
+        return parse_paylocity(http.get(f"https://recruiting.paylocity.com/recruiting/jobs/All/{slug}", check_bot=False).text, company)
     if ats == "recruitee":
         return parse_recruitee(http.get_json(f"https://{slug}.recruitee.com/api/offers/"), company)
     if ats == "teamtailor":
@@ -325,7 +373,7 @@ def board(ats: str, slug: str, company: str, http, text: str = "") -> list[dict]
     if ats == "jibe":
         http.get(f"https://{slug}/jobs")  # the visitor page first, as a browser would
         rows, seen = [], set()
-        for page in range(1, 4):
+        for page in range(1, 2 if text else 4):
             d = http.get_json(f"https://{slug}/api/jobs", params={"keywords": text, "page": page, "limit": 100})
             got = [r for r in parse_jibe(d, slug, company) if r["req_id"] not in seen]
             seen.update(r["req_id"] for r in got)
@@ -337,7 +385,7 @@ def board(ats: str, slug: str, company: str, http, text: str = "") -> list[dict]
         host, tenant, guid = slug.split("|")
         url = f"https://{host}/{tenant}/JobBoard/{guid}/JobBoardView/LoadSearchResults"
         rows, skip = [], 0
-        while skip < 300:
+        while skip < (100 if text else 300):
             d = http.post_json(url, ultipro_payload(skip, query=text))
             got = parse_ultipro(d, host, tenant, guid, company)
             rows += got
@@ -348,9 +396,13 @@ def board(ats: str, slug: str, company: str, http, text: str = "") -> list[dict]
     if ats == "adp":
         rows = []
         for lang in ("en_US", "en_CA"):  # Canadian tenants only answer with en_CA
-            d = http.get_json(ADP_BASE, params={"cid": slug, "ccId": "19000101_000001", "lang": lang, "locale": lang,
-                                                "$top": 100})
-            rows = parse_adp(d, slug, company)
+            for skip in range(0, 200, 20):  # 20 to a page, counted from 1
+                d = http.get_json(ADP_BASE, params={"cid": slug, "ccId": "19000101_000001", "lang": lang, "locale": lang,
+                                                    "$top": 20, "$skip": skip + 1 if skip else None})
+                got = parse_adp(d, slug, company)
+                rows += got
+                if len(got) < 20 or skip + 20 >= int((d.get("meta") or {}).get("totalNumber") or 0):
+                    break
             if rows:
                 break
         return rows
@@ -358,7 +410,7 @@ def board(ats: str, slug: str, company: str, http, text: str = "") -> list[dict]
         tenant, wd, site = slug.split("|")
         url = f"https://{tenant}.{wd}.myworkdayjobs.com/wday/cxs/{tenant}/{site}/jobs"
         rows, off = [], 0
-        while off < 200:
+        while off < (60 if text else 200):
             d = http.post_json(url, {"appliedFacets": {}, "limit": 20, "offset": off, "searchText": text}, use_cache=False)
             got = parse_workday(d, tenant, wd, site, company)
             rows += got
@@ -387,7 +439,24 @@ def details(row: dict, http) -> str:
             m = re.match(r"https://([^.]+)\.(wd\d+)\.myworkdayjobs\.com/(?:[a-z]{2}-[A-Z]{2}/)?([^/]+)(/job/.+)$", url)
             if m:
                 api = f"https://{m.group(1)}.{m.group(2)}.myworkdayjobs.com/wday/cxs/{m.group(1)}/{m.group(3)}{m.group(4)}"
-                return parse_workday_detail(http.get_json(api))
+                data = http.get_json(api)
+                info = data.get("jobPostingInfo") or {}
+                more = [str(x) for x in info.get("additionalLocations") or []]
+                if re.fullmatch(r"\s*\d+ locations?\s*", str(row.get("location") or ""), re.I) and info.get("location"):
+                    row["location"] = "; ".join([str(info["location"])] + more[:8])  # the list only said "3 Locations"
+                    row["country"] = row.get("country") or infer_country(row["location"], None)
+                return parse_workday_detail(data)
+        if fam == "oracle":
+            m = re.match(r"https://([^/]+)/hcmUI/CandidateExperience/en/sites/([^/]+)/job/(\w+)", url)
+            if m:
+                d = http.get_json(f"https://{m.group(1)}/hcmRestApi/resources/latest/recruitingCEJobRequisitionDetails?expand=all&onlyData=true"
+                                  f"&finder=ById;Id=%22{m.group(3)}%22,siteNumber={m.group(2)}")
+                j = (d.get("items") or [{}])[0]
+                return strip_html("\n".join(str(j.get(k) or "") for k in ("ExternalDescriptionStr", "ExternalResponsibilitiesStr",
+                                                                           "ExternalQualificationsStr")))[:6000]
+        if fam == "paylocity":
+            from . import pages
+            return pages.detail(url, http).get("description") or ""
         if fam == "smartrecruiters":
             m = re.match(r"https://jobs\.smartrecruiters\.com/([^/]+)/(\w+)", url)
             if m:

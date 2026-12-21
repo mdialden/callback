@@ -23,7 +23,7 @@ CASES = {
     "https://recruiting.ultipro.com/ACM1000/JobBoard/0f8fad5b-d9cb-469f-a165-70867728950e": (
         "ukg", "recruiting.ultipro.com|ACM1000|0f8fad5b-d9cb-469f-a165-70867728950e"),
     "https://acme.taleo.net/careersection": ("taleo", "acme"),
-    "https://eabc.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX": ("oracle", "eabc"),
+    "https://eabc.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX": ("oracle", "eabc.fa.us2.oraclecloud.com|CX"),
 }
 
 

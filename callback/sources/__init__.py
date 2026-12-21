@@ -24,12 +24,14 @@ from __future__ import annotations
 
 import concurrent.futures as cf
 import re
+import time
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 
-from .. import titles
+from .. import titles, where
 from ..http import Blocked, CapReached
 from . import ats as ats_mod
-from . import boards, catalog, detect, families, jobspy_boards, pages, pasted, universe  # noqa: F401
+from . import boards, catalog, detect, families, grow, jobspy_boards, pages, pasted, universe  # noqa: F401
 from .base import make_row, normalize  # noqa: F401  (re-export)
 
 GENERAL = set(jobspy_boards.SITES)
@@ -37,7 +39,7 @@ SITE_GROUPS = {"public_sector_portals": "public", "employer_sites": "employer", 
                "agencies": "agency", "unions_and_dispatch": "union", "schools_and_apprenticeship": "public"}
 BOARD_GROUPS = ("general_boards", "government_banks", "remote_boards", "community_and_nonprofit_boards")
 LINK_GROUPS = ("newcomer_services", "events")
-DETAIL_FAMILIES = {"workday", "smartrecruiters", "icims", "jobvite", "jazzhr", "site", "adp", "jobbank"}
+DETAIL_FAMILIES = {"workday", "smartrecruiters", "icims", "jobvite", "jazzhr", "site", "adp", "jobbank", "oracle", "paylocity"}
 
 
 def _terms(cfg: dict, cap: int) -> list[str]:
@@ -155,7 +157,8 @@ def plan_tasks(cfg: dict, http, *, max_terms: int = 6, only: list[str] | None = 
                 if not jobspy_boards.available():
                     note(key, "not installed", "pip install python-jobspy to search this board")
                     continue
-                tasks.append((key, _jobspy_task(key, terms, places)))
+                extra = [t for w in terms for t in titles.other_names(w) if t.lower() not in {x.lower() for x in terms}]
+                tasks.append((key, _jobspy_task(key, terms + list(dict.fromkeys(extra))[:max(1, len(terms) // 2)], places)))
             elif key in boards.BOARDS:
                 tasks.append((key, _board_task(key, http, terms, places)))
             else:
@@ -194,6 +197,10 @@ def plan_tasks(cfg: dict, http, *, max_terms: int = 6, only: list[str] | None = 
                 continue
             tasks.append((f"{e.get('ats') or 'site'}:{label}", _site_task(e, http, terms)))
 
+    for e in cfg.get("boards") or []:  # boards the engine found by itself (grow.py)
+        if want(e.get("ats") or "", str(e.get("company") or ""), grow.board_name(e)):
+            tasks.append((grow.board_name(e), _own_board_task(e, http, terms, cfg.get("deadline"))))
+
     for item in cfg.get("by_hand") or []:
         if isinstance(item, dict):
             note(str(item.get("name")), "by hand", str(item.get("url") or ""))
@@ -204,7 +211,8 @@ def _jobspy_task(key, terms, places):
     def run(out: list):
         for p in places:
             for t in terms:
-                out += jobspy_boards.search(key, t, p.get("center") or "", _cc(p) or None)
+                out += jobspy_boards.search(key, t, p.get("center") or "", _cc(p) or None,
+                                            radius_km=where.radius_km(p.get("radius")) if p.get("radius") else None)
     return run
 
 
@@ -236,10 +244,39 @@ def _site_task(entry, http, terms):
     return run
 
 
+def _own_board_task(entry, http, terms, deadline):
+    def run(out: list):
+        if deadline and time.monotonic() > deadline:
+            raise _Status("later", "out of time; it is first in line next run")
+        got, status, note, filtered = grow.read(entry, http, terms)
+        out += got
+        if status != "ok":
+            raise _Status(status, note)
+        return {"filtered": filtered}
+    run.own_board = True
+    return run
+
+
 class _Status(Exception):
     def __init__(self, status: str, note: str):
         super().__init__(note)
         self.status, self.note = status, note
+
+
+def settle_places(rows: list[dict]) -> None:
+    """An employer whose other openings are all in one area: a site name such as "Saint Joseph Hospital" gets that
+    area's town in brackets, so distance can be judged."""
+    at = [(r, where.find(r.get("location") or "", r.get("country"))) for r in rows]
+    known = [(r, a) for r, a in at if a]
+    if len(known) < 3 or len(known) == len(at):
+        return
+    town, spot = Counter((r["location"], a) for r, a in known).most_common(1)[0][0]
+    if sum(where.km(spot, a) <= 40 for _, a in known) >= 0.9 * len(known):
+        for r, a in at:
+            loc = str(r.get("location") or "")
+            if not a and not r.get("remote") and not re.search(r"\d+ locations?", loc, re.I):
+                r["location"] = f"{loc} ({town})" if loc else town
+                r["country"] = r.get("country") or known[0][0].get("country")
 
 
 def enrich(rows: list[dict], http, cap: int) -> int:
@@ -263,9 +300,12 @@ def enrich(rows: list[dict], http, cap: int) -> int:
 
 
 def run_all(cfg: dict, http, *, pasted_dir=None, max_terms: int = 6, only: list[str] | None = None,
-            progress=None, workers: int = 4, details_cap: int = 10) -> tuple[list[dict], dict]:
-    window = int(cfg.get("window_days") or 30)
+            progress=None, workers: int = 4, details_cap: int = 10, seen: list | None = None,
+            left: list | None = None) -> tuple[list[dict], dict]:
+    """`seen` collects every row any source showed, `left` the ones not kept and why. cfg may carry `near`, a test
+    of whether a row is in the person's places: employer boards cover whole countries, so it is applied to them."""
     fams = cfg.get("families") or []
+    near = cfg.get("near")
     report: dict[str, dict] = {}
     rows: list[dict] = []
 
@@ -282,8 +322,10 @@ def run_all(cfg: dict, http, *, pasted_dir=None, max_terms: int = 6, only: list[
             progress(name)
         got: list[dict] = []
         status, note = "ok", ""
+        own = getattr(fn, "own_board", False)
+        extra = {"own_board": True} if own else {}
         try:
-            fn(got)
+            extra.update(fn(got) or {})
         except _Status as e:
             status, note = e.status, e.note
         except boards.NeedsKey as e:
@@ -294,23 +336,39 @@ def run_all(cfg: dict, http, *, pasted_dir=None, max_terms: int = 6, only: list[
             status, note = "error", str(e)
         except Exception as e:  # noqa: BLE001
             status, note = "error", f"{type(e).__name__}: {e}"
-        kept, _left = screen(got, cfg)
+        kept, out = screen(got, cfg)
+
+        if own:
+            settle_places(got)
+
+        def close_by():
+            nonlocal kept
+            if own and near:
+                far = [r for r in kept if not near(r)]
+                out.extend({**r, "left_out": "outside your places"} for r in far)
+                kept = [r for r in kept if near(r)]
+        close_by()
         if details_cap and kept:
             try:
                 enrich(kept, http, details_cap)
             except Exception:  # noqa: BLE001  (descriptions are a bonus)
                 pass
+            close_by()  # some boards only name the towns on the posting itself
+        if seen is not None:
+            seen.extend(got)
+        if left is not None:
+            left.extend(out)
         if got and status in ("blocked", "error"):
             note = f"partial: {note}"
-        return name, got, kept, status, note
+        return name, got, kept, status, note, extra
 
     results = []
     if tasks:
         with cf.ThreadPoolExecutor(max_workers=max(1, workers)) as ex:
             results = list(ex.map(do, tasks))
 
-    for name, got, kept, status, note in results:
-        r = report.setdefault(name, {"found": 0, "kept": 0, "status": status, "note": note[:200]})
+    for name, got, kept, status, note, extra in results:
+        r = report.setdefault(name, {"found": 0, "kept": 0, "status": status, "note": note[:200], **extra})
         r["found"] += len(got)
         r["kept"] += len(kept)
         rows += kept

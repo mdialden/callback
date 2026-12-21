@@ -46,8 +46,8 @@ PATTERNS: list[tuple[str, re.Pattern, object]] = [
      lambda m: f"{m.group(1).lower()}|{m.group(2)}"),
     ("taleo", re.compile(r"https?://([a-z0-9-]+)\.taleo\.net", re.I), lambda m: m.group(1).lower()),
     ("successfactors", re.compile(r"https?://(career\d*\.successfactors\.(?:com|eu))", re.I), lambda m: m.group(1)),
-    ("oracle", re.compile(r"https?://([a-z0-9-]+)\.fa\.[a-z0-9-]+\.oraclecloud\.com/hcmUI/CandidateExperience", re.I),
-     lambda m: m.group(1).lower()),
+    ("oracle", re.compile(r"https?://([a-z0-9-]+\.fa\.[a-z0-9.-]+?oraclecloud\.com)/hcmUI/CandidateExperience(?:/[a-zA-Z-]+)?/sites/([A-Za-z0-9_-]+)", re.I),
+     lambda m: f"{m.group(1).lower()}|{m.group(2)}"),
     ("paycom", re.compile(r"paycomonline\.net/v4/ats/web\.php/jobs\?clientkey=([A-Za-z0-9]+)", re.I), lambda m: m.group(1)),
     ("paylocity", re.compile(r"recruiting\.paylocity\.com/recruiting/jobs/All/([0-9a-f-]{36})", re.I), lambda m: m.group(1)),
 ]

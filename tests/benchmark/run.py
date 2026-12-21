@@ -75,8 +75,8 @@ def measure(judged: list[dict]) -> dict:
     return {"postings": len(judged), "titles_found": share([r for r in wanted if r["titled"]], wanted), "good": len(good),
             "recall": share([r for r in good if r["kept"]], good), "picks": len(picks),
             "precision": share([r for r in picks if r["want"] and r["open"] == "yes"], picks),
-            "too_far": len([r for r in picks if r["open"] == "no" and not r["remote"]]),
-            "wrong_country": len([r for r in picks if r["open"] == "no" and r["remote"]])}
+            "too_far": len([r for r in picks if r["open"] == "no" and r["source"] == "indeed"]),
+            "wrong_country": len([r for r in picks if r["open"] == "no" and r["source"] != "indeed"])}
 
 
 def main(argv=None) -> int:

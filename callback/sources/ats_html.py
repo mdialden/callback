@@ -161,7 +161,7 @@ def parse_jazzhr(html: str, slug: str, company: str) -> list[dict]:
             continue
         seen.add(jid)
         tail = html[m.end():m.end() + 800]
-        li = re.search(r'<ul class="list-inline[^"]*">(.*?)</ul>', tail, re.S)
+        li = re.search(r'''<ul class=["']list-inline[^"']*["']>(.*?)</ul>''', tail, re.S)
         bits = [_txt(x) for x in re.findall(r"<li[^>]*>(.*?)</li>", li.group(1), re.S)] if li else []
         out.append(make_row("jazzhr", company=company, title=title, location=bits[0] if bits else "", url=url,
                             ats="jazzhr", req_id=jid, employment_type=bits[2] if len(bits) > 2 else None))

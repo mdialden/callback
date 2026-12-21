@@ -214,6 +214,15 @@ def _equal() -> list[list[frozenset]]:
     return [[frozenset(w for w in words(x) if w not in ("in", "and")) for x in g] for g in EQUAL]
 
 
+def other_names(title: str) -> list[str]:
+    """Other names for the same job, to search with: 'care aide' -> 'health care aide', 'personal support worker'..."""
+    allw = frozenset(w for w in words(title) if w not in ("senior", "junior"))
+    for raw, group in zip(EQUAL, _equal()):
+        if any(g == allw for g in group):
+            return [t for t, g in zip(raw, group) if g != allw]
+    return []
+
+
 @dataclass(frozen=True)
 class Match:
     tier: str
@@ -366,6 +375,12 @@ def check(title: str, families: list[dict], *, pack: dict | None = None, level: 
                 if real & have and not foreign(allw):
                     offer(Match("stretch", name, want, "part of the subject"))
     if best and best.tier == "exact":
+        # "Support Services Worker (Cleaner)": the title goes on to name a different job
+        known = set().union(*[_want(str(t))[0] | set().union(*[set(words(o)) for o in other_names(str(t))] or [set()])
+                              for f in families for t in (f or {}).get("titles") or []] or [set()])
+        other = [w for p in parts[1:] if len(p) == 1 for w in p if w in ROLE and w not in ANY_FIELD and w not in known]
+        if other:
+            return Match("stretch", best.family, best.wanted, f"also names another job ({other[0]})"), ""
         return best, ""
     # sister titles from the profession pack
     for pf in (pack or {}).get("title_families") or []:

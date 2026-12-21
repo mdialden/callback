@@ -14,11 +14,16 @@ Rules, in order (each came from a real mistake in the private engine):
   tracker and this run;
 - daily_cap (minus roles already picked today) and the weekly target (minus roles picked in the last
   7 days), and an optional limit;
+- no job board takes more than max_source_share of the picks (default 0.4) while another source has a role
+  nearly as good, and remote roles take no more than that share for someone who also wants local work;
+  an employer's own board counts by employer, so it is never held back;
+- a role that may not be open to the person (`unclear`) is listed for checking, never picked;
 - tier A for roles at tier_a_min_score and up, at most tier_a_per_week in a rolling 7 days and
   tier_a_per_day per day; everything else is tier B.
 """
 from __future__ import annotations
 
+import math
 import re
 from datetime import datetime, timedelta, timezone
 
@@ -64,6 +69,11 @@ def _float(v, default: float) -> float:
         return float(v)
     except (TypeError, ValueError):
         return default
+
+
+def _is_remote(r: dict) -> bool:
+    lane = str(r.get("lane") or "")
+    return "remote" in lane.lower() if lane else bool(r.get("remote"))
 
 
 def employer_conflict(job: dict, policy: dict) -> str | None:
@@ -141,12 +151,33 @@ def select_jobs(scored: list[dict], policy: dict, tracker_rows: list[dict], prio
 
     from .score import blocked
     out, rejected = [], []
-    for r in sorted(scored, key=lambda x: (-_float(x.get("fit_score"), 0), str(x.get("company", "")))):
+    share = max(2, math.ceil(cap * _float(sel.get("max_source_share"), 0.4))) if cap > 0 else 0
+    local_too = any(isinstance(l, dict) and not l.get("remote") for l in (policy.get("scoring") or {}).get("lanes") or [])
+    by_source: dict[str, int] = {}
+    waiting: list[dict] = []
+
+    def crowds(r) -> bool:
+        if not r.get("own_board") and by_source.get(str(r.get("source")), 0) >= share:
+            return True
+        return local_too and _is_remote(r) and by_source.get("(remote)", 0) >= share
+
+    def queue():
+        """Best first. A role held back for balance returns when the next one is over 1 point weaker, or at the end."""
+        for r in sorted(scored, key=lambda x: (-_float(x.get("fit_score"), 0), local_too and _is_remote(x), str(x.get("company", "")))):
+            while waiting and _float(waiting[0].get("fit_score"), 0) - _float(r.get("fit_score"), 0) > 1:
+                yield waiting.pop(0), True
+            yield r, False
+        while waiting:
+            yield waiting.pop(0), True
+
+    for r, returned in queue():
         k = r.get("dedupe_key") or dkey(r.get("company", ""), r.get("title", ""))
         url = canonical_url(r.get("url") or "")
         fs = _float(r.get("fit_score"), 0)
         reason = None
-        if fs < min_score:
+        if r.get("unclear") and fs >= min_score:
+            reason = next((str(x) for x in r.get("fit_reasons") or [] if "not clear" in str(x) or "not known" in str(x)), "check where it is open")
+        elif fs < min_score:
             reason = f"score {fs:g} under your minimum {min_score:g}"
         elif role_key(k) in seen_keys or (url and url in seen_urls) or any(
                 fuzzy_same(r.get("company", ""), r.get("title", ""), c, t) for c, t in done):
@@ -158,10 +189,16 @@ def select_jobs(scored: list[dict], policy: dict, tracker_rows: list[dict], prio
             reason = f"{emp_count.get(c)} applications to this employer in 30 days (max {per_emp})"
         if not reason and len(out) >= cap:
             reason = "daily or weekly cap reached"
+        if not reason and not returned and crowds(r):
+            waiting.append(r)
+            continue
         if reason:
             rejected.append({**r, "dedupe_key": k, "reject_reason": reason})
             continue
         emp_count[c] = emp_count.get(c, 0) + 1
+        by_source[str(r.get("source"))] = by_source.get(str(r.get("source")), 0) + 1
+        if _is_remote(r):
+            by_source["(remote)"] = by_source.get("(remote)", 0) + 1
         seen_keys.add(role_key(k))
         if url:
             seen_urls.add(url)
@@ -170,6 +207,7 @@ def select_jobs(scored: list[dict], policy: dict, tracker_rows: list[dict], prio
         if tier == "A":
             a_left -= 1
         out.append({**r, "dedupe_key": k, "tier": tier, "selected_at": now.isoformat()})
+    out.sort(key=lambda r: -_float(r.get("fit_score"), 0))
     return out, rejected
 
 

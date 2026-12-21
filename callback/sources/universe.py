@@ -66,10 +66,19 @@ def _n(s: str) -> str:
 
 
 def name_ok(company: str, board_name: str) -> bool:
+    """The same employer: equal names, or one name is the start of the other ("Riverton" / "Riverton Hardware Inc")."""
     a, b = _n(company), _n(board_name)
     if not a or not b:
         return False
-    return a in b or b in a or (len(a) >= 6 and a[:6] == b[:6])
+    if a == b:
+        return True
+    ta, tb = ([w for w in re.findall(r"[a-z0-9]+", s.lower()) if w not in ("the", "inc", "ltd", "llc", "corp", "co", "company", "group", "and")]
+              for s in (company, board_name))
+    short, long = sorted((ta, tb), key=len)
+    if short and long[:len(short)] == short and len("".join(short)) >= 4:
+        return True
+    s, l = sorted((a, b), key=len)
+    return len(s) >= 6 and l.startswith(s)
 
 
 def norm_domain(d: str) -> str:
@@ -127,9 +136,12 @@ def probe_hit(ats: str, data, company: str) -> bool:
     return False
 
 
-def probe(http, company: str, domain: str = "") -> tuple[str, str] | None:
-    for slug in slug_candidates(company, domain):
+def probe(http, company: str, domain: str = "", max_slugs: int = 3) -> tuple[str, str] | None:
+    root = norm_domain(domain).split(".")[0] if domain else ""
+    for slug in slug_candidates(company, domain)[:max_slugs]:
         for ats, tpl in PROBES:
+            if ats in ("lever", "ashby", "recruitee", "pinpoint") and (len(slug) < 6 or slug != root and len(slug) < 8):
+                continue  # these do not say whose board it is, so a short common word proves nothing
             try:
                 r = http.get(tpl.format(s=slug), ok404=True, check_bot=False, headers={"Accept": "application/json"})
             except CapReached:

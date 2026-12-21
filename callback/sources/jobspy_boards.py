@@ -33,16 +33,19 @@ def from_frame(df, site: str) -> list[dict]:
                             url=v("job_url") or "", apply_url=v("job_url_direct") or v("job_url"),
                             posted_at=str(v("date_posted")) if v("date_posted") else None,
                             description=v("description") or "", ats=site, remote=v("is_remote"), pay=pay,
-                            req_id=v("id")))
+                            req_id=v("id"), company_site=v("company_url_direct") or ""))
     return out
 
 
-def search(site: str, term: str, place: str, country: str | None, hours_old: int = 720, results: int = 40) -> list[dict]:
+def search(site: str, term: str, place: str, country: str | None, hours_old: int = 720, results: int = 100,
+           radius_km: float | None = None) -> list[dict]:
     from jobspy import scrape_jobs
     kw = dict(site_name=[SITES[site]], search_term=term, location=place or None, results_wanted=results,
               hours_old=hours_old, description_format="markdown")
     if site in ("indeed", "glassdoor") and country in INDEED_COUNTRY:
         kw["country_indeed"] = INDEED_COUNTRY[country]
+    if radius_km and place:
+        kw["distance"] = max(10, round(radius_km / 1.609))
     if site == "google":
         kw["google_search_term"] = f"{term} jobs near {place}" if place else f"{term} jobs"
     return from_frame(scrape_jobs(**kw), site)

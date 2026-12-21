@@ -469,7 +469,9 @@ def _unplaced(job: dict, lanes: list[dict], loc: str) -> dict | None:
         return None
     if re.fullmatch(r"\s*(\d+|multiple|various|several)\s+locations?\s*", loc, re.I):
         return {"name": f"{UNPLACED}: the posting lists {loc.strip().lower()}", "pts": 0}
-    if where.find(loc, cc) or not loc:
+    if not loc.strip():
+        return {"name": f"{UNPLACED}: the posting gives no town", "pts": 0}
+    if where.find(loc, cc):
         return None
     home = {where.region_of(str(l.get("near") or ""), cc) for l in placed} - {None}
     if home and where.region_of(loc, cc) in home and len(re.split(r",", loc)) > 1:
