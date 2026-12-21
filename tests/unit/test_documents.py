@@ -191,7 +191,7 @@ def test_no_pdf_reader_is_reported(tmp_path, monkeypatch):
         return real_import(name, *a, **k)
     monkeypatch.setattr(builtins, "__import__", no_pypdf)
     text, hint = ats.extract_pdf_text(pdf)
-    assert text is None and "poppler" in hint and "pypdf" in hint
+    assert text is None and "poppler" in hint and "callback repair" in hint
     res = ats.gate(None, pdf, ["x"])
     assert res["parse"]["ok"] is None and res["pass"]
 

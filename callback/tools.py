@@ -693,7 +693,7 @@ def measure_line(rows: list[dict], events: list[dict] | None = None, mature_days
         line += " " + " ".join(x for x in (f"Grow: {c['grow'][0]}." if c["grow"] else "", f"Cut: {c['cut'][0]}." if c["cut"] else "") if x)
     else:
         line += f" Too early to steer (a group needs {min_n} matured)."
-    return line + " Details: python3 -m callback measure"
+    return line + " Details: callback measure"
 
 
 # ---------------------------------------------------------------- pace

@@ -25,30 +25,6 @@ def test_table_escapes_and_truncates():
     assert ui.cols_table([{"k": ["a", "b"]}], [("K", "k")]).endswith("| a; b |")
 
 
-def test_setup_guide_levels():
-    state = {k: False for k, *_ in ui.SETUP}
-    state["folder"] = True
-    some = ui.setup_guide(state, "some_help")
-    assert some.startswith("Step 2 of 9: Check this computer") and "| 1 | Make your folder | 1 min | done |" in some
-    step = ui.setup_guide(state, "step_by_step", "Block 3 of the setup questions")
-    assert "Type this: python3 -m callback doctor" in step and "After that: Answer the setup questions." in step
-    assert "|" not in step
-    terse = ui.setup_guide(state, "just_do_it")
-    assert terse.startswith("Setup 1/9 done") and terse.count("\n") == 8
-    assert "Setup is done" in ui.setup_guide({k: True for k, *_ in ui.SETUP})
-
-
-def test_setup_state_reads_files(tmp_path):
-    me = tmp_path / "me"
-    (me / "runs" / "2026-12-01").mkdir(parents=True)
-    (me / "progress.md").write_text("x")
-    (me / "runs" / "2026-12-01" / "raw.json").write_text("[]")
-    st = ui.setup_state(me, None, [])
-    assert st["folder"] and st["search"] and not st["score"] and not st["onboard"]
-    st = ui.setup_state(me, None, [{"status": "submitted"}])
-    assert st["track"] and st["tailor"] and st["score"] and st["search"]
-
-
 @pytest.mark.parametrize("lvl", ui.LEVELS)
 def test_capability_card_every_level(lvl):
     card = ui.capability_card(CAPS, {"L1": "yes", "L2": "no"}, lvl)
@@ -85,13 +61,13 @@ def test_open_items_cover_every_kind():
         {"id": "4", "company": "D", "title": "T", "status": "found", "closes_at": "2026-12-18"},
         {"id": "5", "company": "E", "title": "T", "status": "submitted", "verified": "no"},
     ]
-    items = ui.open_items(rows, {"needs_you": ["pay floor"]}, {"folder": True}, [{"id": "9", "to": "x@example.com", "status": "draft"}],
+    items = ui.open_items(rows, {"needs_you": ["pay floor"]}, [("Step 2 of 8: Three questions", "callback next")], [{"id": "9", "to": "x@example.com", "status": "draft"}],
                           [{"id": "1", "name": "Sam"}], [{**rows[4], "follow_up_at": "2026-12-15"}], killed=True, today=today)
     areas = [i["Area"] for i in items]
     assert areas == sorted(areas, key=["Needs you", "Due", "Ready to send", "Approve", "Setup", "Running"].index)
     text = json.dumps(items)
     for want in ("salary question", "pay floor", "Follow up #5", "interview 3", "closes 2026-12-18", "Sam", "track update 2",
-                 "outreach approve 9", "no proof yet", "Step 2 of 9", "Kill switch"):
+                 "outreach approve 9", "no proof yet", "Step 2 of 8", "Kill switch"):
         assert want in text, want
     rep = ui.status_report(items, {"ready": 1}, "head", "step_by_step")
     assert "Start here: #1 A, T: salary question" in rep
@@ -101,12 +77,12 @@ def test_open_items_cover_every_kind():
 def test_friendly_errors_name_the_fix(tmp_path):
     def fix(e):
         return "\n".join(ui.friendly_error(e, "search", tmp_path))
-    assert "pip install pyyaml" in fix(ModuleNotFoundError("No module named 'yaml'", name="yaml"))
+    assert "callback repair" in fix(ModuleNotFoundError("No module named 'yaml'", name="yaml"))
     assert "callback init" in fix(FileNotFoundError(2, "missing", "me/record.md"))
     assert "ls -l" in fix(PermissionError(13, "denied", "/x/y.csv"))
     assert "Put quotes" in fix(ValueError("answers.yaml is not valid YAML (bad). Quote values that contain"))
     assert "paste postings" in fix(ConnectionError("down"))
-    assert "doctor" in fix(RuntimeError("odd"))
+    assert "callback repair" in fix(RuntimeError("odd"))
     assert "Traceback" not in fix(RuntimeError("odd"))
 
 
@@ -116,7 +92,7 @@ def test_main_turns_crash_into_fix(monkeypatch, capsys):
     monkeypatch.setattr(cli, "cmd_status", boom)
     assert cli.main(["status"]) == 1
     out = capsys.readouterr().out
-    assert "me/search.yaml" in out and "Fix: python3 -m callback init" in out
+    assert "me/search.yaml" in out and "Fix: callback init" in out and "python3" not in out
 
 
 @pytest.mark.parametrize("persona", PERSONAS)
@@ -140,7 +116,7 @@ def test_example_is_a_full_me_folder(persona, tmp_path, monkeypatch, capsys):
 def test_dashboard_pay_and_todo():
     page = dashboard.render([], [{"company": "A", "title": "T", "fit_score": 8, "pay_min": 70000, "pay_max": 80000,
                                   "currency": "USD", "pay_unit": "yearly"}],
-                           todo=[{"Area": "Due", "Item": "Follow up <#1>", "Do this": "python3 -m callback replies draft 1"}],
+                           todo=[{"Area": "Due", "Item": "Follow up <#1>", "Do this": "callback replies draft 1"}],
                            today=date(2026, 12, 16))
     assert "USD 70k-80k/yr" in page and "Follow up &lt;#1&gt;" in page and "class=todo" in page
     assert "Next steps" not in dashboard.render([], today=date(2026, 12, 16))

@@ -1,4 +1,4 @@
-"""How Callback talks in the terminal: one table style, the guided setup, the capability card, the permission
+"""How Callback talks in the terminal: one table style, the capability card, the permission
 table, the open-items list behind `status`, and plain error messages that end in the exact fix.
 
 Everything here is pure (inputs in, text out) so it is easy to test and the same text can go to the dashboard.
@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import platform
+import re
 import shutil
 from datetime import date, timedelta
 from pathlib import Path
@@ -47,86 +48,10 @@ def cols_table(rows: list[dict], cols: list[tuple[str, str]], empty: str = "", w
     return table([h for h, _ in cols], [[r.get(k) for _, k in cols] for r in rows], empty, width)
 
 
-# ---------------------------------------------------------------- guided setup
-
-# (key, title, command, minutes, what it does in plain words)
-SETUP = [
-    ("folder", "Make your folder", "python3 -m callback init", 1,
-     "Creates me/, the private folder that holds your answers, record and tracker. It never goes online."),
-    ("doctor", "Check this computer", "python3 -m callback doctor", 1,
-     "Shows what works here (PDF maker, browser, job boards) and the one-line fix for anything missing."),
-    ("onboard", "Answer the setup questions", "type /onboard in your AI tool", 45,
-     "Your goal, places, work history and standard answers, one short block at a time. You can stop and come back."),
-    ("sources", "See your job sources", "python3 -m callback sources", 2,
-     "Lists the job boards and government sites for your countries, and the ones to check yourself."),
-    ("search", "Run the first search", "python3 -m callback search", 5,
-     "Reads every source for your titles and places and saves what it finds."),
-    ("score", "Score and pick", "python3 -m callback score", 1,
-     "Rates each opening against what you said matters and picks the ones worth applying to."),
-    ("tailor", "Make your first application pack", "python3 -m callback tailor <#>", 3,
-     "A resume and cover letter for one role, checked line by line against your record and tested for applicant systems."),
-    ("track", "Send it and track it", "python3 -m callback track update <#> --status submitted", 2,
-     "You press Submit on the employer's site; this records it so follow-ups come due on time."),
-    ("rhythm", "Set your daily rhythm", "python3 -m callback dashboard, then: python3 -m callback schedule", 2,
-     "Your dashboard page, and an optional daily timer that searches and scores while you are away."),
-]
-
-
-def setup_state(me: Path, prof=None, rows: list[dict] | None = None) -> dict[str, bool]:
-    """Which setup steps are done, judged only from files that exist."""
-    me = Path(me)
-    runs = me / "runs"
-    prog = getattr(prof, "progress", None) or {}
-    answers = getattr(prof, "answers", None) or {}
-    places = answers.get("places") or {}
-    rows = rows or []
-    packs = me / "packs"
-    st = {
-        "folder": (me / "progress.md").is_file(),
-        "doctor": (me / "doctor.json").is_file(),
-        "onboard": str(prog.get("onboarding_finished", "")).lower() in ("yes", "true"),
-        "sources": bool(places.get("countries")),
-        "search": runs.is_dir() and any(runs.glob("*/raw.json")),
-        "score": runs.is_dir() and any(runs.glob("*/selected.json")),
-        "tailor": packs.is_dir() and any(p.is_dir() and any(p.iterdir()) for p in packs.iterdir()),
-        "track": any(r.get("status") in ("submitted", "confirmed", "replied", "interview", "offer", "accepted", "rejected")
-                     for r in rows),
-        "rhythm": (me / "dashboard.html").is_file(),
-    }
-    chain = ["search", "score", "tailor", "track"]  # a later step done means the earlier ones were done too
-    for i, k in enumerate(chain):
-        if any(st[later] for later in chain[i + 1:]):
-            st[k] = True
-    return st
-
-
-def setup_guide(state: dict[str, bool], guidance: str = "some_help", onboarding_next: str = "") -> str:
-    """Step N of 9 with time estimates. Step by step: only the current step, explained. Some help: the full list.
-    Just do it: the remaining commands, one line each."""
-    guidance = level(guidance)
-    n = len(SETUP)
-    todo = [i for i, s in enumerate(SETUP) if not state.get(s[0])]
-    if not todo:
-        return "Setup is done (9 of 9). Each day: python3 -m callback daily, or type /daily in your AI tool."
-    i = todo[0]
-    key, title, cmd, mins, what = SETUP[i]
-    left = sum(SETUP[j][3] for j in todo)
-    done = n - len(todo)
-    if key == "onboard" and onboarding_next:
-        what += f" You are at {onboarding_next}."
-    head = f"Step {i + 1} of {n}: {title}, about {mins} minute{'s' if mins != 1 else ''} (about {left} minute{'s' if left != 1 else ''} of setup left)."
-    if guidance == "step_by_step":
-        nxt = SETUP[todo[1]][1] if len(todo) > 1 else "you are done"
-        return "\n".join([head, "", what, "", f"Type this: {cmd}", "", f"After that: {nxt}.",
-                          f"Done so far: {done} of {n} steps."])
-    if guidance == "just_do_it":
-        return "\n".join([f"Setup {done}/{n} done, ~{left} min left. Next:"] +
-                         [f"  {j + 1}. {SETUP[j][2]}" for j in todo])
-    rows = []
-    for j, (k, t, c, m, _) in enumerate(SETUP):
-        mark = "done" if state.get(k) else ("next" if j == i else "")
-        rows.append([j + 1, t, f"{m} min", mark, "" if state.get(k) else c])
-    return "\n".join([head, what, "", table(["Step", "What", "Time", "State", "Command"], rows)])
+def plain_commands(text: str) -> str:
+    """Every message names the installed command, which is the same on every system: callback, not callback."""
+    text = re.sub(r"\bpython3? -m callback(?!\.)", "callback", text)
+    return re.sub(r"\bpip install python-jobspy\b", "callback repair", text)
 
 
 # ---------------------------------------------------------------- capability card and permissions
@@ -139,7 +64,7 @@ PERMISSIONS = [
     ("L4", "Browser", "Open and fill application forms in a separate browser profile; you press Submit",
      'Close the profile, or say "no browser"'),
     ("L5", "Background", "Daily search on a timer, a morning alert, approved outreach only",
-     "python3 -m callback schedule stop"),
+     "callback schedule stop"),
 ]
 
 # lowest permission level per command (Block 0b)
@@ -232,7 +157,7 @@ def capability_card(caps: dict, perms: dict | None, guidance: str = "some_help",
     else:
         rows = [[f"/{c}", COMMAND_LEVEL.get(c, "L0"), command_state(c, caps, perms)] for _, cmds in GROUPS for c in cmds]
         lines.append(table(["Command", "Lowest level", "State"], rows))
-    lines += ["", "Type /help (or python3 -m callback card) any time to see this again."]
+    lines += ["", "Type /help (or callback card) any time to see this again."]
     return "\n".join(lines)
 
 
@@ -274,10 +199,9 @@ def _d(s) -> date | None:
         return None
 
 
-def open_items(rows: list[dict], answers: dict | None = None, setup: dict[str, bool] | None = None,
+def open_items(rows: list[dict], answers: dict | None = None, setup: list[tuple[str, str]] | None = None,
                outreach: list[dict] | None = None, network_due: list[dict] | None = None,
-               follow_ups: list[dict] | None = None, killed: bool = False, today: date | None = None,
-               onboarding_next: str = "") -> list[dict]:
+               follow_ups: list[dict] | None = None, killed: bool = False, today: date | None = None) -> list[dict]:
     """Every open item, each with the exact next step. Ordered: needs you, due, ready, approvals, setup, running."""
     today = today or date.today()
     answers = answers or {}
@@ -290,52 +214,47 @@ def open_items(rows: list[dict], answers: dict | None = None, setup: dict[str, b
         if r.get("status") == "needs_you" or (r.get("needs_you") and r.get("status") not in
                                                ("rejected", "withdrawn", "skipped", "closed", "accepted")):
             add("Needs you", f"#{r.get('id')} {r.get('company')}, {r.get('title')}: {r.get('needs_you') or 'finish the form'}",
-                f"answer it, then: python3 -m callback track update {r.get('id')} --status ready")
+                f"answer it, then: callback track update {r.get('id')} --status ready")
     for q in answers.get("needs_you") or []:
         add("Needs you", f"Setup answer left blank: {q}", "type /update in your AI tool, or edit me/answers.yaml")
     for r in follow_ups or []:
         add("Due", f"Follow up #{r.get('id')} {r.get('company')}, {r.get('title')} (due {str(r.get('follow_up_at', ''))[:10]})",
-            f"python3 -m callback replies draft {r.get('id')}")
+            f"callback replies draft {r.get('id')}")
     for r in rows:
         if r.get("status") == "interview":
-            add("Due", f"Interview #{r.get('id')} {r.get('company')}, {r.get('title')}", f"python3 -m callback interview {r.get('id')}")
+            add("Due", f"Interview #{r.get('id')} {r.get('company')}, {r.get('title')}", f"callback interview {r.get('id')}")
         elif r.get("status") == "offer":
-            add("Due", f"Offer #{r.get('id')} {r.get('company')}, {r.get('title')}", "python3 -m callback offer <offers.yaml>")
+            add("Due", f"Offer #{r.get('id')} {r.get('company')}, {r.get('title')}", "callback offer <offers.yaml>")
     for r in rows:
         c = _d(r.get("closes_at"))
         if c and today <= c <= today + timedelta(days=3) and r.get("status") in ("found", "shortlisted") + FIX_STATES + READY_STATES:
             add("Due", f"#{r.get('id')} {r.get('company')}, {r.get('title')} closes {c.isoformat()}",
-                f"python3 -m callback tailor {r.get('id')}")
+                f"callback tailor {r.get('id')}")
     for n in network_due or []:
         add("Due", f"Check in with {n.get('name')} ({n.get('ask_kind') or n.get('ask') or 'referral'})",
-            f"python3 -m callback network draft {n.get('id')}")
+            f"callback network draft {n.get('id')}")
     for r in rows:
         if r.get("status") in FIX_STATES:
             add("Needs you", f"#{r.get('id')} {r.get('company')}, {r.get('title')}: pack not ready, see packs/{r.get('id')}/claims.md "
-                f"and ats.txt", f"fix the lines it names, then: python3 -m callback tailor {r.get('id')}")
+                f"and ats.txt", f"fix the lines it names, then: callback tailor {r.get('id')}")
     for r in rows:
         if r.get("status") in READY_STATES:
             add("Ready to send", f"#{r.get('id')} {r.get('company')}, {r.get('title')}",
-                f"open the posting, press Submit, then: python3 -m callback track update {r.get('id')} --status submitted")
+                f"open the posting, press Submit, then: callback track update {r.get('id')} --status submitted")
     for o in outreach or []:
         if o.get("status") == "draft":
             add("Approve", f"Draft #{o.get('id')} to {o.get('to')}: {o.get('subject') or o.get('kind')}",
-                f"read it, then: python3 -m callback outreach approve {o.get('id')}")
+                f"read it, then: callback outreach approve {o.get('id')}")
         elif o.get("status") == "approved":
-            add("Approve", f"Approved #{o.get('id')} to {o.get('to')} waiting to send", "python3 -m callback outreach send --go")
+            add("Approve", f"Approved #{o.get('id')} to {o.get('to')} waiting to send", "callback outreach send --go")
     unverified = [r for r in rows if r.get("status") == "submitted" and r.get("verified") != "yes"]
     if unverified:
         add("Due", f"{len(unverified)} sent application{'s' if len(unverified) != 1 else ''} with no proof yet",
-            "python3 -m callback inbox, or: python3 -m callback track verify <#> --proof ...")
-    if setup:
-        for i, (k, title, cmd, mins, _) in enumerate(SETUP):
-            if not setup.get(k):
-                label = f"Step {i + 1} of {len(SETUP)}: {title} (about {mins} min)"
-                if k == "onboard" and onboarding_next:
-                    label += f", at {onboarding_next}"
-                add("Setup", label, cmd)
+            "callback inbox, or: callback track verify <#> --proof ...")
+    for label, cmd in setup or []:  # from steps.open_items: the setup steps left, and the postponed ones
+        add("Setup", label, cmd)
     if killed:
-        add("Running", "Kill switch is ON: timers and outreach are paused", "python3 -m callback schedule start")
+        add("Running", "Kill switch is ON: timers and outreach are paused", "callback schedule start")
     order = ["Needs you", "Due", "Ready to send", "Approve", "Setup", "Running"]
     return sorted(items, key=lambda it: order.index(it["Area"]))
 
@@ -347,7 +266,7 @@ def status_report(items: list[dict], counts: dict, header: str, guidance: str = 
         out.append(table(["Status", "Count"], sorted(counts.items(), key=lambda kv: -kv[1])))
         out.append("")
     if not items:
-        out.append("Nothing open. Next: python3 -m callback daily")
+        out.append("Nothing open. Next: callback daily")
         return "\n".join(out)
     out.append(f"Open items: {len(items)}")
     if guidance == "step_by_step":
@@ -367,12 +286,14 @@ def friendly_error(e: BaseException, cmd: str, me: Path | None = None) -> list[s
         mod = (e.name or msg).split(".")[0]
         pkg = {"yaml": "pyyaml", "openpyxl": "openpyxl", "weasyprint": "weasyprint", "jobspy": "python-jobspy",
                "pypdf": "pypdf"}.get(mod, mod)
-        return [f"'{cmd}' needs the optional package {pkg}, which is not installed.", f"Fix: python3 -m pip install {pkg}",
-                "Or skip it: every command has a by-hand route in playbooks/."]
+        if pkg in ("openpyxl", "weasyprint"):
+            return [f"'{cmd}' needs the extra package {pkg}, which Callback does not install.",
+                    "Fix: choose another option (tracker: csv or sqlite; PDFs: Chrome or Edge). Or follow playbooks/ by hand."]
+        return [f"'{cmd}' needs {pkg}, which is missing from Callback's private Python.", "Fix: callback repair"]
     if isinstance(e, FileNotFoundError):
         f = getattr(e, "filename", None) or msg
         return [f"A file '{cmd}' needs is missing: {f}",
-                "Fix: python3 -m callback init   (adds any missing file to me/, never overwrites)"]
+                "Fix: callback init   (adds any missing file to me/, never overwrites)"]
     if isinstance(e, PermissionError):
         f = getattr(e, "filename", None) or me_s
         return [f"Callback is not allowed to write {f}.",
@@ -390,4 +311,4 @@ def friendly_error(e: BaseException, cmd: str, me: Path | None = None) -> list[s
                 "Fix: check your connection and run it again. Offline, paste postings into me/pasted/ and run score."]
     return [f"'{cmd}' stopped: {type(e).__name__}: {msg}",
             "Your files in me/ are unchanged unless a line above said Saved.",
-            f"Fix: python3 -m callback doctor shows what is missing. If it keeps happening, follow playbooks/ for '{cmd}' by hand."]
+            f"Fix: callback repair tests every part and fixes what it can. If it keeps happening, follow playbooks/ for '{cmd}' by hand."]

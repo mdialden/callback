@@ -198,7 +198,7 @@ def _todo(items: list[dict] | None) -> str:
         tone = {"Needs you": "warn", "Due": "warn", "Ready to send": "go", "Approve": "go"}.get(it.get("Area"), "")
         lis.append(f"<li><span class=\"pill {tone}\">{e(it.get('Area'))}</span><div><b>{e(it.get('Item'))}</b>"
                    f"<code>{e(it.get('Do this'))}</code></div></li>")
-    more = f"<p class=note>{len(items) - 12} more: run python3 -m callback status</p>" if len(items) > 12 else ""
+    more = f"<p class=note>{len(items) - 12} more: run callback status</p>" if len(items) > 12 else ""
     return (f"<section><h2>Next steps <small>{len(items)} open, in order</small></h2><ol class=todo>{''.join(lis)}</ol>"
             f"{more}</section>")
 

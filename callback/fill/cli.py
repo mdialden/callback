@@ -1,4 +1,4 @@
-"""`python3 -m callback fill ...` (wired from callback/cli.py).
+"""`callback fill ...` (wired from callback/cli.py).
 
     fill [ids] [--max N] [--headless] [--yes]   open and fill tabs for ready roles (L4); you press Submit
     fill refill [ids]                           reopen tabs that were closed or lost, from the progress log
@@ -92,7 +92,7 @@ def main(a: argparse.Namespace, out=print) -> int:
     if action == "kit":
         from . import routes
         if not ids:
-            out("Which role? python3 -m callback fill kit <id>")
+            out("Which role? callback fill kit <id>")
             return 1
         for rid in ids:
             row = tr.get(rid)
@@ -125,12 +125,12 @@ def main(a: argparse.Namespace, out=print) -> int:
     if action == "done":
         for rid in ids:
             prog.mark(rid, "Submitted", "you pressed Submit")
-        out("Marked. Record proof when the confirmation arrives: python3 -m callback track update <id> --set status=submitted")
+        out("Marked. Record proof when the confirmation arrives: callback track update <id> --set status=submitted")
         return 0
 
     if not prof.permission("L4") and not a.yes:
         out("Filling tabs needs level L4 (browser), which is off. Say yes to L4 in Block 8, or use apply sheets: "
-            "python3 -m callback fill kit <id>")
+            "callback fill kit <id>")
         return 1
 
     if action == "jobbank":
@@ -150,7 +150,7 @@ def main(a: argparse.Namespace, out=print) -> int:
             for it in items:
                 it["_live_pass"] = (lambda x: lambda t: live_pass(t, x, prog, None, lambda *_: None))(it)
         if not items:
-            out("Nothing ready to fill. Make packs first: python3 -m callback tailor <id>")
+            out("Nothing ready to fill. Make packs first: callback tailor <id>")
             return 0
         from . import systems
         items, other = systems.split(items)
@@ -177,7 +177,7 @@ def main(a: argparse.Namespace, out=print) -> int:
             pass
     out(fill.table(results, guidance))
     out(f"\nProgress log: {prog.md}")
-    out("Callback never presses Submit. Check each tab, then press it yourself. Then: python3 -m callback fill done <id>")
+    out("Callback never presses Submit. Check each tab, then press it yourself. Then: callback fill done <id>")
     return 0
 
 
@@ -206,7 +206,7 @@ def _jobbank(a, ids, prof, tr, prog, out) -> int:
     from datetime import date
     from . import jobbank, systems
     if not prof.permission("L4") and not a.yes:
-        out("The Job Bank stager uses the browser (L4), which is off. Use the apply sheets: python3 -m callback fill kit <id>")
+        out("The Job Bank stager uses the browser (L4), which is off. Use the apply sheets: callback fill kit <id>")
         return 1
     flag = prog.dir / "jobbank-blocked.txt"
     if flag.is_file() and flag.read_text(encoding="utf-8").startswith(date.today().isoformat()):

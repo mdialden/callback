@@ -278,7 +278,12 @@ class Profile:
         """policy.yaml filled from the person's answers, record and profession pack; facts.yaml employer
         conflicts become selection conflicts."""
         from .score import effective_policy
-        pol = effective_policy(self.policy, self.search, self.answers, self.skills(), pack=self.pack(),
+        search = self.search or {}
+        words = (self.answers.get("goal") or {}).get("target_work")
+        if words and not search.get("families"):  # score with the same titles the search looked for
+            from .sources.families import families_from_words
+            search = {**search, "families": [f for f in families_from_words(words, self.pack()) if f.get("tier") == "core"]}
+        pol = effective_policy(self.policy, search, self.answers, self.skills(), pack=self.pack(),
                                credentials=self.credentials())
         conf = [c for c in self.facts.get("employer_conflicts") or [] if c]
         if conf:

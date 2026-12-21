@@ -411,7 +411,7 @@ def extract_pdf_text(pdf: Path) -> tuple[str | None, str]:
     except Exception as ex:  # a broken PDF is a failed read-back, not a missing tool
         return "", f"pypdf error: {ex}"
     return None, ("no PDF text reader: install poppler (macOS: brew install poppler; Linux: apt install poppler-utils) "
-                  "or run: pip install pypdf. Until then open the PDF, select all, copy, and check the text by hand")
+                  "or run: callback repair. Until then open the PDF, select all, copy, and check the text by hand")
 
 
 def pdf_text(pdf: Path) -> str | None:

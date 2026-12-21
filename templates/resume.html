@@ -5,7 +5,7 @@
 <title>{{name}} Resume</title>
 <!--
   Callback resume template, for filling by hand (no Python). With Python, run
-  `python3 -m callback tailor <id>`: it fills templates/resume/classic.html, modern.html or compact.html for you,
+  `callback tailor <id>`: it fills templates/resume/classic.html, modern.html or compact.html for you,
   makes the PDF, shrinks it to one page and runs the ATS gate.
 
   Rules (playbook 04):
@@ -20,7 +20,7 @@
   - One page. If it runs over: tighten spacing, then font to 10pt, then fewer bullets on older jobs,
     then short forms only in Skills. Never cut a licence the posting asks for.
   - Print to PDF at Letter (US, Canada) or A4 (elsewhere), margins on, headers and footers off.
-  - Check it: python3 scripts/ats_check.py resume.html --pdf resume.pdf --posting posting.txt --record ../../record.md
+  - Check it: callback ats resume.html --pdf resume.pdf --posting posting.txt --record ../../record.md
 -->
 <style>
   @page { size: auto; margin: 0.6in 0.65in; }

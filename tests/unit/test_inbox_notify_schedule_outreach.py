@@ -47,8 +47,8 @@ def test_digest_and_followups():
 
 def test_schedule_files(me):
     assert "<key>Label</key><string>com.callback.daily</string>" in schedule.launchd_plist(7, 5)
-    assert schedule.cron_line(7, 5).startswith("5 7 * * *")
-    assert "/SC" in schedule.schtasks_args(7, 5)
+    assert schedule.cron_line(7, 5).startswith("5 7-23 * * *")
+    assert "/XML" in schedule.schtasks_args(7, 5)
     schedule.stop("test")
     assert paths.is_killed()
     schedule.start()
