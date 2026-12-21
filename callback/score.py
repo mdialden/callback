@@ -8,7 +8,8 @@ titles, level signals, keyword weights, licences). The person's words always com
 items (needs_you) are never turned into filters.
 
 What a score is made of (each part is optional and set in policy.yaml `scoring:`):
-  title family (required when families exist; otherwise the role is dropped), adjacent title,
+  title: exact, close or stretch match with the person's own titles (callback/titles.py), or the regular
+  expressions in policy.yaml title_families when they wrote some; no match drops the role,
   level (under/over/boost from the person's level and the pack's level signals), years asked vs
   years held (sweet spot bonus, penalty per year over, drop when far over), geography lane,
   keywords and tickets the person has, recency, ATS ease, schedule and physical fit, licences the
@@ -22,6 +23,7 @@ import re
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 
+from . import titles, where
 from .sources.base import norm_country
 
 
@@ -266,6 +268,12 @@ def effective_policy(policy: dict, search: dict | None = None, answers: dict | N
         pol["home_region"] = str(reg).upper() if reg else None
     own_titles: list[str] = []
     if not sc.get("title_families"):
+        mine = [f for f in search.get("families") or [] if (f or {}).get("titles") and (f or {}).get("tier", "core") == "core"]
+        if not mine and goal.get("target_work"):
+            from .sources.families import families_from_words
+            mine = [f for f in families_from_words(goal["target_work"], pack) if f["tier"] == "core"]
+        if mine:
+            pol["match"] = {"families": mine, "pack": pack or {}, "level": goal.get("level")}
         fams = []
         for f in search.get("families") or []:
             titles = [t for t in (f or {}).get("titles") or [] if t]
@@ -291,11 +299,7 @@ def effective_policy(policy: dict, search: dict | None = None, answers: dict | N
         modes = [str(m).lower() for m in places.get("modes") or []]
         if isinstance(cities, str):
             cities = [cities]
-        for c in _city_names(cities):
-            core = re.sub(r"\b(metro|area|region|greater)\b", "", str(c), flags=re.I).strip(" ,")
-            if core:
-                lanes.append({"name": f"{core} on-site or hybrid", "re": rf"\b{re.escape(core)}\b",
-                              "country": countries[0] if countries else None, "pts": 3})
+        lanes += _place_lanes(search, cities, countries)
         if "remote" in modes:
             for cc in countries or [None]:
                 lanes.append({"name": f"remote {cc or ''}".strip(), "remote": True, "country": cc, "pts": 3})
@@ -348,6 +352,48 @@ def effective_policy(policy: dict, search: dict | None = None, answers: dict | N
 
 # ---------------------------------------------------------------- parts
 
+def _place_lanes(search: dict, cities, countries: list) -> list[dict]:
+    """One lane per place the person named. With a known position the lane is a circle, so suburbs count and a
+    town of the same name far away does not; otherwise the name itself is matched."""
+    out: list[dict] = []
+    done: set[str] = set()
+    default_cc = countries[0] if countries else None
+
+    def add(text: str, cc, km):
+        for c in _city_names([text]):
+            core = re.sub(r"\b(metro|area|region|greater)\b", "", str(c), flags=re.I).strip(" ,")
+            if not core or core.lower() in done:
+                continue
+            done.add(core.lower())
+            reg = where.region_of(text, cc or "")
+            at = where.find(f"{core}, {reg}" if reg else core, cc)
+            out.append({"name": f"{core} on-site or hybrid", "re": rf"\b{re.escape(core)}\b", "country": cc, "pts": 3,
+                        "at": at, "km": km, "place": core, "near": text})
+    placed = False
+    for p in search.get("places") or []:
+        if isinstance(p, dict) and (p.get("center") or p.get("label")):
+            placed = placed or bool(p.get("radius"))
+            add(str(p.get("center") or p.get("label")), norm_country(p.get("country")) or default_cc, where.radius_km(p.get("radius")))
+            if p.get("label"):
+                add(str(p["label"]), norm_country(p.get("country")) or default_cc, 12.0)
+    for c in cities or []:  # places named next to a centre with its own radius get a small circle
+        add(str(c), default_cc, 12.0 if placed else 40.0)
+    return out
+
+
+def _near(job: dict, lane: dict) -> float | None:
+    """Kilometres from the lane's centre to the job's nearest place, or None when a place cannot be found."""
+    if not lane.get("at"):
+        return None
+    cc = norm_country(lane.get("country"))
+    jc = norm_country(job.get("country"))
+    if jc and cc and jc != cc:
+        return 99999.0
+    spots = [where.find(part, cc, tuple(lane["at"])) for part in re.split(r";|\bor\b", str(job.get("location") or ""))]
+    dist = [where.km(tuple(lane["at"]), s) for s in spots if s]
+    return min(dist) if dist else None
+
+
 def _city_names(entries) -> list[str]:
     """Place names from free text: "Hamilton, ON" -> Hamilton; "Ontario: Hamilton, Burlington" -> Hamilton, Burlington."""
     out: list[str] = []
@@ -386,7 +432,7 @@ def _yearly_pay(pay: dict) -> dict:
 def pick_lane(job: dict, lanes: list[dict]) -> dict | None:
     loc = str(job.get("location") or "")
     remote = bool(job.get("remote")) or bool(re.search(r"\b(remote|work from home|wfh)\b", loc, re.I))
-    jc = norm_country(job.get("country"))
+    closed = None
     for lane in lanes:
         if lane.get("not_re") and _ok_re(lane["not_re"]) and rx(lane["not_re"]).search(loc):
             continue
@@ -394,19 +440,40 @@ def pick_lane(job: dict, lanes: list[dict]) -> dict | None:
             if not remote:
                 continue
             want = norm_country(lane.get("country")) or lane.get("country")
-            if want and jc and jc != want:
+            if want and where.remote_open(job, want)[0] == "closed":
+                closed = closed or lane
                 continue
-            if want and not jc:
-                others = [c for c in ("US", "CA", "GB", "AU") if c != want]
-                named = {c for c in others if re.search(_COUNTRY_WORDS.get(c, "$^"), loc, re.I)}
-                if named and not re.search(_COUNTRY_WORDS.get(want, "$^"), loc, re.I):
-                    continue
             if lane.get("re") and _ok_re(lane["re"]) and not rx(lane["re"]).search(loc) and loc.strip().lower() not in ("remote", ""):
                 if not (want and re.search(_COUNTRY_WORDS.get(want, "$^"), loc, re.I)):
                     continue
             return lane
+        d = _near(job, lane)
+        if d is not None:
+            if d <= float(lane.get("km") or 40) + 1:
+                return {**lane, "distance": round(d)}
+            continue
         if lane.get("re") and rx(lane["re"]).search(loc):
             return lane
+    return closed or _unplaced(job, lanes, loc)  # a remote role closed to the person: score_job says so
+
+
+def _unplaced(job: dict, lanes: list[dict], loc: str) -> dict | None:
+    """A place that is not on the map: keep the role when it is in the same state or province, or when the
+    posting only says "3 Locations". The reason says the distance is not known."""
+    placed = [l for l in lanes if l.get("at") and norm_country(l.get("country"))]
+    if not placed or job.get("remote"):
+        return None
+    lane = placed[0]
+    cc, jc = norm_country(lane["country"]), norm_country(job.get("country"))
+    if jc and jc != cc:
+        return None
+    if re.fullmatch(r"\s*(\d+|multiple|various|several)\s+locations?\s*", loc, re.I):
+        return {"name": f"{UNPLACED}: the posting lists {loc.strip().lower()}", "pts": 0}
+    if where.find(loc, cc) or not loc:
+        return None
+    home = {where.region_of(str(l.get("near") or ""), cc) for l in placed} - {None}
+    if home and where.region_of(loc, cc) in home and len(re.split(r",", loc)) > 1:
+        return {"name": f"{UNPLACED}: check how far {loc.split(',')[0].strip()} is", "pts": 0}
     return None
 
 
@@ -546,6 +613,11 @@ def fit_checks(blob: str, fit: dict) -> tuple[float, list[str]]:
     return pen, why
 
 
+UNCLEAR = "remote, country not clear"
+UNPLACED = "distance not known"
+TIER_PTS = {"exact": 10, "close": 8, "stretch": 5}  # out of 10; pack families are "close" or "stretch"
+
+
 def score_job(job: dict, pol: dict, now: datetime | None = None) -> tuple[float, list[str], str | None]:
     sc = pol.get("scoring") or {}
     title = str(job.get("title") or "").strip()
@@ -560,11 +632,20 @@ def score_job(job: dict, pol: dict, now: datetime | None = None) -> tuple[float,
     reasons: list[str] = []
     raw = 0.0
     tp = 0
-    for fam in sc.get("title_families") or []:
-        if fam.get("re") and rx(fam["re"]).search(title):
-            tp = n(fam.get("pts"))
-            reasons.append(f"title fits {fam.get('name')}")
-            break
+    mt = pol.get("match")
+    if mt:
+        m, no = titles.check(title, mt["families"], pack=mt.get("pack"), level=mt.get("level"),
+                             text=f"{job.get('company') or ''} {job.get('description') or ''}")
+        if not m:
+            return -1, [f"title outside your families ({no})"], None
+        tp = TIER_PTS[m.tier]
+        reasons.append({"exact": f"title fits {m.family}", "close": f"close title: {m.why}", "stretch": f"stretch title: {m.why}"}[m.tier])
+    else:
+        for fam in sc.get("title_families") or []:
+            if fam.get("re") and rx(fam["re"]).search(title):
+                tp = n(fam.get("pts"))
+                reasons.append(f"title fits {fam.get('name')}")
+                break
     if not tp:
         adj = sc.get("adjacent_title") or {}
         if _ok_re(adj.get("re")) and rx(adj["re"]).search(title):
@@ -612,8 +693,20 @@ def score_job(job: dict, pol: dict, now: datetime | None = None) -> tuple[float,
         raw += n(sc.get("off_lane_pts"))
         reasons.append("outside your places")
     elif lane:
-        raw += n(lane.get("pts"))
-        reasons.append(lane.get("name", "in your places"))
+        if lane.get("remote"):
+            state, note = where.remote_open(job, lane["country"], pol.get("home_region")) if lane.get("country") else ("open", "any country")
+            if state == "closed":
+                return -1, [f"remote role not open to you: {note}"], None
+            if state == "unclear":
+                reasons.append(f"{UNCLEAR}: {note}")
+            else:
+                raw += n(lane.get("pts"))
+                reasons.append(f"remote, {note}")
+        else:
+            raw += n(lane.get("pts"))
+            d = lane.get("distance")
+            reasons.append(lane.get("name", "in your places") if d is None else
+                           (f"in {lane.get('place')}" if d < 3 else f"{d} km from {lane.get('place')}"))
     blob = f"{title} {desc}".lower()
     hits, sk = [], 0.0
     for skill, pts in (sc.get("must_have_skills") or {}).items():
@@ -690,6 +783,8 @@ def score_all(jobs: list[dict], pol: dict, now: datetime | None = None) -> tuple
     for j in jobs:
         s, reasons, lane = score_job(j, pol, now)
         row = {**j, "fit_score": s, "fit_reasons": reasons, "lane": lane}
+        if any(str(r).startswith((UNCLEAR, UNPLACED + ": the posting")) for r in reasons):
+            row["unclear"] = True  # shown, never picked: the person checks where it is open
         if not row.get("pay"):
             m = PAY_LINE_RE.search(str(j.get("description") or ""))
             if m:  # show the pay the posting text states when the feed had none

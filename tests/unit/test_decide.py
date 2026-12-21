@@ -54,7 +54,7 @@ def lab_policy(**over):
 def test_pack_families_excludes_and_keywords():
     pol = lab_policy()
     s, why, lane = score_job(job("Phlebotomist", description="Venipuncture on adults"), pol, NOW)
-    assert s > 0 and "title fits phlebotomy" in why and lane
+    assert s > 0 and any(w.startswith("close title") for w in why) and lane
     s2, _, _ = score_job(job("Medical Laboratory Technologist"), pol, NOW)
     assert s2 == -1  # pack exclude: needs a different credential
     own, _, _ = score_job(job("Lab Assistant", description="Venipuncture and specimen work"), pol, NOW)

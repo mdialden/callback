@@ -104,15 +104,9 @@ def families_from_words(words, pack: dict | None = None, max_titles: int = 8) ->
 
 
 def family_of(title: str, families: list[dict]) -> str | None:
-    t = _norm(title)
-    for fam in families:
-        if any(e and e in t for e in fam.get("exclude") or []):
-            continue
-        for want in fam.get("titles") or []:
-            toks = [w for w in re.split(r"\W+", want.lower()) if len(w) > 2]
-            if toks and all(w in t for w in toks):
-                return fam.get("name")
-    return None
+    from .. import titles
+    m = titles.match(title, families) if families else None
+    return m.family if m else None
 
 
 def attribute(rows: list[dict], families: list[dict]) -> list[dict]:

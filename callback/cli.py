@@ -291,6 +291,8 @@ def search_config(prof) -> dict:
             if not merged.get(k):
                 merged[k] = v
         cfg["channels"] = merged
+    cfg.setdefault("pack", prof.pack())
+    cfg.setdefault("level", (prof.answers.get("goal") or {}).get("level"))
     emp = paths.me("employers.csv")
     if not cfg.get("employers_csv") and emp.is_file():
         cfg["employers_csv"] = str(emp)

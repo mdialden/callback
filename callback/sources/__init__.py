@@ -26,6 +26,7 @@ import concurrent.futures as cf
 import re
 from datetime import datetime, timedelta, timezone
 
+from .. import titles
 from ..http import Blocked, CapReached
 from . import ats as ats_mod
 from . import boards, catalog, detect, families, jobspy_boards, pages, pasted, universe  # noqa: F401
@@ -60,20 +61,32 @@ def title_words(cfg: dict) -> list[str]:
     return sorted(words)
 
 
-def title_ok(title: str, cfg: dict) -> bool:
-    t = (title or "").lower()
+def _check(title: str, cfg: dict, text: str = ""):
+    return titles.check(title, cfg.get("families") or [], pack=cfg.get("pack"), level=cfg.get("level"), text=text)
+
+
+def title_ok(title: str, cfg: dict, text: str = "") -> bool:
+    """Whether a title is worth keeping: the person's job, the same job under another name, or a stretch."""
+    return _check(title, cfg, text)[0] is not None
+
+
+def screen(rows: list[dict], cfg: dict) -> tuple[list[dict], list[dict]]:
+    """(kept, left out). Kept rows carry `title_match` (exact, close, stretch) and `family`; the rest say why."""
+    kept, left = [], []
+    window = int(cfg.get("window_days") or 30)
     fams = cfg.get("families") or []
-    if not fams:
-        return True
-    for fam in fams:
-        excl = [e.lower() for e in (fam or {}).get("exclude") or []]
-        if any(e and e in t for e in excl):
-            continue
-        for want in (fam or {}).get("titles") or []:
-            toks = [w for w in re.split(r"\W+", want.lower()) if len(w) > 2]
-            if toks and all(w in t for w in toks):
-                return True
-    return False
+    for r in rows:
+        m, why = _check(r.get("title", ""), cfg, f"{r.get('company') or ''} {r.get('description') or ''}")
+        if m is None:
+            left.append({**r, "left_out": why})
+        elif not fresh(r, window):
+            left.append({**r, "left_out": f"posted more than {window} days ago"})
+        else:
+            if fams:
+                r["title_match"] = m.tier
+                r.setdefault("family", m.family)
+            kept.append(r)
+    return kept, left
 
 
 def fresh(row: dict, days: int) -> bool:
@@ -281,7 +294,7 @@ def run_all(cfg: dict, http, *, pasted_dir=None, max_terms: int = 6, only: list[
             status, note = "error", str(e)
         except Exception as e:  # noqa: BLE001
             status, note = "error", f"{type(e).__name__}: {e}"
-        kept = [g for g in got if title_ok(g.get("title", ""), cfg) and fresh(g, window)]
+        kept, _left = screen(got, cfg)
         if details_cap and kept:
             try:
                 enrich(kept, http, details_cap)
