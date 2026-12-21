@@ -25,6 +25,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 from datetime import date
@@ -105,11 +106,19 @@ def pdf_engine() -> str | None:
 
 
 def _chrome_pdf(chrome: str, html_path: Path, pdf_path: Path) -> str:
+    err = _print_page(chrome, html_path, pdf_path)
+    if "sandbox" in err.lower() and not pdf_path.is_file() and sys.platform.startswith("linux"):
+        # Newer Ubuntu, and any root account, refuse the browser's sandbox. This only ever prints Callback's own local page.
+        err = _print_page(chrome, html_path, pdf_path, ["--no-sandbox"])
+    return err
+
+
+def _print_page(chrome: str, html_path: Path, pdf_path: Path, extra: list[str] | None = None) -> str:
     with tempfile.TemporaryDirectory() as prof:
         cmd = [chrome, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
                "--disable-extensions", "--disable-background-networking", f"--user-data-dir={prof}",
                "--use-mock-keychain",  # throwaway profile: never ask the Mac keychain, which can hang a headless print
-               "--no-pdf-header-footer", f"--print-to-pdf={pdf_path}", html_path.resolve().as_uri()]
+               "--no-pdf-header-footer", f"--print-to-pdf={pdf_path}", *(extra or []), html_path.resolve().as_uri()]
         proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
         deadline, last, stable = time.monotonic() + 60, -1, 0
         while time.monotonic() < deadline:

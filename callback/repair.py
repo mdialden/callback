@@ -84,7 +84,9 @@ def check_timer() -> Part | None:
     h = schedule.health()
     if h["state"] == "none":
         asked = (paths.me("receipts") / "timer.json").is_file()
-        return Part("timer", "Daily timer", False, "it was on before, and is gone now", "run: callback schedule install --yes", fixer="timer") if asked else None
+        # never put back by itself: taking a timer out is the person's choice
+        return Part("timer", "Daily timer", False, "it was on before, and is gone now", "to have it again: callback schedule install --yes",
+                    needed=False) if asked else None
     if h["state"] in ("ok", "waiting", "running"):
         return Part("timer", "Daily timer", True, h["detail"])
     if h["state"] == "off":

@@ -362,6 +362,18 @@ def test_repair_sets_damaged_results_aside(new):
     assert (d / "scored.json.damaged").exists() and not (d / "scored.json").exists()
 
 
+def test_repair_never_puts_back_a_removed_timer(new, monkeypatch):
+    monkeypatch.setattr(schedule, "install", lambda *a, **k: pytest.fail("installed a timer nobody asked for"))
+    r = new / "receipts"
+    r.mkdir(exist_ok=True)
+    (r / "timer.json").write_text("{}")
+    p = repair.check_timer()
+    assert not p.ok and not p.needed and not p.fixer
+    assert cli.main(["repair", "--offline"]) == 0
+    schedule.remove("cron", runner=Cron())
+    assert repair.check_timer() is None
+
+
 def test_repair_says_a_blocked_board_is_not_the_persons_fault(new, monkeypatch):
     from callback.sources import jobspy_boards
     monkeypatch.setattr(jobspy_boards, "available", lambda: True)

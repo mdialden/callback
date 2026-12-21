@@ -342,6 +342,7 @@ def remove(kind: str | None = None, home: Path | None = None, runner=subprocess.
         keep = [l for l in cur.splitlines() if not any(lab in l for lab in LABELS.values())]
         runner(["crontab", "-"], input="\n".join(keep) + ("\n" if keep else ""), text=True, capture_output=True)
     request_path().unlink(missing_ok=True)
+    paths.me("receipts", "timer.json").unlink(missing_ok=True)
     return "Removed the daily timers. Nothing will run by itself now."
 
 
@@ -468,7 +469,7 @@ def health(kind: str | None = None, home: Path | None = None, runner=subprocess.
 
 
 def protected_folder(root: Path | None = None, osname: str | None = None) -> str:
-    """macOS does not let background programs open Desktop, Documents, Downloads or iCloud. The folder's name, or ''."""
+    """macOS does not let background programs open Desktop, Documents, Downloads or Apple's online drive. The folder's name, or ''."""
     if (osname or platform.system()) != "Darwin":
         return ""
     try:
@@ -478,7 +479,7 @@ def protected_folder(root: Path | None = None, osname: str | None = None) -> str
     top = rel.parts[0] if rel.parts else ""
     if top in ("Desktop", "Documents", "Downloads"):
         return top
-    return "iCloud Drive" if rel.parts[:2] == ("Library", "Mobile Documents") else ""
+    return "Apple's online drive" if rel.parts[:2] == ("Library", "Mobile Documents") else ""
 
 
 # ---------------------------------------------------------------- kill switch and log
