@@ -304,6 +304,7 @@ def effective_policy(policy: dict, search: dict | None = None, answers: dict | N
             for cc in countries or [None]:
                 lanes.append({"name": f"remote {cc or ''}".strip(), "remote": True, "country": cc, "pts": 3})
         sc["lanes"] = lanes
+    sc["record_skills"] = [str(x) for x in (record_skills or []) + (credentials or []) if x]  # what may be called "yours"
     if not sc.get("must_have_skills") and record_skills:
         sc["must_have_skills"] = {s: 1 for s in record_skills[:25]}
         sc.setdefault("skill_cap", 3)
@@ -719,7 +720,14 @@ def score_job(job: dict, pol: dict, now: datetime | None = None) -> tuple[float,
     sk = min(cap, sk) if cap else sk
     if sk:
         raw += sk
-        reasons.append("uses your " + ", ".join(hits[:4]))
+        # Only what is written in the person's record may be called theirs; the rest is what the posting asks for.
+        record = " | ".join(str(x).lower() for x in sc.get("record_skills") or [])
+        mine = [h for h in hits if re.search(r"(?<![a-z0-9])" + re.escape(h.lower()) + r"(?![a-z0-9])", record)]
+        asks = [h for h in hits if h not in mine]
+        if mine:
+            reasons.append("uses your " + ", ".join(mine[:4]))
+        if asks:
+            reasons.append("asks for " + ", ".join(asks[:4]))
     for lic in sc.get("required_licences") or []:
         if lic.get("held") or not _ok_re(lic.get("re")):
             continue

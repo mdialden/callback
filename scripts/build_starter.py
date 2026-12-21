@@ -179,12 +179,11 @@ def check(entries: list[dict], http, minutes: float, keep: list[dict] = (), work
 def write(rows: list[dict]) -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     for cc in sorted({r["country"] for r in rows}):
-        seen, mine = set(), []
-        for r in sorted((r for r in rows if r["country"] == cc), key=lambda r: (norm_company(r["company"]), -int(r["openings"]))):
-            k = (r["ats"], r["slug"].lower())
-            if k not in seen:
-                seen.add(k)
-                mine.append(r)
+        first: dict[tuple, dict] = {}
+        for r in rows:  # earlier rows are the fresher ones
+            if r["country"] == cc:
+                first.setdefault((r["ats"], r["slug"].lower()), r)
+        mine = sorted(first.values(), key=lambda r: (norm_company(r["company"]), r["ats"], r["slug"]))
         with (OUT / f"{cc.lower()}.csv").open("w", encoding="utf-8", newline="") as f:
             w = csv.DictWriter(f, fieldnames=COLS, extrasaction="ignore", lineterminator="\n")
             w.writeheader()
@@ -221,7 +220,10 @@ def main() -> int:
     if a.only:
         keep = keep or [e for e in old if e["ats"] != a.only]
         todo = [e for e in todo if e["ats"] == a.only]
-    good, bad = check(todo, http, a.minutes, keep)
+    good, bad = check(todo, http, a.minutes, keep or old)
+    if a.action == "recheck":  # drop the ones that failed; one we did not get to, or that refused, stays as it was
+        wait = {(b["ats"], b["slug"]) for b in bad if re.search("not checked|block|429|403", str(b["drop"]))}
+        write(good + keep + [e for e in old if (e["ats"], e["slug"]) in wait])
     print({cc: n for cc, n in Counter(r["country"] for r in shipped()).items()})
     print(f"{len(good)} of {len(todo)} read and kept. Left out: {dict(Counter(re.sub(r'https?://.*', '', str(b['drop']))[:50] for b in bad).most_common(12))}")
     return 0

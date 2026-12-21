@@ -158,12 +158,12 @@ def plan_tasks(cfg: dict, http, *, max_terms: int = 6, only: list[str] | None = 
                 continue
             if key in GENERAL:
                 if not jobspy_boards.available():
-                    note(key, "not installed", "pip install python-jobspy to search this board")
+                    note(key, "not installed", "the main job scraper is missing; run: callback repair")
                     continue
                 extra = [t for w in terms for t in titles.other_names(w) if t.lower() not in {x.lower() for x in terms}]
                 extra = list(dict.fromkeys(extra))
                 first = max(1, len(terms) // 2)
-                tasks.append((key, _jobspy_task(key, terms + extra[:first], places, extra[first:first + 6], cfg)))
+                tasks.append((key, _jobspy_task(key, terms + extra[:first], places, extra[first:first + 6], cfg, http)))
             elif key in boards.BOARDS:
                 tasks.append((key, _board_task(key, http, terms, places)))
             else:
@@ -212,15 +212,31 @@ def plan_tasks(cfg: dict, http, *, max_terms: int = 6, only: list[str] | None = 
     return tasks, fixed
 
 
-def _jobspy_task(key, terms, places, more=(), cfg=None):
-    """`more` holds other names for the same work, searched only while the market looks thin (under 40 matches)."""
+def _jobspy_task(key, terms, places, more=(), cfg=None, http=None):
+    """`more` holds other names for the same work, searched only while the market looks thin (under 40 matches).
+    A refusal ends this board for the run: the remaining terms are not tried."""
     def run(out: list):
+        host = f"{key} (job scraper)"
+        if http is not None and host in http.blocked:
+            raise Blocked(http.blocked[host])
+        failed = ""
         for p in places:
             for n, t in enumerate([*terms, *more]):
                 if n >= len(terms) and len({r["url"] for r in out if title_ok(r["title"], cfg)}) >= 40:
                     break
-                out += jobspy_boards.search(key, t, p.get("center") or "", _cc(p) or None,
-                                            radius_km=where.radius_km(p.get("radius")) if p.get("radius") else None)
+                try:
+                    out += jobspy_boards.search(key, t, p.get("center") or "", _cc(p) or None,
+                                                radius_km=where.radius_km(p.get("radius")) if p.get("radius") else None)
+                except jobspy_boards.Refused as e:
+                    out += e.rows
+                    if http is not None:
+                        http.mark_blocked(host, str(e))
+                    raise
+                except jobspy_boards.Failed as e:
+                    out += e.rows
+                    failed = str(e)
+        if failed and not out:
+            raise _Status("error", failed)
     return run
 
 

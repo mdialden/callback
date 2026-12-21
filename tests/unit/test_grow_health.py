@@ -99,3 +99,69 @@ def test_oracle_and_paylocity():
     assert r["title"] == "Nurse" and r["country"] == "US" and r["url"].endswith("/sites/CX_1/job/7")
     page = "<script>window.pageData = " + json.dumps({"Jobs": [{"JobId": 5, "JobTitle": "Cook", "JobLocation": {"City": "Denver", "State": "CO", "Country": "USA"}}]}) + ";\n</script>"
     assert ats.parse_paylocity(page, "Co")[0]["location"] == "Denver, CO"
+
+
+class Frame:
+    def __init__(self, records=(), errors=None):
+        self.records, self.attrs = list(records), {"errors": errors or {}}
+
+    def to_dict(self, _):
+        return self.records
+
+
+def _scraper(monkeypatch, answer):
+    import sys
+    import types
+    calls = []
+
+    def scrape_jobs(**kw):
+        calls.append(kw)
+        return answer(kw)
+    monkeypatch.setitem(sys.modules, "jobspy", types.SimpleNamespace(scrape_jobs=scrape_jobs))
+    return calls
+
+
+def test_a_refused_board_shows_as_blocked_and_is_not_asked_again(monkeypatch, tmp_path):
+    errors = {"linkedin": "429 Client Error: Too Many Requests", "zip_recruiter": "HTTP Error 307: Temporary Redirect", "google": "no job data returned"}
+
+    def answer(kw):
+        site = kw["site_name"][0]
+        return Frame([{"title": "Maintenance Technician", "company": "Riverton", "job_url": "https://e.example/1", "location": "Columbus, OH, USA"}]
+                     if site == "indeed" else [], {site: errors[site]} if site in errors else {})
+    calls = _scraper(monkeypatch, answer)
+    http, _ = make({})
+    cfg = {"families": [{"name": "Trades", "titles": ["Maintenance Technician", "HVAC Technician"]}], "places": [{"center": "Columbus, OH", "country": "US"}],
+           "channels": {"general_boards": ["indeed", "linkedin", "ziprecruiter", "google"]}}
+    _, report = run_all(cfg, http)
+    assert {k: v["status"] for k, v in report.items()} == {"indeed": "ok", "linkedin": "blocked", "ziprecruiter": "blocked", "google": "error"}
+    asked = [c["site_name"][0] for c in calls]
+    assert asked.count("linkedin") == 1 and asked.count("zip_recruiter") == 1
+    run_all(cfg, http)
+    assert [c["site_name"][0] for c in calls].count("linkedin") == 1  # nor later in the same run
+    health.record(tmp_path, report)
+    assert {p["source"]: p["state"] for p in health.problems(tmp_path)} == {"linkedin": "blocked", "ziprecruiter": "blocked", "google": "failing"}
+
+
+def test_a_block_midway_keeps_what_was_read(monkeypatch):
+    n = []
+
+    def answer(kw):
+        n.append(1)
+        row = {"title": "Maintenance Technician", "company": "Riverton", "job_url": "https://e.example/1", "location": "Columbus, OH, USA"}
+        return Frame([row]) if len(n) == 1 else Frame([], {"linkedin": "status 403"})
+    _scraper(monkeypatch, answer)
+    http, _ = make({})
+    rows, report = run_all({"families": [{"name": "T", "titles": ["Maintenance Technician", "HVAC Technician"]}], "places": [{"center": "Columbus, OH", "country": "US"}],
+                            "channels": {"general_boards": ["linkedin"]}}, http)
+    assert len(rows) == 1 and report["linkedin"]["status"] == "blocked" and report["linkedin"]["note"].startswith("partial")
+
+
+def test_reasons_never_claim_a_skill_the_record_does_not_have():
+    from callback.score import effective_policy, score_job
+    pack = {"title_families": [], "keyword_weights": {"forklift": 2, "customer service": 1}}
+    search = {"families": [{"name": "w", "titles": ["Warehouse Associate"]}]}
+    job = {"company": "Co", "title": "Warehouse Associate", "url": "https://e.example/1", "location": "Columbus, OH", "description": "Forklift and customer service."}
+    _, why, _ = score_job(job, effective_policy({}, search, {}, [], pack=pack))
+    assert not any("your" in w for w in why) and "asks for forklift, customer service" in why
+    _, why, _ = score_job(job, effective_policy({"scoring": {"must_have_skills": {"customer service": 1}}}, search, {}, ["Forklift"], pack=pack))
+    assert "uses your forklift" in why and "asks for customer service" in why
