@@ -1,6 +1,36 @@
 #!/bin/sh
-# Callback command line: scripts/cb <command>. Same as: python3 -m callback <command>
-here="$(cd "$(dirname "$0")/.." && pwd)"
+# Callback: scripts/cb <command>. The same as the "callback" command, and works before a new terminal window is opened.
+here="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)"
 cd "$here" || exit 1
-PY="${CALLBACK_PYTHON:-python3}"
+engine="$here/.engine"
+installer="sh install.sh"
+case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) installer="powershell -ExecutionPolicy Bypass -File install.ps1" ;; esac
+
+PY="${CALLBACK_PYTHON:-}"
+if [ -z "$PY" ] && [ -f "$engine/install.json" ]; then
+  for p in "$engine/venv/bin/python" "$engine/venv/Scripts/python.exe"; do
+    if [ -x "$p" ] && "$p" -c '' >/dev/null 2>&1; then PY="$p"; break; fi
+  done
+fi
+
+if [ -z "$PY" ]; then # not installed, half installed, or the folder was moved
+  why="Callback is not installed on this computer yet."
+  [ -d "$engine" ] && why="Callback needs a repair here. The install was not finished, or the folder was moved."
+  if [ "${1:-}" = "repair" ]; then
+    case "$installer" in sh*) sh install.sh --no-guide ;; *) powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 -NoGuide ;; esac || exit 1
+    [ -f "$engine/install.json" ] || exit 1
+    exec sh "$here/scripts/cb" "$@"
+  fi
+  case " $* " in
+    *" --json "*)
+      printf '{"finished": false, "state": "action", "stage": {"key": "install", "title": "Install Callback", "number": 1, "of": 8, "minutes": 3}, "why": "%s", "action": {"kind": "command", "command": "%s", "say": "I will set up Callback in this folder: a private Python, a job scraper, and a browser if you have none. It takes about three minutes and needs no administrator password. Is that OK?"}}\n' "$why" "$installer"
+      exit 0 ;;
+  esac
+  echo "$why"
+  echo "Next: $installer   (about 3 minutes, no administrator password, after one yes from the person)"
+  [ "${1:-}" = "next" ] && exit 0
+  exit 3
+fi
+
+export PYTHONUTF8=1 PLAYWRIGHT_BROWSERS_PATH="$engine/browsers"
 exec "$PY" -m callback "$@"

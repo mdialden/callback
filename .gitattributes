@@ -1,0 +1,5 @@
+# These must keep Unix line endings on Windows too, or sh cannot read them.
+*.sh text eol=lf
+scripts/cb text eol=lf
+scripts/session-start.cmd text eol=lf
+scripts/cb.cmd text eol=crlf

@@ -50,7 +50,7 @@ CHROME_CANDIDATES = [
 ]
 NO_PDF = ("No PDF maker found (weasyprint, Chrome, Chromium or Edge). Open the .html file in a browser and print it "
           "to PDF: paper Letter (US, Canada) or A4, margins default, headers and footers off. "
-          "Or install one: pip install weasyprint, or install Google Chrome.")
+          "Or run: callback repair, or install Google Chrome.")
 
 
 # ---------------------------------------------------------------- PDF
@@ -63,9 +63,22 @@ def find_chrome() -> str | None:
         p = shutil.which(name)
         if p:
             return p
-    for p in CHROME_CANDIDATES:
+    home = [str(Path.home() / c.lstrip("/")) for c in CHROME_CANDIDATES if c.startswith("/")]
+    if os.environ.get("LOCALAPPDATA"):
+        home.append(os.path.join(os.environ["LOCALAPPDATA"], "Google", "Chrome", "Application", "chrome.exe"))
+    for p in CHROME_CANDIDATES + home:
         if Path(p).exists():
             return p
+    return own_chromium()
+
+
+def own_chromium() -> str | None:
+    """The private Chromium the installer adds when the computer has no Chrome or Edge."""
+    base = Path(os.environ.get("PLAYWRIGHT_BROWSERS_PATH") or paths.ENGINE / "browsers")
+    for pat in ("chromium-*/chrome-mac*/*.app/Contents/MacOS/*", "chromium-*/chrome-linux*/chrome", "chromium-*/chrome-win*/chrome.exe"):
+        hits = sorted(base.glob(pat))
+        if hits:
+            return str(hits[-1])
     return None
 
 
@@ -95,6 +108,7 @@ def _chrome_pdf(chrome: str, html_path: Path, pdf_path: Path) -> str:
     with tempfile.TemporaryDirectory() as prof:
         cmd = [chrome, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
                "--disable-extensions", "--disable-background-networking", f"--user-data-dir={prof}",
+               "--use-mock-keychain",  # throwaway profile: never ask the Mac keychain, which can hang a headless print
                "--no-pdf-header-footer", f"--print-to-pdf={pdf_path}", html_path.resolve().as_uri()]
         proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
         deadline, last, stable = time.monotonic() + 60, -1, 0
