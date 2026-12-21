@@ -105,7 +105,9 @@ def pick_starter(cc: str, spots: list[tuple], regions: set[str], wanted_fields: 
             if at and any(where.km(at, s) <= r * 1.2 for s, r in spots):
                 near = True
                 break
-        in_region = bool(regions & set(_split(e.get("regions"))))
+        have = set(_split(e.get("regions")))
+        # The UK list has no regions; an employer in a dozen towns there is taken as nationwide.
+        in_region = bool(regions & have) or not have and len(_split(e.get("towns"))) >= 10
         if not (near or in_region or remote and "remote" in _split(e.get("towns"))):
             continue
         out.append(((0 if near else 1, wanted_fields.index(hit[0]) if hit else 9, len(_split(e.get("regions")))), e))
@@ -115,9 +117,10 @@ def pick_starter(cc: str, spots: list[tuple], regions: set[str], wanted_fields: 
 
 # ---------------------------------------------------------------- choosing what to read
 
-def due(store: dict[str, dict], cap: int = READ_CAP, today: str | None = None) -> list[dict]:
+def due(store: dict[str, dict], cap: int = READ_CAP, today: str | None = None, again: bool = False) -> list[dict]:
     """Live boards to read now: those with matches first, then ones never read, then the longest unread. A few
-    retired boards whose recheck day has come go last."""
+    retired boards whose recheck day has come go last. `again` also takes boards read earlier today, for a search
+    that goes round a second time with wider titles."""
     today = today or _day()
 
     def num(e, k):
@@ -125,7 +128,7 @@ def due(store: dict[str, dict], cap: int = READ_CAP, today: str | None = None) -
             return int(e.get(k) or 0)
         except ValueError:
             return 0
-    live = [e for e in store.values() if e.get("status") == "live" and e.get("slug") and (e.get("next_read") or "") <= today
+    live = [e for e in store.values() if e.get("status") == "live" and e.get("slug") and ((e.get("next_read") or "") <= today or again and e.get("read_at") == today)
             and e.get("ats") in ats_mod.FAMILIES]
     order = {id(e): i for i, e in enumerate(live)}
     live.sort(key=lambda e: (-min(1, num(e, "fits")), 0 if not e.get("read_at") else 1, 0 if e.get("source") != "starter" else 1,
@@ -148,6 +151,8 @@ def after_read(e: dict, r: dict, fits: int, today: str | None = None) -> None:
     st, note = str(r.get("status") or ""), str(r.get("note") or "")
     if st == "later":
         return
+    if e.get("read_at") == (today or _day()):
+        fits = max(fits, int(e.get("fits") or 0))  # a second round today never hides the first one's matches
     e["read_at"] = e["checked_at"] = today or _day()
     e["note"] = ""
     if st == "ok":
@@ -280,7 +285,8 @@ def profile_of(cfg: dict) -> dict:
             "remote": bool((cfg.get("remote") or {}).get("allowed"))}
 
 
-def run(cfg: dict, http, me, search, *, read_cap: int = READ_CAP, probe_cap: int = PROBE_CAP, minutes: float = 5.0, progress=None):
+def run(cfg: dict, http, me, search, *, read_cap: int = READ_CAP, probe_cap: int = PROBE_CAP, minutes: float = 5.0, progress=None,
+        again: bool = False):
     """Search with the person's boards added, learn new employers from it, read the new boards.
 
     `search(cfg, seen)` runs the sources and returns (rows, report); `seen` collects every row shown.
@@ -294,7 +300,7 @@ def run(cfg: dict, http, me, search, *, read_cap: int = READ_CAP, probe_cap: int
             store.setdefault(key(e), {**{k: e.get(k, "") for k in COLS}, "status": "live", "first_seen": _day(), "checked_at": e.get("checked", "")})
     stop = time.monotonic() + minutes * 60
     seen: list[dict] = []
-    boards = [e for e in due(store, read_cap) if key(e) not in mine]
+    boards = [e for e in due(store, read_cap, again=again) if key(e) not in mine]
     rows, report = search({**cfg, "boards": boards, "deadline": stop}, seen)
     _record(boards, rows, report)
     near = cfg.get("near") or (lambda r: True)

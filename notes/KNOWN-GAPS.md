@@ -5,11 +5,11 @@ What is not built or not proven yet. Remove a line when it is fixed.
 ## Not live-tested
 - One live end-to-end run so far (tests/E2E-REPORT.md): onboarding, Job Bank, CharityVillage, an employer list (Jobvite read; one 403 marked blocked), tailor, kits, dry runs.
 - One live form fill (tests/LIVE-FILL-REPORT.md): a Greenhouse hosted board, Just Submit. Ashby, Workday, Lever, Jobvite, iCIMS and Indeed are covered by fixtures and the porting notes only; `fill secret`, `fill nav` and `fill indeed-check` are not live-tested.
-- Source adapters checked live: 8. Fixture-only: Personio, JazzHR, Breezy, Pinpoint, UKG, ADP.
+- Source adapters checked live: 8. Also read live on 2026-12-21 while building the starter list: Workday, Oracle, ADP, UKG, SmartRecruiters, JazzHR, BambooHR, Breezy, NEOGOV, Pinpoint, Lever, Ashby, Teamtailor, Recruitee, Workable, Personio, Paylocity.
 - Tested only through fakes: the weasyprint PDF route, openpyxl, the 1Password and Bitwarden CLIs, systemd, Task Scheduler.
 
 ## Limits by design
-- Taleo, SuccessFactors and Oracle are by hand only. Dayforce is read only with `employers pull --browser` (headless Chrome, tested on a synthetic portal, not live). Wellfound, Built In, YC jobs and Superpath parsers follow their page data as seen when ported (tested on synthetic pages, not checked live from Callback); Wellfound often refuses automated readers, which shows as blocked. YC role pages cover a fixed set of role kinds; applying there needs a YC account. Handshake (no public listing without sign-in), Work at a Startup and other sign-in boards stay by hand. Signal feeds default to two public startup-news feeds; company names come from headlines and can be wrong. Australia has no public government feed.
+- Taleo and SuccessFactors are by hand only. Dayforce is read only with `employers pull --browser` (headless Chrome, tested on a synthetic portal, not live). Wellfound, Built In, YC jobs and Superpath parsers follow their page data as seen when ported (tested on synthetic pages, not checked live from Callback); Wellfound often refuses automated readers, which shows as blocked. YC role pages cover a fixed set of role kinds; applying there needs a YC account. Handshake (no public listing without sign-in), Work at a Startup and other sign-in boards stay by hand. Signal feeds default to two public startup-news feeds; company names come from headlines and can be wrong. Australia has no public government feed.
 - Job Bank's city filter is left to the scorer; Job Bank is searched once per province.
 - Routing by form system is from the porting notes; the page-marker check (Turnstile, hCaptcha) runs only when `fill tab` has the page open, not before `fill run` opens anything. The Job Bank stager is tested with fixtures and fakes, not live.
 - Find a Job (UK) answered 503 from outside the UK during the E2E run; not checked from inside the UK.
@@ -18,7 +18,10 @@ What is not built or not proven yet. Remove a line when it is fixed.
 
 ## Not built
 - Day-by-day availability against posted shift days (a Sunday 7 am shift for someone free Sundays after noon is not flagged). Overnight hours are flagged, not dropped.
-- A city's suburbs or metro area are not known: list each city the person will travel to (Greater Toronto does not cover Mississauga).
+- Distance is a straight line between town centres, not travel time. A place that is not on the map is kept only when it is in the same state or province, and says the distance is not known.
+- Title matching knows the equal job titles listed in `callback/titles.py`. Work outside that list relies on the person's own titles and their profession pack.
+- The starter employer list comes from employers seen on Indeed in 38 cities, so smaller towns start with fewer. The list grows from the person's own searches.
+- Many employers use systems with no public feed (Taleo, SuccessFactors, Dayforce, Paycom, Avature). They are remembered as "none" and seen only through job boards.
 - No engine command to write one answer into me/ files; agents edit the YAML with their file tools.
 - Gmail sign-in (the person supplies a token or an IMAP app password).
 - Calendar booking.

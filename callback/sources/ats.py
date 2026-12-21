@@ -409,13 +409,14 @@ def board(ats: str, slug: str, company: str, http, text: str = "") -> list[dict]
     if ats == "workday":
         tenant, wd, site = slug.split("|")
         url = f"https://{tenant}.{wd}.myworkdayjobs.com/wday/cxs/{tenant}/{site}/jobs"
-        rows, off = [], 0
+        rows, off, total = [], 0, 0
         while off < (60 if text else 200):
             d = http.post_json(url, {"appliedFacets": {}, "limit": 20, "offset": off, "searchText": text}, use_cache=False)
             got = parse_workday(d, tenant, wd, site, company)
             rows += got
             off += 20
-            if not got or off >= (d.get("total") or 0):
+            total = total or int(d.get("total") or 0)  # only the first page gives the total
+            if not got or off >= total:
                 break
         return rows
     if ats in ats_html.FAMILIES:

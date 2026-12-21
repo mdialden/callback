@@ -31,7 +31,7 @@ sys.path.insert(0, str(ROOT))
 from callback import where  # noqa: E402
 from callback.dedupe import norm_company  # noqa: E402
 from callback.http import Http  # noqa: E402
-from callback.sources import ats, detect, fields, universe  # noqa: E402
+from callback.sources import ats, detect, fields, grow, universe  # noqa: E402
 
 OUT = ROOT / "packs" / "employers"
 COLS = ["company", "ats", "slug", "country", "regions", "towns", "fields", "kind", "openings", "source", "checked"]
@@ -90,6 +90,28 @@ def candidates(path: Path) -> list[dict]:
     for (cc, a, slug), b in by.items():
         out.append({"company": b["names"].most_common(1)[0][0], "ats": a, "slug": slug, "country": cc, "n": b["n"]})
     return sorted(out, key=lambda e: (-e["n"], e["company"]))
+
+
+def search_more(path: Path, http, per_country: int, countries: set[str]) -> list[dict]:
+    """Employers whose apply link did not name a job system: look at the link and their careers page, most seen first."""
+    known = {(e["country"], norm_company(e["company"])) for e in candidates(path)} | {(e["country"], norm_company(e["company"])) for e in shipped()}
+    by: dict[tuple, dict] = {}
+    for line in path.open(encoding="utf-8"):
+        r = json.loads(line)
+        cc, nk = CC[r["q"][0]], norm_company(r.get("company") or "")
+        if cc not in countries or not nk or (cc, nk) in known or detect.detect_in_text(r.get("direct") or ""):
+            continue
+        a = by.setdefault((cc, nk), {"company": r["company"].strip(), "country": cc, "link": "", "domain": "", "n": 0})
+        a["n"] += 1
+        a["link"] = a["link"] or r.get("direct") or ""
+        a["domain"] = a["domain"] or universe.norm_domain(r.get("site") or "")
+    todo = []
+    for cc in countries:
+        todo += sorted((a for a in by.values() if a["country"] == cc and (a["link"] or a["domain"])), key=lambda a: -a["n"])[:per_country]
+    with cf.ThreadPoolExecutor(max_workers=12) as ex:
+        got = [e for e in ex.map(lambda a: grow.look_up(a, http), todo) if e.get("status") == "live"]
+    print(f"{len(got)} boards found for {len(todo)} more employers", flush=True)
+    return [{"company": e["company"], "ats": e["ats"], "slug": e["slug"], "country": e["country"], "n": 0, "source": "their careers page"} for e in got]
 
 
 def look(e: dict, http) -> dict | None:
@@ -179,6 +201,9 @@ def main() -> int:
     ap.add_argument("--out", type=Path, default=Path("found.jsonl"))
     ap.add_argument("--in", dest="src", type=Path, default=Path("found.jsonl"))
     ap.add_argument("--minutes", type=float, default=60)
+    ap.add_argument("--more", type=int, default=0, help="also look up this many other employers per country")
+    ap.add_argument("--countries", default="US,CA,GB,AU")
+    ap.add_argument("--only", help="check or recheck only this job system, such as workday")
     ap.add_argument("--cache", type=Path, help="folder for pages already read")
     a = ap.parse_args()
     if a.action == "collect":
@@ -187,10 +212,16 @@ def main() -> int:
     http = Http(max_requests=30000, per_host_cap=3000, cache_dir=a.cache, cache_ttl=3 * 86400)
     old = shipped()
     todo = old if a.action == "recheck" else candidates(a.src)
+    if a.more:
+        todo += search_more(a.src, http, a.more, set(a.countries.split(",")))
     if a.action == "check":
         have = {(r["country"], r["ats"], r["slug"].lower()) for r in old}
         todo = [e for e in todo if (e["country"], e["ats"], e["slug"].lower()) not in have]
-    good, bad = check(todo, http, a.minutes, old if a.action == "check" else [])
+    keep = old if a.action == "check" else []
+    if a.only:
+        keep = keep or [e for e in old if e["ats"] != a.only]
+        todo = [e for e in todo if e["ats"] == a.only]
+    good, bad = check(todo, http, a.minutes, keep)
     print({cc: n for cc, n in Counter(r["country"] for r in shipped()).items()})
     print(f"{len(good)} of {len(todo)} read and kept. Left out: {dict(Counter(re.sub(r'https?://.*', '', str(b['drop']))[:50] for b in bad).most_common(12))}")
     return 0

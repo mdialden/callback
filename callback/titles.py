@@ -138,6 +138,8 @@ EQUAL: list[tuple[str, ...]] = [
 ]
 # Words that, on their own, do not say what field a job is in.
 WIDE = {"shift", "team", "group", "floor", "general", "store", "crew"}
+# Subject words that turn up in every field, so sharing only these says nothing.
+THIN = {"operations", "service", "services", "support", "business", "project", "program", "digital", "building", "general", "customer", "field"}
 # Role words that fit any field. "Cashier" says what the job is; "supervisor" does not.
 ANY_FIELD = {"supervisor", "leader", "lead", "manager", "associate", "worker", "assistant", "clerk", "member", "technician", "specialist",
              "operator", "person", "professional", "coordinator", "analyst", "administrator", "officer", "agent", "helper", "attendant", "hand"}
@@ -293,7 +295,7 @@ def check(title: str, families: list[dict], *, pack: dict | None = None, level: 
     title = str(title or "")
     have = set(words(title))
     if not have:
-        return None, "no title"
+        return None, "title not in English letters"
     lv = _level_of(level)
     parts = [set(words(p)) for p in _parts(title)] or [have]
     head = _head(title)
@@ -372,7 +374,8 @@ def check(title: str, families: list[dict], *, pack: dict | None = None, level: 
                 elif _groups({head}) & _groups(role):
                     offer(Match("close", name, want, "same subject, similar role"))
             elif len(real) >= 2 and head in role and step == "same":
-                if real & have and not foreign(allw):
+                others = {w for w in have - allw if w not in NOISE and w not in ROLE and w not in RANK_UP | RANK_DOWN and not w.isdigit()} - ctx
+                if (real & have) - THIN and not others:
                     offer(Match("stretch", name, want, "part of the subject"))
     if best and best.tier == "exact":
         # "Support Services Worker (Cleaner)": the title goes on to name a different job
@@ -385,7 +388,9 @@ def check(title: str, families: list[dict], *, pack: dict | None = None, level: 
     # sister titles from the profession pack
     for pf in (pack or {}).get("title_families") or []:
         titles = [str(t) for t in pf.get("titles") or []]
-        mine = any(_want(w)[0] <= _want(t)[0] or _want(t)[0] <= _want(w)[0] for f in families for w in f.get("titles") or [] for t in titles)
+        # Their own family when it lists one of their titles. A wider title in it ("Marketing Specialist" for someone
+        # who does marketing operations) is still only a stretch.
+        mine = any(_want(str(w))[0] <= _want(t)[0] for f in families for w in f.get("titles") or [] for t in titles)
         for t in titles:
             allw, role, subject = _want(t)
             if not _has(allw, have):
@@ -397,7 +402,8 @@ def check(title: str, families: list[dict], *, pack: dict | None = None, level: 
                 continue
             if lv == "lead" and not ({LEAD, MANAGER} & _groups({head} if head else set())):
                 continue
-            offer(Match("close" if mine and step == "same" else "stretch", str(pf.get("name") or ""), t, "related work in your field"))
+            wider = any(allw < _want(str(w))[0] for f in families for w in f.get("titles") or [])
+            offer(Match("close" if mine and step == "same" and not wider else "stretch", str(pf.get("name") or ""), t, "related work in your field"))
     if best:
         px = _excluded(title, [e for e in (pack or {}).get("exclude_titles") or []
                                if not any(set(words(str(e))) <= set(words(w)) for f in families for w in f.get("titles") or [])])

@@ -42,6 +42,9 @@ LINK_GROUPS = ("newcomer_services", "events")
 DETAIL_FAMILIES = {"workday", "smartrecruiters", "icims", "jobvite", "jazzhr", "site", "adp", "jobbank", "oracle", "paylocity"}
 
 
+SLOW = {"jobbank", "usajobs", "findajob"}  # one request every 20 seconds, so few full postings are read
+
+
 def _terms(cfg: dict, cap: int) -> list[str]:
     out: list[str] = []
     for fam in cfg.get("families") or []:
@@ -158,7 +161,9 @@ def plan_tasks(cfg: dict, http, *, max_terms: int = 6, only: list[str] | None = 
                     note(key, "not installed", "pip install python-jobspy to search this board")
                     continue
                 extra = [t for w in terms for t in titles.other_names(w) if t.lower() not in {x.lower() for x in terms}]
-                tasks.append((key, _jobspy_task(key, terms + list(dict.fromkeys(extra))[:max(1, len(terms) // 2)], places)))
+                extra = list(dict.fromkeys(extra))
+                first = max(1, len(terms) // 2)
+                tasks.append((key, _jobspy_task(key, terms + extra[:first], places, extra[first:first + 6], cfg)))
             elif key in boards.BOARDS:
                 tasks.append((key, _board_task(key, http, terms, places)))
             else:
@@ -207,10 +212,13 @@ def plan_tasks(cfg: dict, http, *, max_terms: int = 6, only: list[str] | None = 
     return tasks, fixed
 
 
-def _jobspy_task(key, terms, places):
+def _jobspy_task(key, terms, places, more=(), cfg=None):
+    """`more` holds other names for the same work, searched only while the market looks thin (under 40 matches)."""
     def run(out: list):
         for p in places:
-            for t in terms:
+            for n, t in enumerate([*terms, *more]):
+                if n >= len(terms) and len({r["url"] for r in out if title_ok(r["title"], cfg)}) >= 40:
+                    break
                 out += jobspy_boards.search(key, t, p.get("center") or "", _cc(p) or None,
                                             radius_km=where.radius_km(p.get("radius")) if p.get("radius") else None)
     return run
@@ -350,10 +358,14 @@ def run_all(cfg: dict, http, *, pasted_dir=None, max_terms: int = 6, only: list[
         close_by()
         if details_cap and kept:
             try:
-                enrich(kept, http, details_cap)
+                enrich(kept, http, min(details_cap, 4) if name in SLOW else details_cap)
             except Exception:  # noqa: BLE001  (descriptions are a bonus)
                 pass
             close_by()  # some boards only name the towns on the posting itself
+        if own:
+            blank = [r for r in kept if not r.get("location") and not r.get("remote")]
+            out.extend({**r, "left_out": "the posting gives no town"} for r in blank)
+            kept = [r for r in kept if r not in blank]
         if seen is not None:
             seen.extend(got)
         if left is not None:

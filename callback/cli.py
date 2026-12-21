@@ -351,7 +351,7 @@ def cmd_search(a) -> int:
         minutes = float(getattr(a, "minutes", 5) or 0)
         if only or minutes <= 0:
             return sources(c, [])
-        got, rep, info = grow.run(c, http, paths.me_dir(), sources, minutes=minutes, progress=say)
+        got, rep, info = grow.run(c, http, paths.me_dir(), sources, minutes=minutes, progress=say, again=bool(grown))
         grown.update(info)
         return got, rep
 
