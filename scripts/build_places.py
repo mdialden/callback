@@ -19,6 +19,8 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from privacy import refused
+
 ROOT = Path(__file__).resolve().parent.parent
 UA = "CallbackPlacesBuilder/1.0 (open-source job search tool)"
 FIPS = dict(zip("01 02 04 05 06 08 09 10 11 12 13 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 "
@@ -83,7 +85,7 @@ def main(argv: list[str]) -> int:
             time.sleep(5)
         p = ROOT / "packs" / "places" / f"{cc}.csv"
         p.parent.mkdir(parents=True, exist_ok=True)
-        data = rows(cc, found)
+        data = [r for r in rows(cc, found) if not refused(str(r[0]))]
         with p.open("w", newline="", encoding="utf-8") as fh:
             w = csv.writer(fh, lineterminator="\n")
             w.writerow(["name", "region", "lat", "lon", "size"])

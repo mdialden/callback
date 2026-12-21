@@ -280,8 +280,8 @@ def profile_of(cfg: dict) -> dict:
         if cc and cc not in ccs:
             ccs.append(cc)
     tt = [t for f in cfg.get("families") or [] for t in (f or {}).get("titles") or []]
-    own = [f for f in (fields.field_of(t) for t in tt) if f]
-    return {"countries": ccs, "spots": spots, "regions": regions, "fields": list(dict.fromkeys(own)) or fields.fields_for([], cfg.get("pack_ids")),
+    own = fields.fields_for(tt, cfg.get("pack_ids"))  # their own titles first, then neighbours from their pack
+    return {"countries": ccs, "spots": spots, "regions": regions, "fields": own,
             "remote": bool((cfg.get("remote") or {}).get("allowed"))}
 
 

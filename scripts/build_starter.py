@@ -31,6 +31,7 @@ sys.path.insert(0, str(ROOT))
 from callback import where  # noqa: E402
 from callback.dedupe import norm_company  # noqa: E402
 from callback.http import Http  # noqa: E402
+from privacy import refused  # noqa: E402
 from callback.sources import ats, detect, fields, grow, universe  # noqa: E402
 
 OUT = ROOT / "packs" / "employers"
@@ -182,7 +183,9 @@ def write(rows: list[dict]) -> None:
         first: dict[tuple, dict] = {}
         for r in rows:  # earlier rows are the fresher ones
             if r["country"] == cc:
-                first.setdefault((r["ats"], r["slug"].lower()), r)
+                if not refused(" ".join((r["company"], r["slug"], r["fields"]))):
+                    r["towns"] = ";".join(t for t in r["towns"].split(";") if not refused(t))
+                    first.setdefault((r["ats"], r["slug"].lower()), r)
         mine = sorted(first.values(), key=lambda r: (norm_company(r["company"]), r["ats"], r["slug"]))
         with (OUT / f"{cc.lower()}.csv").open("w", encoding="utf-8", newline="") as f:
             w = csv.DictWriter(f, fieldnames=COLS, extrasaction="ignore", lineterminator="\n")
