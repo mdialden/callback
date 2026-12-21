@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -374,6 +375,8 @@ def _receipts() -> Path:
 
 
 def write_receipt(stage: Stage, ck: Check) -> None:
+    if paths.ROOT / "examples" in paths.me_dir().resolve().parents:
+        return  # looking at a made-up person changes nothing
     f = _receipts() / f"{stage.key}.json"
     old = _json(f, {})
     now = datetime.now().isoformat(timespec="seconds")
@@ -580,6 +583,7 @@ def guide(run: Callable[[list[str]], int], ask=input, out=print) -> int:
     """Do the steps one after another in the terminal, asking before each. Stops where an AI tool or the person is needed."""
     tried: dict[str, int] = {}
     shown = False
+    known = shutil.which("callback") is not None  # right after an install, only new windows know the command
     while True:
         c = Context()
         v = look(c)
@@ -591,7 +595,8 @@ def guide(run: Callable[[list[str]], int], ask=input, out=print) -> int:
                 out("\nYour first jobs:")
                 for j in jobs:
                     out(f"- {j.get('title')}, {j.get('company')} ({j.get('location') or 'place not given'})\n  {j.get('url')}")
-                out("All of them, in a page you can click: callback dashboard --open")
+                out("All of them, in a page you can click: " + ("" if known else "open a new terminal window and type: ")
+                    + "callback dashboard --open")
         if v["state"] in ("finished", "later") or v["state"] == "wait":
             out("\n" + as_text(v, "some_help"))
             return 0

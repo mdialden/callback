@@ -99,7 +99,7 @@ def read_place(text: str, country: str | None = None) -> dict:
         if m and re.fullmatch(r"[A-Z]{2,3}", m.group(2)):
             return read_place(f"{m.group(1)}, {m.group(2)}", country)
         if not found:
-            return {"label": label, "country": None, "ask": f"Which country is {label} in?"}
+            return {"label": label, "country": None, "ask": f"Which state, province or country is {label} in?"}
         return {"label": label, "country": found, "ask": ""}
     city = bits[0].lower()
     guesses = []
@@ -119,7 +119,7 @@ def read_place(text: str, country: str | None = None) -> dict:
     if not found and not guesses and country_code(region):
         return {"label": ", ".join(bits[:-1]), "country": country_code(region), "ask": ""}
     if not found:
-        return {"label": label, "country": None, "ask": f"Which country is {label} in?"}
+        return {"label": label, "country": None, "ask": f"Which state, province or country is {label} in?"}
     return {"label": label, "country": found, "ask": ""}
 
 
@@ -174,10 +174,12 @@ def understand(work: list[str], places: list[str], modes: list[str], country: st
     if not w:
         ask.append({"field": "work", "question": QUESTIONS[0][1]})
     cc = country_code(country) if country else None
-    if country and not cc:
-        ask.append({"field": "country", "question": f"Which country is that? \"{country}\" is not one I know."})
     pl = []
     texts = [p for v in places or [] for p in re.split(r"\s*;\s*|\s+or\s+", str(v)) if p.strip()]
+    if country and not cc:  # "Colorado" or "Ontario" says it just as well
+        texts = [t if read_place(t)["country"] else f"{t}, {country}" for t in texts]
+        if not texts or any(read_place(t)["ask"] for t in texts):
+            ask.append({"field": "country", "question": f"Which country is that? \"{country}\" is not one I know."})
     for t in texts:
         r = read_place(t, cc)
         if r["ask"] and not country:
@@ -275,7 +277,7 @@ def ask_in_terminal(ask=input, out=print) -> dict | None:
                 got = understand([work], [place], ["any"], country)
             if got["ok"]:
                 break
-            out("I did not recognize that country. Please write its full name.")
+            out("I did not recognize that. Please write the full name of the country.")
             country = ""
         while not read_modes([mode]):
             mode = ask(f"\n3 of 3. {QUESTIONS[2][1]}\n> ")
@@ -320,7 +322,7 @@ def add_arguments(p) -> None:
     p.add_argument("--work", action="append", default=[], help="the work wanted, in the person's own words (repeat, or separate with ;)")
     p.add_argument("--place", action="append", default=[], help='city and state, province or country, like the person said it (repeat for more)')
     p.add_argument("--mode", action="append", default=[], help="onsite, hybrid, remote, or any (repeat for more)")
-    p.add_argument("--country", help="the country, when the place alone does not say it")
+    p.add_argument("--country", help="the state, province or country, when the place alone does not say it")
     p.add_argument("--pack", help="profession pack id (default: picked from the work when one clearly fits; see: callback packs)")
     p.add_argument("--level", choices=["step_by_step", "some_help", "just_do_it"], help="how much explanation the person wants")
     p.add_argument("--json", action="store_true")

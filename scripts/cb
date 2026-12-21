@@ -23,7 +23,7 @@ if [ -z "$PY" ]; then # not installed, half installed, or the folder was moved
   fi
   case " $* " in
     *" --json "*)
-      printf '{"finished": false, "state": "action", "stage": {"key": "install", "title": "Install Callback", "number": 1, "of": 8, "minutes": 3}, "why": "%s", "action": {"kind": "command", "command": "%s", "say": "I will set up Callback in this folder: a private Python, a job scraper, and a browser if you have none. It takes about three minutes and needs no administrator password. Is that OK?"}}\n' "$why" "$installer"
+      printf '{"finished": false, "state": "action", "stage": {"key": "install", "title": "Install Callback", "number": 1, "of": 8, "minutes": 3}, "why": "%s", "action": {"kind": "command", "command": "%s", "say": "I will set up Callback in this folder: a private Python, a job scraper, and a browser if you have none. It takes about three minutes and needs no administrator password. It stays in this folder, plus a callback command and one line in your terminal settings so that it is found. Is that OK?"}}\n' "$why" "$installer"
       exit 0 ;;
   esac
   echo "$why"

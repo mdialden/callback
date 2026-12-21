@@ -215,6 +215,7 @@ END
   NEW_WINDOW=1
   if ! grep -q '>>> callback >>>' "$PROFILE" 2>/dev/null; then
     printf '\n# >>> callback >>>\n%s\n# <<< callback <<<\n' "$line" >>"$PROFILE" 2>>"$LOG" || PROFILE=""
+    [ -n "$PROFILE" ] && say "        One line was added to $PROFILE, so that new windows know the command."
   fi
 }
 

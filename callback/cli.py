@@ -1274,6 +1274,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
+    if sys.stdout is not None and sys.stdout.isatty():
+        import logging
+        logging.disable(logging.CRITICAL)  # a person sees the table of sources, not the libraries' own error lines
     if argv[:1] == ["--me"] and len(argv) > 1:  # callback --me <folder> <command>: the same on every system
         import os
         os.environ["CALLBACK_ME"] = argv[1]

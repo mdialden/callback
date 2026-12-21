@@ -31,7 +31,7 @@ irm https://raw.githubusercontent.com/mdialden/callback/main/install.ps1 | iex
 
 This is what happens:
 
-1. **It installs a real job scraper** in a folder called `callback` in your home folder, with its own private Python. It takes one to three minutes. Everything stays in that folder, and `callback uninstall` takes it out again.
+1. **It installs a real job scraper** in a folder called `callback` in your home folder, with its own private Python. It takes one to three minutes. Everything stays in that folder, except the `callback` command and one line in your terminal settings that helps your computer find it. `callback uninstall` takes all of it out again.
 2. **It asks three questions:** what work, where, and on-site, hybrid or remote.
 3. **It searches for real jobs** and shows you the best ones with links. This takes a few minutes.
 4. **It offers to search every morning by itself.** If you say yes, your computer does one run straight away to prove that it works.

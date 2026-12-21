@@ -193,6 +193,32 @@ def test_levels_change_words_not_checks(new):
     assert len(texts["just_do_it"]) < len(texts["step_by_step"]) and "Why:" in texts["step_by_step"]
 
 
+def test_a_whole_persona_reaches_finished(tmp_path, monkeypatch):
+    me = tmp_path / "me"
+    shutil.copytree(ROOT / "examples" / "demo-persona-lab", me)
+    monkeypatch.setenv("CALLBACK_ME", str(me))
+    monkeypatch.setattr(install, "parts", lambda force_browser=False: [Part("python", "P", True, "ok")])
+    monkeypatch.setattr(schedule, "health", lambda *a, **k: {"state": "ok", "at": (7, 0), "kind": "cron", "detail": "ran and found 5 openings", "folder": ""})
+    fake_run(me)
+    seen = [at(steps.look())]
+    keys = [k for _, _, fs in steps.PIECES for k, _, _ in fs]
+    yamledit.update(me / "answers.yaml", {("needs_you",): keys})
+    d = me / "packs" / "1"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "resume.html").write_text("x")
+    (me / "runs" / "inbox-last.json").write_text(json.dumps({"ok": True, "messages": 2, "at": "2026-12-20T07:00:00", "source": "files"}))
+    v = steps.look()
+    assert v["state"] == "finished", (seen, [(r["key"], r["state"], r.get("problem")) for r in v["stages"]])
+    assert steps.as_json(v)["finished"] and "All 8 steps are done" in steps.as_text(v)
+    assert sorted(p.stem for p in (me / "receipts").glob("*.json")) == sorted(steps.BY_KEY)
+
+
+def test_looking_at_an_example_writes_nothing(monkeypatch):
+    monkeypatch.setenv("CALLBACK_ME", str(ROOT / "examples" / "demo-persona-lab"))
+    steps.look()
+    assert not (ROOT / "examples" / "demo-persona-lab" / "receipts").exists()
+
+
 def test_no_command_marks_a_step_done():
     import argparse
     ap = argparse.ArgumentParser()
@@ -231,7 +257,7 @@ def test_places_that_say_their_country(text, label, cc):
 @pytest.mark.parametrize("text", ["Denver", "London", "Toronto, CA", "Perth, WA", "Georgia", "Vancouver"])
 def test_places_that_need_a_question(text):
     got = essentials.read_place(text)
-    assert got["country"] is None and got["ask"].startswith("Which country")
+    assert got["country"] is None and got["ask"].startswith("Which state, province or country")
 
 
 def test_essentials_asks_instead_of_guessing(new, capsys):
@@ -243,6 +269,12 @@ def test_essentials_asks_instead_of_guessing(new, capsys):
     assert cli.main(["essentials", "--work", "cook", "--place", "London", "--mode", "onsite", "--country", "UK"]) == 0
     a = yamlite.load_file(new / "answers.yaml")
     assert a["places"]["countries"] == ["GB"] and a["goal"]["target_work"] == "cook" and "#" in (new / "answers.yaml").read_text()
+
+
+def test_a_state_answers_the_follow_up_question():
+    got = essentials.understand(["cook"], ["Portland"], ["onsite"], "Oregon")
+    assert got["ok"] and got["places"] == [{"label": "Portland, OR", "country": "US"}]
+    assert not essentials.understand(["cook"], ["Portland"], ["onsite"], "nowhere land")["ok"]
 
 
 def test_essentials_keep_a_no(new):
