@@ -73,12 +73,20 @@ def choose(answers: dict | None = None, which=None) -> str:
     return "agent"
 
 
+def split(line: str, windows: bool = os.name == "nt") -> list[str]:
+    """A command line as a list. On Windows a backslash is part of a path, not an escape sign."""
+    s = shlex.shlex(line, posix=True, punctuation_chars=False)
+    s.whitespace_split, s.commenters = True, ""
+    if windows:
+        s.escape = ""
+    return list(s)
+
+
 def command(name: str, prompt: str, answers: dict | None = None) -> tuple[list[str], str | None]:
     """(argv, stdin) for one call. The prompt goes on stdin where the tool reads it, else as the argument."""
     model = os.environ.get("CALLBACK_AI_MODEL") or _pref(answers, "ai_model")
     if name == "custom":
-        argv = shlex.split(os.environ.get("CALLBACK_AI_CMD") or _pref(answers, "ai_cmd"))
-        return argv, prompt
+        return split(os.environ.get("CALLBACK_AI_CMD") or _pref(answers, "ai_cmd")), prompt
     if name == "claude":
         argv = ["claude", "-p", "--output-format", "json", "--setting-sources", "", "--strict-mcp-config",
                 "--no-session-persistence", "--tools", ""]

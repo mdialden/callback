@@ -63,6 +63,11 @@ def test_custom_command_gets_prompt_on_stdin(monkeypatch, tmp_path):
     assert ai.json_in(ai.ask("hello", {}))["answers"][0]["value"] == "True"
 
 
+def test_custom_command_keeps_windows_paths():
+    assert ai.split(r'"C:\Program Files\ai\ai.exe" --x C:\tools\a.json', windows=True) == [r"C:\Program Files\ai\ai.exe", "--x", r"C:\tools\a.json"]
+    assert ai.split(r"/opt/my\ ai 'a b' #1", windows=False) == ["/opt/my ai", "a b", "#1"]
+
+
 # ---------------------------------------------------------------- sorting and checking (pure)
 
 ROWS = [

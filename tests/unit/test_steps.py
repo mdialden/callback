@@ -1,6 +1,8 @@
 """callback next, essentials, repair: a step counts as done only when its check sees the real thing."""
 import json
 import shutil
+import subprocess
+import sys
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -475,25 +477,32 @@ def test_the_time_of_the_timer_is_read_back_from_every_kind():
 
 def test_a_file_is_never_seen_half_written(tmp_path):
     """The page and `callback next` read a run's files while the timer's search writes them."""
-    import threading
-    f, text, bad, stop = tmp_path / "raw.json", json.dumps([{"title": "x" * 900}] * 900), [], threading.Event()
+    f, text, stop = tmp_path / "raw.json", json.dumps([{"title": "x" * 900}] * 900), tmp_path / "stop"
     paths.write_whole(f, text)
-
-    def read():
-        while not stop.is_set():
-            try:
-                json.loads(f.read_text(encoding="utf-8"))
-            except ValueError as e:
-                bad.append(e)
-            except OSError:
-                pass  # Windows, in the moment of the change
-    t = threading.Thread(target=read)
-    t.start()
-    for _ in range(150):
-        paths.write_whole(f, text)
-    stop.set()
-    t.join()
-    assert not bad and [p.name for p in tmp_path.iterdir()] == ["raw.json"]
+    # another program, as in real life: two threads of one program take turns in a way that keeps the file open on Windows
+    reader = """import json, sys, pathlib
+f, stop, bad, good = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), 0, 0
+while not stop.exists():
+    try:
+        json.loads(f.read_text(encoding="utf-8"))
+        good += 1
+        if good == 1:
+            print("reading", flush=True)
+    except ValueError:
+        bad += 1
+    except OSError:
+        pass  # Windows, in the moment of the change
+print(bad)"""
+    p = subprocess.Popen([sys.executable, "-c", reader, str(f), str(stop)], stdout=subprocess.PIPE, text=True)
+    try:
+        assert p.stdout.readline().strip() == "reading"
+        for _ in range(150):
+            paths.write_whole(f, text)
+        stop.touch()
+        assert p.communicate(timeout=60)[0].strip() == "0"
+    finally:
+        p.kill()
+    assert sorted(x.name for x in tmp_path.iterdir()) == ["raw.json", "stop"]
 
 
 # ---------------------------------------------------------------- a finished search, then a bad one the same day

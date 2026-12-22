@@ -95,9 +95,8 @@ class Store:
                 {"id": "username", "type": "STRING", "purpose": "USERNAME", "label": "username", "value": username},
                 {"id": "password", "type": "CONCEALED", "purpose": "PASSWORD", "label": "password", "value": value}],
                    "urls": [{"href": url}] if url else []}
-            fd, tmp = tempfile.mkstemp(suffix=".json")
+            fd, tmp = tempfile.mkstemp(suffix=".json")  # only this user can open it
             try:
-                os.fchmod(fd, 0o600)
                 with os.fdopen(fd, "w") as f:
                     json.dump(tpl, f)
                 r = self.run(["op", "item", "create", "--template", tmp] + (["--vault", self.vault] if self.vault else []))

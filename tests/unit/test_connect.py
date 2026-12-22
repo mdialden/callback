@@ -202,7 +202,7 @@ def test_add_and_remove_keep_everything_else(home, tool, name, old):
     aitools.change(tool)
     aitools.change(tool)  # twice is once
     text = f.read_text()
-    assert aitools.has(tool) and aitools.points_here(tool) and str(paths.ROOT) in text
+    assert aitools.has(tool) and aitools.points_here(tool) and str(paths.ROOT) in text.replace("\\\\", "\\")  # JSON and TOML double a backslash
     if tool == "codex":
         assert text.startswith(old.rstrip()) and text.count("[mcp_servers.callback]") == 1
     elif old:
