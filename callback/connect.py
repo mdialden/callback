@@ -198,7 +198,7 @@ def routes(address: str, p: dict) -> list[dict]:
     if key == "outlook":
         return [{"route": "redirect", "timer": True, "minutes": "10", "steps": OUTLOOK_REDIRECT, "page": "https://outlook.live.com/mail/0/options/mail/rules",
                  "why": "Outlook.com ended app passwords in September 2024. Sending job mail on to a Gmail address is the easiest way that also works on a timer.",
-                 "help": "https://support.microsoft.com/office/inbox-rules-in-outlook-web-app", "command": "callback connect email <the Gmail address>"},
+                 "help": "https://support.microsoft.com/en-us/outlook/mail/use-rules-to-automatically-forward-messages", "command": "callback connect email <the Gmail address>"},
                 chat, microsoft]
     if key == "microsoft-work":
         return [chat, {**microsoft, "command": microsoft["command"] + " --tenant organizations",
