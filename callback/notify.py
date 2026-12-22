@@ -22,7 +22,7 @@ from datetime import date, datetime, timedelta
 from email.message import EmailMessage
 from pathlib import Path
 
-from . import paths
+from . import paths, pay as pay_words
 
 CHANNELS = ("file", "ntfy", "email", "slack", "discord", "telegram")
 ALIASES = {"push": "ntfy", "phone": "ntfy", "ntfy": "ntfy", "mail": "email", "email": "email", "e-mail": "email",
@@ -138,7 +138,7 @@ def digest(rows: list[dict], matches: list[dict] | None = None, replies: list[di
     section("New top matches", "matches",
             (["| # | Fit | Employer | Role | Place | Pay |", "|---|---|---|---|---|---|"] +
              [f"| {r.get('id', '')} | {r.get('fit_score', '')} | {r.get('company', '')} | {r.get('title', '')} | {r.get('location') or ''} | "
-              f"{r.get('pay') or ''} |" for r in m[:10]]) if m else [], "None today.")
+              f"{pay_words.of(r)} |" for r in m[:10]]) if m else [], "None today.")
     section("Replies that need you", "replies",
             [f"- {x['kind']}: {x.get('company') or x.get('from')} ({x.get('subject')})" for x in good], "None.")
     section("Follow-ups due", "follow",

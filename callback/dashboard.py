@@ -12,7 +12,7 @@ import json
 from datetime import date
 from pathlib import Path
 
-from . import paths
+from . import paths, pay as pay_words
 from .notify import due_follow_ups
 from .tools import reply_rates, status_counts, weekly_counts
 
@@ -203,25 +203,6 @@ def _todo(items: list[dict] | None) -> str:
             f"{more}</section>")
 
 
-def _pay(j: dict) -> str:
-    if j.get("pay"):
-        return str(j["pay"])
-    lo, hi = j.get("pay_min"), j.get("pay_max")
-    if not lo and not hi:
-        return ""
-    cur = j.get("currency") or ""
-    unit = {"yearly": "/yr", "year": "/yr", "hourly": "/h", "hour": "/h"}.get(str(j.get("pay_unit") or "").lower(), "")
-
-    def f(v):
-        try:
-            v = float(v)
-        except (TypeError, ValueError):
-            return str(v)
-        return f"{v / 1000:.0f}k" if v >= 1000 else f"{v:g}"
-    rng = f(lo) if lo and (not hi or lo == hi) else f"{f(lo)}-{f(hi)}" if lo else f(hi)
-    return f"{cur} {rng}{unit}".strip()
-
-
 def render(rows: list[dict], matches: list[dict] | None = None, name: str = "", today: date | None = None,
            goal_per_week: int = 5, mature_days: int = 10, min_n: int = 20, follow_days: int = 7,
            todo: list[dict] | None = None, events: list[dict] | None = None) -> str:
@@ -232,7 +213,7 @@ def render(rows: list[dict], matches: list[dict] | None = None, name: str = "", 
     active = sorted([r for r in rows if r.get("status") not in ENDED],
                     key=lambda r: (STATUS_ORDER.index(r.get("status")) if r.get("status") in STATUS_ORDER else 99,
                                    r.get("company", "")))
-    m = [{**j, "pay": _pay(j)} for j in sorted(matches or [], key=lambda j: -float(j.get("fit_score") or 0))]
+    m = [{**j, "pay": pay_words.of(j)} for j in sorted(matches or [], key=lambda j: -float(j.get("fit_score") or 0))]
     wk = weekly_counts(rows, today, 1)[0]
     sent_total = sum(counts.get(s, 0) for s in ("submitted", "confirmed", "replied", "interview", "offer", "accepted", "rejected"))
     verified = sum(1 for r in rows if r.get("verified") == "yes")

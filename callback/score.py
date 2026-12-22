@@ -23,7 +23,7 @@ import re
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 
-from . import titles, where
+from . import pay as pay_words, titles, where
 from .sources.base import norm_country
 
 
@@ -799,8 +799,10 @@ def score_all(jobs: list[dict], pol: dict, now: datetime | None = None) -> tuple
         if not row.get("pay"):
             m = PAY_LINE_RE.search(str(j.get("description") or ""))
             if m:  # show the pay the posting text states when the feed had none
-                row["pay"] = re.sub(r"\s+", " ", re.sub(r"^(?:pay|wage|salary|compensation|rate)\w*\s*(?:rate)?\s*:?\s*", "",
-                                                        m.group(0), flags=re.I)).strip()
+                row["pay"] = m.group(0)
+        tidy = pay_words.of(row)
+        if tidy != (row.get("pay") or ""):
+            row["pay_text"], row["pay"] = row.get("pay") or "", tidy  # the site's own words stay next to it
         (dropped if s < 0 else kept).append(row)
     kept.sort(key=lambda r: str(r.get("posted_at") or ""), reverse=True)
     kept.sort(key=lambda r: -r["fit_score"])

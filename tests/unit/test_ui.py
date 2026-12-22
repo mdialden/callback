@@ -118,5 +118,5 @@ def test_dashboard_pay_and_todo():
                                   "currency": "USD", "pay_unit": "yearly"}],
                            todo=[{"Area": "Due", "Item": "Follow up <#1>", "Do this": "callback replies draft 1"}],
                            today=date(2026, 12, 16))
-    assert "USD 70k-80k/yr" in page and "Follow up &lt;#1&gt;" in page and "class=todo" in page
+    assert "US$70,000 to US$80,000 a year" in page and "Follow up &lt;#1&gt;" in page and "class=todo" in page
     assert "Next steps" not in dashboard.render([], today=date(2026, 12, 16))
