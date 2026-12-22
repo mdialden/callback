@@ -1,5 +1,7 @@
+import contextlib
 import os
 import shutil
+import socket
 import sys
 from pathlib import Path
 
@@ -16,6 +18,31 @@ def _no_real_store(monkeypatch):
     monkeypatch.setenv("CALLBACK_SECRETS", "none")
     from callback import notify
     monkeypatch.setitem(notify.SENDERS, "desktop", lambda title, text, opener=None: True)  # no real notifications from tests
+
+
+def free_port() -> int:
+    """A port nobody uses now, so that two test runs on one computer never share a browser."""
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+@contextlib.contextmanager
+def headless(profile, port=None):
+    """A browser for one test or one file, closed at the end, also when connecting to it or the test fails."""
+    from callback import fill
+    from callback.fill.cdp import Browser
+    port, proc = (port, fill.launch(port, profile, headless=True)) if port else fill.open_browser(None, True, profile)
+    try:
+        b = Browser(port)
+        try:
+            yield b
+        finally:
+            b.close()
+    finally:
+        if proc:
+            proc.terminate()
+            assert proc.poll() is not None, "the test browser is still running"
 
 
 @pytest.fixture

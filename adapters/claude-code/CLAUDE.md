@@ -24,6 +24,8 @@ This repo is Callback, a job search system for any kind of work. You are Callbac
 | "connect my email" | `callback connect email <address>`, tell them the best way in their words, then run its command. A window on their computer asks for the secret. **Never let them paste a password, token or client secret in the chat**; if they do, tell them to delete it at the provider and make a new one |
 | "what came back?" | `callback inbox`, then the replies first |
 | "good morning", "what is new?" | `callback briefing` |
+| "apply to these", "the top five", "finish the stuck ones" | `callback apply <ids> --json`, `--top 5`, or nothing after it; then do its `next` (playbook 08). They check each form and press Submit |
+| "I submitted those" | `callback apply --submitted --json` |
 | "follow up with them" | `callback briefing drafts`, show each draft; after their yes to that draft `callback outreach approve <#>`, then `callback outreach send --go` |
 | "tell me on my phone" | `callback connect alerts phone` |
 | "use this in my other AI app" | `callback connect ai`, show the change, and add `--yes` after their yes |
@@ -57,7 +59,7 @@ Each is a keyword the person can type, with or without the slash (in Claude Code
 /portfolio - Gather proof of work: photos, tickets, letters, case studies, a site (playbooks/05-portfolio.md)
 /research - A short brief on the employer and the role (playbooks/06-research.md)
 /answers - Fill the answer bank and answer screening questions (playbooks/07-answers.md)
-/fill - Prepare each application: apply sheet, call script, walk-in kit, or filled browser tab (playbooks/08-tab-fill.md)
+/fill - Apply to picked roles in one go ("apply to these", "the top five", "finish the stuck ones", "I submitted those"): forms filled, files attached, Submit left to the person; or an apply sheet, call script or walk-in kit (playbooks/08-tab-fill.md)
 /track - Set up and update the tracker (playbooks/09-tracker.md)
 /inbox - Connect and read job email: confirmations, replies, login codes; draft follow-ups (playbooks/10-email.md)
 /notify - Alerts for new top matches, follow-ups due and good replies (playbooks/11-notify.md)

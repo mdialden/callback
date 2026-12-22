@@ -12,25 +12,20 @@ from pathlib import Path
 
 import pytest
 
+from conftest import free_port, headless
 from callback import build
 from callback.fill import guard
 
 FIX = Path(__file__).parent / "fixtures" / "tabs"
-PORT = 9473
+PORT = free_port()
 needs_chrome = pytest.mark.skipif(not build.find_chrome(), reason="needs Chrome")
 NOSLEEP = lambda s: None  # noqa: E731
 
 
 @pytest.fixture(scope="module")
 def browser(tmp_path_factory):
-    from callback import fill
-    from callback.fill.cdp import Browser
-    proc = fill.launch(PORT, tmp_path_factory.mktemp("profile"), headless=True)
-    b = Browser(PORT)
-    yield b
-    b.close()
-    if proc:
-        proc.terminate()
+    with headless(tmp_path_factory.mktemp("profile"), PORT) as b:
+        yield b
 
 
 @pytest.fixture(scope="module")

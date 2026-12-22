@@ -11,7 +11,7 @@ FINAL_RE = re.compile(
     r"accept|i accept|agree|i agree|agree and submit|confirm and submit|review and submit|sign|e-?sign|"
     r"sign and submit|place application|finalize|done)\b", re.I)
 LEGAL_RE = re.compile(r"\b(i agree|i accept|accept (all|terms|and continue)|agree (and|&) continue|consent (and|&) continue|"
-                      r"i consent|acknowledge|e-?signature|sign here|arbitration)\b", re.I)
+                      r"i consent|acknowledge|e-?signature|sign here|arbitrat\w*)\b", re.I)
 NEXT_DEFAULT = re.compile(r"^(next|continue|save and continue|save & continue|next step)$", re.I)
 COMBO_ROLES = {"combobox", "listbox", "option", "searchbox"}
 
@@ -53,7 +53,7 @@ def check_key(key: str, active: dict) -> None:
 # Questions whose "yes" is the person's own act: consents, terms, privacy notices, attestations, signatures.
 CONSENT_Q_RE = re.compile(
     r"\b(privacy|terms|consent|acknowledg|certify|certifi|attest|i agree|agree to|gdpr|data processing|"
-    r"processing of (my |your )?personal|arbitration|e-?signature|electronic signature|signature|truthful|"
+    r"processing of (my |your )?personal|arbitrat|e-?signature|electronic signature|signature|truthful|"
     r"accurate and complete|true and (complete|correct)|ai (use )?polic|recording)", re.I)
 NEGATIVE_RE = re.compile(r"^\s*(no|no,|decline|i decline|do not|don't|i do not|opt out|not now)\b", re.I)
 SIGN_TEXT_RE = re.compile(r"\b(signature|sign your (full )?name|type your (full )?name to sign|initials|e-?sign|electronic(ally)? sign)\b", re.I)

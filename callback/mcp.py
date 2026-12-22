@@ -257,7 +257,7 @@ def t_form_status() -> str:
     _, tr = _rows()
     out = [{"job": r["id"], "employer": briefing._q(r.get("company")), "title": briefing._q(r.get("title")), "status": r["status"], "needs_you": briefing._q(r.get("needs_you"), 200),
             "folder": f"me/packs/{r['id']}" if paths.me("packs", str(r["id"])).is_dir() else ""} for r in tr.rows() if r.get("status") in ("filled", "ready", "packed", "needs_you", "blocked")]
-    return STRANGERS + json.dumps(out, indent=1, ensure_ascii=False) + "\nThe person checks and presses Submit. To fill forms: callback fill --help" if out else "No form is being filled in."
+    return STRANGERS + json.dumps(out, indent=1, ensure_ascii=False) + "\nThe person checks and presses Submit. To fill forms: callback apply <job numbers> --json" if out else "No form is being filled in."
 
 
 def t_connections() -> str:

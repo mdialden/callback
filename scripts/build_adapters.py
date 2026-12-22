@@ -50,7 +50,7 @@ CLI = {  # slash command -> the engine commands that do its mechanical part (cal
     "tailor": ["tailor <id>", "ats <file> --posting <posting.txt> --record me/record.md"],
     "portfolio": ["proof"],
     "answers": ["answers \"<question>\" --kind radio --options \"Yes|No\""],
-    "fill": ["fill route <id>", "fill kit <id>", "fill run", "fill tab <id>", "fill live <id>", "fill next <id>",
+    "fill": ["apply <ids> --json", "apply --top <n> --json", "apply --answers <json>", "apply --submitted", "fill route <id>", "fill kit <id>", "fill run", "fill tab <id>", "fill live <id>", "fill next <id>",
              "fill status", "fill refill", "fill done <id>"],
     "track": ["track", "track update <id> --set status=submitted", "track verify <id> --proof \"<proof>\"", "track sync"],
     "inbox": ["connect email <address>", "connect check", "inbox", "inbox codes", "briefing drafts"],
@@ -80,12 +80,10 @@ def skill_md(c: dict) -> str:
                  "`callback ats me/packs/<id>/resume.html --keywords \"<must-haves>\"` and save that as `ats.txt`. "
                  "Do not show the resume as ready until the check passes.")
     if c["name"] == "fill":
-        extra = ("\n7. Online forms at L4 use the tabs method (playbook 08): `fill tab <id>` (answer bank, then live answers from "
-                 "the record through the person's own AI), then `fill set` fixes by question text and `fill dump` until every "
-                 "required field is filled; `fill next <id>` carries on page by page (Workday) up to Review. With no headless "
-                 "AI, answer `_fill/live-<id>.json` from the record yourself and run `fill live <id> --answers <file>`. "
-                 "Never Submit, never a CAPTCHA, never a consent, terms or signature; never Next/Continue after a review page, "
-                 "never on Indeed or LinkedIn.")
+        extra = ("\n7. Online forms (L4): run `callback apply <ids> --json` (or `--top N`), then do the one thing in `next`, and repeat until it says done. "
+                 "\"Carry on\" is `callback apply`; \"I submitted those\" is `callback apply --submitted`. Questions marked for the record are yours to look up, with "
+                 "the exact words that prove each answer; the rest you ask the person in one message. The other `fill` commands are for one tab that needs "
+                 "a hand (`notes/FORM-SYSTEMS.md`). Never Submit, never a CAPTCHA, never a consent, terms or signature.")
     if c["name"] == "onboard":
         extra = ("\n7. On the person's computer: run `callback next --json`, do its one action, run it again, until `finished` is true (CLAUDE.md, "
                  "part 1). Never skip the installer or say a step is done yourself. In Lite mode: read `me/progress.md`, continue at "
@@ -158,6 +156,8 @@ This repo is Callback, a job search system for any kind of work. You are Callbac
 | "connect my email" | `callback connect email <address>`, tell them the best way in their words, then run its command. A window on their computer asks for the secret. **Never let them paste a password, token or client secret in the chat**; if they do, tell them to delete it at the provider and make a new one |
 | "what came back?" | `callback inbox`, then the replies first |
 | "good morning", "what is new?" | `callback briefing` |
+| "apply to these", "the top five", "finish the stuck ones" | `callback apply <ids> --json`, `--top 5`, or nothing after it; then do its `next` (playbook 08). They check each form and press Submit |
+| "I submitted those" | `callback apply --submitted --json` |
 | "follow up with them" | `callback briefing drafts`, show each draft; after their yes to that draft `callback outreach approve <#>`, then `callback outreach send --go` |
 | "tell me on my phone" | `callback connect alerts phone` |
 | "use this in my other AI app" | `callback connect ai`, show the change, and add `--yes` after their yes |

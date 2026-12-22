@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Practice form (made up)</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:40rem;margin:2rem auto;padding:0 1rem;color:#1b1b1b;background:#fff}label,legend{display:block;margin-top:1rem;font-weight:600}
+input[type=text],input[type=email],input[type=tel],select,textarea{width:100%;box-sizing:border-box;padding:.5rem;font:inherit;border:1px solid #888;border-radius:4px}fieldset{border:0;padding:0;margin:0}
+fieldset label,.tick label{display:inline;font-weight:400;margin-right:1rem}.tick{margin-top:1rem}button{margin-top:1.5rem;padding:.6rem 1.2rem;font:inherit}.note{background:#f3f3f3;padding:.8rem;border-radius:4px}
+[role=listbox]{border:1px solid #888;list-style:none;margin:0;padding:0}[role=option]{padding:.4rem;cursor:pointer}</style></head><body>
+<h1>Practice form</h1>
+<p class="note">This page is on your computer. Sam Practice is made up and nothing is sent anywhere. Callback fills what it knows and leaves the rest to you, as it will on real forms.</p>
+<form id="f">
+<label for="fn">First name *</label><input type="text" id="fn" name="fn" required>
+<label for="ln">Last name *</label><input type="text" id="ln" name="ln" required>
+<label for="em">Email *</label><input type="email" id="em" name="em" required>
+<label for="ph">Phone *</label><input type="tel" id="ph" name="ph" required>
+<label for="st">State *</label><select id="st" name="st" required><option value="">Select</option><option value="1">California</option><option value="2">Colorado</option><option value="3">Connecticut</option></select>
+<label for="co">Country *</label><div class="box-control"><input type="text" id="co" role="combobox" aria-autocomplete="list" aria-controls="cl" aria-required="true" autocomplete="off"><span class="single-value" id="cv"></span></div>
+<ul id="cl" role="listbox" hidden><li role="option">Canada</li><li role="option">United Kingdom</li><li role="option">United States</li></ul>
+<fieldset><legend>Are you at least 18 years old? *</legend><label><input type="radio" name="age" value="y" required> Yes</label><label><input type="radio" name="age" value="n"> No</label></fieldset>
+<label for="cv1">Resume *</label><input type="file" id="cv1" name="cv1" required>
+<label for="why">Why do you want this job? *</label><textarea id="why" name="why" rows="3" required></textarea>
+<div class="tick"><input type="checkbox" id="ok" name="ok" required> <label for="ok">I agree to the terms *</label></div>
+<button type="submit">Submit application</button>
+</form>
+<script>
+const co=document.getElementById('co'),cl=document.getElementById('cl'),cv=document.getElementById('cv');
+co.addEventListener('mousedown',()=>{cl.hidden=!cl.hidden});co.addEventListener('input',()=>{cl.hidden=false;for(const o of cl.children)o.hidden=!o.textContent.toLowerCase().includes(co.value.toLowerCase())});
+co.addEventListener('keydown',(e)=>{if(e.key==='Escape')cl.hidden=true});
+for(const o of cl.children)o.addEventListener('click',()=>{cv.textContent=o.textContent;co.value='';cl.hidden=true;for(const x of cl.children)x.hidden=false});
+document.getElementById('f').addEventListener('submit',(e)=>{e.preventDefault();document.body.innerHTML='<h1>Practice done</h1><p>On a real form, this is where your application would go out. Nothing was sent.</p>'});
+</script></body></html>

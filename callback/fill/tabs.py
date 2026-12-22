@@ -28,6 +28,7 @@ from .cdp import Browser, CDPError, Tab
 from .guard import SubmitRefused
 
 LIB = (Path(__file__).parent / "js" / "tabs.js").read_text(encoding="utf-8")
+LIB_V = int(re.search(r"__cbt\.v === (\d+)", LIB).group(1))
 
 
 # --------------------------------------------------------------------------- pages
@@ -48,10 +49,20 @@ def default_pages(b: Browser) -> list[dict]:
             if t.get("type") == "page" and t.get("browserContextId") not in others]
 
 
+def new_page(b: Browser) -> str:
+    """A new page in a window of its own, behind what the person is looking at. A tab hidden behind another one in the same window
+    runs at the lowest priority: on a busy computer one form took nine minutes there, and seconds in a window of its own."""
+    try:
+        return b.call("Target.createTarget", {"url": "about:blank", "background": True, "newWindow": True})["targetId"]
+    except CDPError:  # a browser without windows of its own
+        return b.call("Target.createTarget", {"url": "about:blank", "background": True})["targetId"]
+
+
 def open_tab(b: Browser, url: str, wait: float = 25) -> Tab:
     """A new page in the default context. Never closes or reuses another tab."""
-    tid = b.call("Target.createTarget", {"url": "about:blank", "background": True})["targetId"]
+    tid = new_page(b)
     tab = b.attach(tid)
+    b.ours.add(tab.session)
     if url:
         tab.goto(url, wait=wait)
     return tab
@@ -77,8 +88,14 @@ class Frame:
     session: str
     context: int | None
     url: str
-    ox: float = 0.0
-    oy: float = 0.0
+    owners: tuple = ()  # the ids of the frames this one sits in, outermost first, itself last
+
+    def at(self, x: float, y: float) -> tuple[float, float]:
+        """A point of this frame as a point of the tab, measured now: the page around a frame scrolls, and an old offset would click something else."""
+        for f in self.owners:
+            dx, dy = _owner_offset(self.tab, self.tab.session, f)
+            x, y = x + dx, y + dy
+        return x, y
 
     def eval(self, expr: str, timeout: float = 30):
         params = {"expression": expr, "returnByValue": True, "awaitPromise": True}
@@ -90,8 +107,12 @@ class Frame:
         return (r.get("result") or {}).get("value")
 
     def lib(self, fn: str, *args):
-        self.eval(LIB)
-        return self.eval(f"globalThis.__cbt.{fn}({', '.join(json.dumps(a) for a in args)})")
+        call = f"globalThis.__cbt && globalThis.__cbt.v === {LIB_V} ? {{r: globalThis.__cbt.{fn}({', '.join(json.dumps(a) for a in args)})}} : 0"
+        got = self.eval(call)  # one trip to the page when the helpers are there already
+        if not got:
+            self.eval(LIB)
+            got = self.eval(call) or {}
+        return got.get("r")
 
     def object_id(self, sel: str) -> str | None:
         params = {"expression": "(() => { const ds = [document]; document.querySelectorAll('iframe').forEach(f => { try { if (f.contentDocument) ds.push(f.contentDocument); } catch (e) {} });"
@@ -108,8 +129,8 @@ def _owner_offset(tab: Tab, session: str, frame_id: str) -> tuple[float, float]:
         node = tab.b.call("DOM.getFrameOwner", {"frameId": frame_id}, session).get("backendNodeId")
         q = tab.b.call("DOM.getBoxModel", {"backendNodeId": node}, session)["model"]["content"]
         return q[0], q[1]
-    except (CDPError, KeyError, TypeError):
-        return 0.0, 0.0
+    except (CDPError, KeyError, TypeError) as e:
+        raise CDPError(f"the form's frame could not be found on the page ({e})") from None  # never click at a guessed place
 
 
 def frames(tab: Tab) -> list[Frame]:
@@ -121,19 +142,19 @@ def frames(tab: Tab) -> list[Frame]:
         return out
     top = tree["frame"].get("securityOrigin") or ""
 
-    def walk(node, ox, oy, depth=0):
+    def walk(node, owners, depth=0):
         for ch in node.get("childFrames") or []:
             f = ch["frame"]
-            dx, dy = _owner_offset(tab, tab.session, f["id"])
+            chain = (*owners, f["id"])
             if (f.get("securityOrigin") or "") != top and not f.get("url", "").startswith("about:"):
                 try:
                     ctx = tab.call("Page.createIsolatedWorld", {"frameId": f["id"], "worldName": "callback"})["executionContextId"]
-                    out.append(Frame(tab, tab.session, ctx, f.get("url", ""), ox + dx, oy + dy))
+                    out.append(Frame(tab, tab.session, ctx, f.get("url", ""), chain))
                 except CDPError:
                     pass
             if depth < 3:
-                walk(ch, ox + dx, oy + dy, depth + 1)
-    walk(tree, 0.0, 0.0)
+                walk(ch, chain, depth + 1)
+    walk(tree, ())
     # Out-of-process iframes (cross-site): attach to each and evaluate in its own session.
     try:
         tab.call("Target.setAutoAttach", {"autoAttach": True, "waitForDebuggerOnStart": False, "flatten": True})
@@ -147,17 +168,16 @@ def frames(tab: Tab) -> list[Frame]:
         info = ev["params"]["targetInfo"]
         if info.get("type") != "iframe" or info.get("url") in seen:
             continue
-        ox, oy = _owner_offset(tab, tab.session, info["targetId"])
-        out.append(Frame(tab, ev["params"]["sessionId"], None, info.get("url", ""), ox, oy))
+        out.append(Frame(tab, ev["params"]["sessionId"], None, info.get("url", ""), (info["targetId"],)))
         seen.add(info.get("url"))
     return out
 
 
 # --------------------------------------------------------------------------- reading
 
-def dump(tab: Tab) -> list[dict]:
+def dump(tab: Tab, frs: list[Frame] | None = None) -> list[dict]:
     rows = []
-    for i, fr in enumerate(frames(tab)):
+    for i, fr in enumerate(frs or frames(tab)):
         try:
             for f in fr.lib("fields") or []:
                 rows.append({**f, "frame": i})
@@ -166,9 +186,9 @@ def dump(tab: Tab) -> list[dict]:
     return rows
 
 
-def page_state(tab: Tab) -> dict:
+def page_state(tab: Tab, frs: list[Frame] | None = None) -> dict:
     st = {"url": "", "text": "", "buttons": [], "widgets": [], "step": [], "review": False}
-    for fr in frames(tab):
+    for fr in frs or frames(tab):
         try:
             p = fr.lib("page") or {}
         except CDPError:
@@ -257,7 +277,7 @@ def _click(tab: Tab, fr: Frame, sel: str, allow: bool = False) -> str:
         fr.eval(f"(() => {{ const ds=[document]; document.querySelectorAll('iframe').forEach(f=>{{try{{if(f.contentDocument)ds.push(f.contentDocument)}}catch(e){{}}}});"
                 f" for (const d of ds) {{ const el=d.querySelector({json.dumps(sel)}); if (el) {{ el.click(); return 1; }} }} }})()")
         return "ok"
-    tab.mouse(fr.ox + d["x"], fr.oy + d["y"])
+    tab.mouse(*fr.at(d["x"], d["y"]))
     return "ok"
 
 
@@ -297,7 +317,7 @@ def pick_option(tab: Tab, rx: str, sleep=time.sleep) -> str:
     for fr, o in opts:
         if re_.search(o["text"]):
             guard.check_answer("", "combo", o["text"])
-            tab.mouse(fr.ox + o["x"], fr.oy + o["y"])
+            tab.mouse(*fr.at(o["x"], o["y"]))
             sleep(0.3)
             return "ok " + o["text"]
     return "NOMATCH: " + " | ".join(o["text"] for _, o in opts[:40])

@@ -29,7 +29,7 @@ Type any of these at the start of a message. Type /help to see this list again w
 /portfolio - Gather proof of work: photos, tickets, letters, case studies, a site
 /research - A short brief on the employer and the role
 /answers - Fill the answer bank and answer screening questions
-/fill - Prepare each application: apply sheet, call script, walk-in kit, or filled browser tab
+/fill - Apply to picked roles in one go ("apply to these", "the top five", "finish the stuck ones", "I submitted those"): forms filled, files attached, Submit left to the person; or an apply sheet, call script or walk-in kit
 /track - Set up and update the tracker
 /inbox - Connect and read job email: confirmations, replies, login codes; draft follow-ups
 /notify - Alerts for new top matches, follow-ups due and good replies

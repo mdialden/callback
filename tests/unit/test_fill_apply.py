@@ -254,8 +254,12 @@ class Rec:
         if args[:3] == ["bw", "get", "password"]:
             v = self.store.get(args[3])
             return subprocess.CompletedProcess(args, 0 if v else 1, v or "", "Not found.")
-        if args[:2] == ["security", "add-generic-password"]:
-            self.store[args[args.index("-s") + 1]] = args[args.index("-w") + 1]
+        if args == ["security", "-i"]:
+            import shlex
+            for line in stdin.splitlines():  # one command a line, like the real tool
+                w = shlex.split(line)
+                assert w[0] == "add-generic-password"
+                self.store[w[w.index("-s") + 1]] = bytes.fromhex(w[w.index("-X") + 1]).decode()
             return ok
         if args[:2] == ["security", "find-generic-password"]:
             v = self.store.get(args[args.index("-s") + 1])
@@ -283,8 +287,42 @@ def test_vault_create_verify_and_reuse(backend):
     pw = s.create("callback-workday-acme", "me@example.com", "https://acme.wd1.myworkdayjobs.com")
     assert len(pw) >= 16 and re.search(r"[A-Z]", pw) and re.search(r"[a-z]", pw) and re.search(r"\d", pw)
     assert s.create("callback-workday-acme") == pw  # reused, not regenerated
-    if backend in ("bitwarden", "secret-tool", "1password"):
-        assert not any(pw in " ".join(a) for a, _ in rec.calls)  # never on the command line
+    assert not any(pw in " ".join(a) or pw.encode().hex() in " ".join(a) for a, _ in rec.calls)  # never on the command line
+
+
+def test_keychain_reads_what_older_versions_saved():
+    assert vault.Store("keychain", Rec({"callback-workday-café 2": "Old-Pw-1!"})).get("callback-workday-café 2") == "Old-Pw-1!"
+
+
+@pytest.mark.parametrize("name", ["callback-workday-café-zürich", "My site (work); $(whoami) `id` 'x' | rm -rf", "-w"])
+def test_keychain_names_stay_names(name):
+    rec = Rec()
+    vault.Store("keychain", rec).set(name, "Aa1!aaaa")
+    assert rec.store == {name: "Aa1!aaaa"}
+
+
+@pytest.mark.parametrize("name", ['a" -A -s "b', "a\ndelete-generic-password -s b", "a\\", "a\rb", "a\x00b", "", "x" * 4000])
+def test_keychain_refuses_names_that_could_add_a_command(name):
+    rec = Rec()
+    with pytest.raises(vault.SecretError) as e:
+        vault.Store("keychain", rec).set(name, "Aa1!aaaa")
+    assert rec.calls == [] and "Aa1!aaaa" not in str(e.value)
+
+
+@pytest.mark.parametrize("value", ["", "pässword1!", "two\nlines"])
+def test_keychain_refuses_what_it_cannot_give_back(value):
+    rec = Rec()
+    with pytest.raises(vault.SecretError):
+        vault.Store("keychain", rec).set("n", value)
+    assert rec.calls == []
+
+
+def test_keychain_that_did_not_keep_it_is_an_error():
+    """`security -i` can end with 0 although the command inside it failed."""
+    def deaf(args, stdin=None, env=None):
+        return subprocess.CompletedProcess(args, 0 if args[1] == "-i" else 44, "", "")
+    with pytest.raises(vault.SecretError, match="did not keep"):
+        vault.Store("keychain", deaf).set("n", "Aa1!aaaa")
 
 
 def test_vault_errors_hide_the_value():

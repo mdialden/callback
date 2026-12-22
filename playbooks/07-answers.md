@@ -26,7 +26,8 @@ Answer every application question from the answer bank, flag what the bank canno
 9. **Essays:** build only from their own written answers and the record. Check claims. Respect word limits. If the employer says not to use AI, leave it for them.
 10. **Numbers in numeric fields:** if the honest answer is 0, the answer is 0.
 11. **Left to the person:** where-do-you-live questions that vary by role, conflict-of-interest questions, borderline yes/no, knockout questions the record cannot clearly support.
-12. **New questions:** after each batch, list questions the bank did not cover, ask each once, save the answer, reuse it.
+12. **New questions:** `callback apply` lists them all at once (playbook 08). Ask in one message, send the answers back with `callback apply --answers`, and they are saved under `new_questions` with the date and the employer.
+13. **Reuse only the same question.** A saved answer is used again only when the words match in order, so another "not", country, number or date makes a new question. An answer about one employer stays with that employer, one about "this role" with that role, one about "this country" with that country. Answers about now (availability, notice, dates) are asked again after 60 days. Each filled field says where its answer came from (`me/packs/<id>/apply/filled.md`).
 
 ## Outputs
 - Answers per application, each marked answered, needs you, or left for consent.

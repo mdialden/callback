@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from _fakehttp import FIX, fixture, make
+from conftest import free_port
 from callback import build
 from callback.sources import boards, catalog, dayforce, signals, universe
 
@@ -98,14 +99,17 @@ def test_dayforce_headless_pull(tmp_path):
     from callback.fill.cdp import Browser
     srv = ThreadingHTTPServer(("127.0.0.1", 0), _Portal)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    proc = fill.launch(9489, tmp_path / "p", headless=True)
-    b = Browser(9489)
+    port = free_port()
+    proc = fill.launch(port, tmp_path / "p", headless=True)
+    b = None
     try:
+        b = Browser(port)
         url = f"http://127.0.0.1:{srv.server_port}/en-US/examplehealth/CANDIDATEPORTAL"
         rows = dayforce.pull("examplehealth", "CANDIDATEPORTAL", "Example Health", browser=b, url=url, sleep=lambda s: None)
         assert [r["title"] for r in rows] == ["Marketing Coordinator", "Digital Marketing Specialist", "Events Assistant"]
     finally:
-        b.close()
+        if b:
+            b.close()
         if proc:
             proc.terminate()
         srv.shutdown()

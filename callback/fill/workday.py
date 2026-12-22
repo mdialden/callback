@@ -264,8 +264,9 @@ def fill_page(tab, item: dict, answers: dict, q: dict, sleep=time.sleep) -> dict
 
 
 def drive(tab, item: dict, answers: dict, rec, q: dict | None = None, store=None, live_pass=None, max_pages: int = 8,
-          sleep=time.sleep, memory=None) -> dict:
-    """Walk the Workday pages from wherever the tab is, up to Review. Never presses Submit."""
+          sleep=time.sleep, memory=None, filler=None) -> dict:
+    """Walk the Workday pages from wherever the tab is, up to Review. Never presses Submit.
+    filler: a page.Filler that fills and checks each page (`callback apply`); without it, the older plan and live pass."""
     from . import quirks
     q = q or quirks.for_url(item.get("apply_url") or item.get("url") or "", "workday")
     tab.next_re = NEXT_RE
@@ -287,9 +288,16 @@ def drive(tab, item: dict, answers: dict, rec, q: dict | None = None, store=None
         if step == "start":
             return _res("Needs you", ["Workday start page: choose how to apply yourself (Apply Manually is safest), then run "
                                       f"`fill next {item.get('id')}`"], notes, filled, pages, step)
-        r = fill_page(tab, item, answers, q, sleep)
-        filled += r["filled"]
-        if step == "my_experience":
+        if filler is not None:
+            if step == "my_experience":
+                x = fill_experience(tab, rec, sleep)
+                notes += [n for n in x["notes"] if n not in notes]
+            if filler.page()["missing"]:
+                return _res("Needs you", [], notes, filled, pages, step)
+        else:
+            r = fill_page(tab, item, answers, q, sleep)
+            filled += r["filled"]
+        if filler is None and step == "my_experience":
             x = fill_experience(tab, rec, sleep)
             notes += [n for n in x["notes"] if n not in notes]
             if x["done"]:
@@ -303,7 +311,7 @@ def drive(tab, item: dict, answers: dict, rec, q: dict | None = None, store=None
         from . import tabs
         rows = tabs.dump(tab)
         empty = [x for x in tabs.required_empty(rows) if x.get("kind") != "file"]
-        if empty:
+        if empty and filler is None:
             consent = [x for x in empty if guard.CONSENT_Q_RE.search(x.get("label") or "")]
             reasons = [f"{(x.get('label') or x.get('kind'))[:80]}: " + ("yours to tick" if x in consent else "still empty")
                        for x in empty]

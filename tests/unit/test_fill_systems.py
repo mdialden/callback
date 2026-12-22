@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from conftest import free_port
 from callback import build
 from callback.fill import jobbank, systems
 
@@ -118,16 +119,19 @@ def test_stage_one_direct_apply_at_a_time():
 def test_show_how_to_apply_in_a_browser(tmp_path):
     from callback import fill
     from callback.fill.cdp import Browser
-    proc = fill.launch(9487, tmp_path / "p", headless=True)
-    b = Browser(9487)
+    port = free_port()
+    proc = fill.launch(port, tmp_path / "p", headless=True)
+    b = None
     try:
+        b = Browser(port)
         tab = b.new_tab("about:blank")
         tab.goto((FIX / "howto.html").resolve().as_uri())
         jobbank._show_howto(tab, NOSLEEP)
         info = tab.eval(jobbank.HOWTO_JS)
         assert jobbank.parse_howto(info["text"], info["links"])["emails"] == ["hiring@example.org"]
     finally:
-        b.close()
+        if b:
+            b.close()
         if proc:
             proc.terminate()
 

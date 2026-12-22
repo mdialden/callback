@@ -5,6 +5,10 @@ What is not built or not proven yet. Remove a line when it is fixed.
 ## Not live-tested
 - One live end-to-end run so far (tests/E2E-REPORT.md): onboarding, Job Bank, CharityVillage, an employer list (Jobvite read; one 403 marked blocked), tailor, kits, dry runs.
 - One live form fill (tests/LIVE-FILL-REPORT.md): a Greenhouse hosted board, Just Submit. Ashby, Workday, Lever, Jobvite, iCIMS and Indeed are covered by fixtures and the porting notes only; `fill secret`, `fill nav` and `fill indeed-check` are not live-tested.
+- `callback apply` is proved on local copies of the main form systems only (`tests/apply_bench/`), never on a real employer's form. The copies are simplified: real pages have more scripts, slower lists and their own surprises. Fourteen roles, two made-up people, 157 fields; the expected answers were written first. First run: 123 right, 27 rightly blank, 4 wrongly blank, 3 wrong. After fixing the causes, on the same forms: 129, 27, 1 and 0. The second result is not a test on unseen forms.
+- Questions that ask the person to certify something, also "Do you hold an EPA 608 certification?", are left as the person's click, with the answer shown as a hint.
+- The visible browser was not watched in the bench: it ran headless, with the same code for filling. Windows and Linux were not run.
+- Signing in (`callback apply --sign-in`), Workday accounts and a real confirmation page are not live-tested. Confirmation wordings in other languages than English are not recognised: the person's word is used then.
 - Source adapters checked live: 8. Also read live on 2026-12-21 while building the starter list: Workday, Oracle, ADP, UKG, SmartRecruiters, JazzHR, BambooHR, Breezy, NEOGOV, Pinpoint, Lever, Ashby, Teamtailor, Recruitee, Workable, Personio, Paylocity.
 - Tested only through fakes: the weasyprint PDF route, openpyxl, the 1Password and Bitwarden CLIs, systemd, Task Scheduler.
 
@@ -35,11 +39,13 @@ What is not built or not proven yet. Remove a line when it is fixed.
 - Calendar booking.
 - Shadow DOM fields, and out-of-process iframes nested inside another out-of-process iframe (one level is handled).
 - The answer bank reads a phone "Country" code dropdown as an address question (it is usually preset; the dump shows its value).
+- `callback apply` opens each form in a window of its own: Chrome runs a tab hidden behind another at the lowest priority, and on a busy computer such a form took minutes.
+- An answer the AI in the session sends back without `from` counts as the person's own word. The playbook says so; the code cannot tell who typed it.
 - Self-ID wordings the answer bank does not recognise get the decline option from the live pass when the page has one; any other self-ID answer is set by the agent with `fill set`.
 - Indeed resume swap: only a check (`fill indeed-check`); swapping through the file input is by hand.
 - Account creation inside the tabs method relies on the existing engine step; creating the account is often the person's click (consent box).
 - Workday: school and field of study are typed only when they are plain text boxes; a search box (prompt) is left for the person. Languages, websites and skills sections are not filled from the record.
-- Live answers: the headless AI call is tested with a fake command only; which CLIs and flags work is from their documentation (Claude Code `-p`, `codex exec`, `gemini -p`).
+- Live answers: proved with Claude Code (`claude -p`) on the local forms; `codex exec` and `gemini -p` are from their documentation only.
 
 ## Cleanups
 - `profile.parse_record` does not read "Equipment and systems" lines as tools; `build.py` works around it.

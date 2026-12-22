@@ -17,12 +17,14 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import sys
 import time
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
 from .. import paths
-from ..build import find_chrome
+from ..build import Tied, find_chrome
 from . import forms  # noqa: F401
 from .cdp import Browser, CDPError  # noqa: F401
 from .progress import Progress
@@ -30,30 +32,79 @@ from .progress import Progress
 ORDER = {"Just Submit": 0, "Needs you": 1, "Blocked": 2, "Waiting": 3}
 
 
-def launch(port: int = 9333, profile_dir: Path | None = None, headless: bool = False) -> subprocess.Popen | None:
-    """Start Chrome with the dedicated profile, or reuse one already listening on the port."""
+def profile_port(profile_dir: Path | None = None) -> int | None:
+    """The debugging port of the browser running on Callback's own profile, or None. Chrome writes the port and a private address
+    into its profile folder; both must match, so another program's browser on the same port is never mistaken for ours."""
+    prof = Path(profile_dir or paths.me("browser-profile"))
+    try:
+        port, address = (prof / "DevToolsActivePort").read_text(encoding="utf-8").split()[:2]
+        with urllib.request.urlopen(f"http://127.0.0.1:{int(port)}/json/version", timeout=15) as r:
+            return int(port) if json.load(r).get("webSocketDebuggerUrl", "").endswith(address) else None
+    except (OSError, ValueError):
+        return None
+
+
+def _start(prof: Path, port: int, headless: bool, url: str = "") -> subprocess.Popen:
+    chrome = find_chrome()
+    if not chrome:
+        raise RuntimeError("No Chrome, Chromium or Edge found. Install one, or use the apply sheets instead (no browser needed).")
+    prof.mkdir(parents=True, exist_ok=True)
+    (prof / "DevToolsActivePort").unlink(missing_ok=True)
+    args = [chrome, f"--remote-debugging-port={port}", f"--user-data-dir={prof}", "--no-first-run",
+            "--no-default-browser-check", "--remote-allow-origins=http://127.0.0.1", "--disable-backgrounding-occluded-windows"]
+    if headless:
+        args.append("--headless=new")
+    if sys.platform.startswith("linux") and hasattr(os, "geteuid") and os.geteuid() == 0:
+        args.append("--no-sandbox")
+    args.append(url or "about:blank")
+    if headless:
+        return Tied(args)
+    # On its own, so that stopping Callback (or closing the terminal) leaves the person's filled forms open.
+    own = {"creationflags": 0x00000208} if os.name == "nt" else {"start_new_session": True}
+    return subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **own)
+
+
+def open_browser(port: int | None = None, headless: bool = False, profile_dir: Path | None = None, wait: float = 150) -> tuple[int, subprocess.Popen | None]:
+    """(port, process or None) of a running browser. With a port, or CALLBACK_CDP_PORT: the browser the person opened there.
+    Otherwise Callback's own profile: the one already running, or a new one on a port that Chrome picks."""
+    given = port or int(os.environ.get("CALLBACK_CDP_PORT") or 0)
+    if given:
+        return given, launch(given, profile_dir, headless)
+    prof = Path(profile_dir or paths.me("browser-profile"))
+    now = profile_port(prof)
+    if now:
+        return now, None
+    proc = _start(prof, 0, headless)
+    end = time.monotonic() + wait
+    while time.monotonic() < end:
+        now = profile_port(prof)
+        if now:
+            return now, proc
+        if proc.poll() is not None and proc.returncode:
+            break
+        time.sleep(0.25)
+    if proc.poll() is None:
+        proc.terminate()  # it never opened its port, so no form is in it
+    raise RuntimeError("the browser did not start. Is another window open on Callback's browser profile? Close it and try again")
+
+
+def launch(port: int, profile_dir: Path | None = None, headless: bool = False) -> subprocess.Popen | None:
+    """Start Chrome with the dedicated profile on this port, or reuse the one already listening there (None)."""
     try:
         Browser(port).close()
         return None
     except Exception:  # noqa: BLE001
         pass
-    chrome = find_chrome()
-    if not chrome:
-        raise RuntimeError("No Chrome, Chromium or Edge found. Install one, or use the apply sheets instead (no browser needed).")
-    prof = profile_dir or paths.me("browser-profile")
-    prof.mkdir(parents=True, exist_ok=True)
-    args = [chrome, f"--remote-debugging-port={port}", f"--user-data-dir={prof}", "--no-first-run",
-            "--no-default-browser-check", "--remote-allow-origins=http://127.0.0.1"]
-    if headless:
-        args.append("--headless=new")
-    proc = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    for _ in range(60):
+    proc = _start(Path(profile_dir or paths.me("browser-profile")), port, headless)
+    end = time.monotonic() + 150  # a busy or old computer needs more than a few seconds
+    while time.monotonic() < end and not (proc.poll() is not None and proc.returncode):
         try:
             Browser(port).close()
             return proc
         except Exception:  # noqa: BLE001
             time.sleep(0.25)
-    proc.terminate()
+    if proc.poll() is None:
+        proc.terminate()
     raise RuntimeError("the browser did not open its debugging port")
 
 
@@ -70,10 +121,6 @@ def fill_one(browser, item: dict, answers: dict, log_path: Path | None = None, p
     return _f(browser, item, answers, log_path, progress, max_steps, store, reuse_tab)
 
 
-def _port(port: int | None) -> int:
-    return port or int(os.environ.get("CALLBACK_CDP_PORT", "9333"))
-
-
 def run_fill(answers: dict, items: list[dict], port: int | None = None, headless: bool = False,
              log_path: Path | None = None, progress: Progress | None = None, pause: float = 1.0, store=None,
              max_tabs: int | None = None, retries: int = 2, browser=None) -> list[dict]:
@@ -82,8 +129,7 @@ def run_fill(answers: dict, items: list[dict], port: int | None = None, headless
     A crashed or closed tab is retried up to `retries` times (recover.py)."""
     from . import recover
     if browser is None:
-        port = _port(port)
-        launch(port, headless=headless)
+        port, _ = open_browser(port, headless)
     b = browser or Browser(port)
     progress = progress or Progress()
     cap = recover.max_tabs(max_tabs)
@@ -114,8 +160,7 @@ def run_fill(answers: dict, items: list[dict], port: int | None = None, headless
 def refill(answers: dict, items_by_id: dict[str, dict], port: int | None = None, headless: bool = False,
            progress: Progress | None = None, ids: list[str] | None = None, store=None) -> list[dict]:
     """Reopen and refill roles whose tab was closed or lost (from the progress log), or the ids given."""
-    port = _port(port)
-    launch(port, headless=headless)
+    port, _ = open_browser(port, headless)
     b = Browser(port)
     progress = progress or Progress()
     try:

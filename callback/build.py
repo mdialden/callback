@@ -83,6 +83,49 @@ def own_chromium() -> str | None:
     return None
 
 
+# A small helper that holds a headless browser: it closes the browser when its input ends, which happens however the program that
+# started it stops, also when that one is killed. It is the browser's parent, so it can never stop another program by mistake.
+KEEPER = """
+import os, signal, subprocess, sys, threading
+p = subprocess.Popen(sys.argv[1:], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, start_new_session=True)
+def end():
+    sys.stdin.buffer.read()
+    p.terminate()
+    try:
+        p.wait(5)
+    except subprocess.TimeoutExpired:
+        p.kill()
+threading.Thread(target=end, daemon=True).start()
+code = p.wait()
+if os.name != "nt":
+    try:
+        os.killpg(p.pid, signal.SIGKILL)  # a part of the browser can stay behind, busy, after the browser itself has ended
+    except OSError:
+        pass
+sys.exit(code)
+"""
+
+
+class Tied(subprocess.Popen):
+    """A headless browser that ends with this program. Nobody can see its forms, so there is nothing to keep open."""
+
+    def __init__(self, args, stderr=subprocess.DEVNULL):
+        own = {"creationflags": 0x00000208} if os.name == "nt" else {"start_new_session": True}  # Ctrl+C reaches us, not the helper
+        super().__init__([sys.executable, "-I", "-c", KEEPER, *args], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=stderr, **own)
+
+    def terminate(self) -> None:
+        try:
+            self.stdin.close()
+        except OSError:
+            pass
+        try:
+            self.wait(30)
+        except subprocess.TimeoutExpired:
+            pass
+
+    kill = terminate
+
+
 def has_weasyprint() -> bool:
     try:
         import weasyprint  # type: ignore  # noqa: F401
@@ -119,7 +162,7 @@ def _print_page(chrome: str, html_path: Path, pdf_path: Path, extra: list[str] |
                "--disable-extensions", "--disable-background-networking", f"--user-data-dir={prof}",
                "--use-mock-keychain",  # throwaway profile: never ask the Mac keychain, which can hang a headless print
                "--no-pdf-header-footer", f"--print-to-pdf={pdf_path}", *(extra or []), html_path.resolve().as_uri()]
-        proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        proc = Tied(cmd, stderr=subprocess.PIPE)
         deadline, last, stable = time.monotonic() + 60, -1, 0
         while time.monotonic() < deadline:
             if proc.poll() is not None:
@@ -130,13 +173,8 @@ def _print_page(chrome: str, html_path: Path, pdf_path: Path, extra: list[str] |
             if stable >= 3:  # some Chrome builds keep running after writing the PDF
                 break
             time.sleep(0.25)
-        if proc.poll() is None:
-            proc.terminate()
-            try:
-                proc.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                proc.kill()
-        return (proc.stderr.read() if proc.stderr else "") or ""
+        proc.terminate()
+        return proc.stderr.read().decode("utf-8", "replace")
 
 
 def html_to_pdf(html_path: Path, pdf_path: Path, engine: str | None = None) -> tuple[bool, str]:

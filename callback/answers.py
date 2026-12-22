@@ -36,8 +36,8 @@ Rules (each one fixed a real failure on a live form):
 """
 from __future__ import annotations
 
-import difflib
 import re
+from datetime import date
 from typing import Any, Callable
 
 from .sources.base import norm_country
@@ -83,7 +83,9 @@ TRAPS = [
 
 
 def norm(label: str | None) -> str:
-    s = (label or "").replace("’", "'").replace(" ", " ")
+    s = (label or "").replace("’", "'").replace("\u00a0", " ")
+    if re.fullmatch(r"([A-Z][a-z]+){2,}", s.strip()):
+        s = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", s)  # "DisabilityStatus"
     s = re.sub(r"\(\s*required\s*\)|\*|\brequired\b\s*$", " ", s, flags=re.I)
     return re.sub(r"\s+", " ", s).strip().lower().strip(" :")
 
@@ -116,10 +118,10 @@ def countries_in(text: str) -> tuple[set[str], bool]:
     return found, has(EITHER_RE, text)
 
 
-IGNORE_RE = (r"^(search|leave this field blank|captcha|color|colour|opacity|font size|font family|text edge style|"
+IGNORE_RE = (r"\bleave (this|it)( field| box)? (blank|empty)\b|\bdo not (fill|complete) (this|in this)\b|^(search|captcha|color|colour|opacity|font size|font family|text edge style|"
              r"background( color)?|window( color)?|transparency|text color)$")
 BOT_RE = (r"not an? (automated|bot|robot)|i'?m not a robot|real (human|person)|human being|"
-          r"answer that follows these instructions|select the (answer|option) that|prove you are human")
+          r"answer that follows these instructions|select the (answer|option) that (?!best|most)|prove you are human")
 EEO_RE = (r"\b(gender|sex|race|racial|ethnicity|ethnic|hispanic|latin[oax]|veteran|disabilit(y|ies)|disabled|sexual orientation|"
           r"transgender|lgbtq?\+?|2slgbtqi\+?|indigenous|aboriginal|first nations|torres strait|visible minority|racialized|"
           r"self[- ]identif\w*|voluntary self|demographic|pronouns?)\b")
@@ -139,15 +141,16 @@ CONSENT_RE = (r"\b(i agree|agree|consent|acknowledg\w*|certif(y|ies)|attest|i co
               r"e-?signature|signature|sign(ed)? (here|below)|electronic(ally)? sign)\b")
 OPTIN_RE = (r"\b(newsletter|marketing (communications?|emails?|messages)|marketing|talent (community|network|pool)|job alerts?|"
             r"future (job )?opportunities|text messages?|sms|whatsapp|promotional|updates? (about|on)|"
-            r"keep (me|my) (in mind|information|details|on file)|contact me about other|retain my (data|information|personal))\b")
+            r"keep (me|my) (in mind|information|details|on file)|contact me about other|(e-?mail|notify|inform|alert|tell|update|contact) me (about|of|on|when|with)|"
+            r"keep me (informed|posted|updated)|send me (e-?mails?|news|updates?|alerts?|messages?|information)|future (jobs?|job openings?|roles?|openings?|positions?|vacancies)|retain my (data|information|personal))\b")
 CONDITION_RE = (r"\$\s?\d|\bpay range\b|\bsalary range\b|\bcompensation (range|for this)\b|\bdays a week\b|\bin[- ]office\b|"
                 r"\bon-?site\b|\bhybrid\b|\breloca\w*|\bposted (salary|pay|range)\b|\bwilling to accept\b|"
                 r"\bwithin the (posted|stated)\b|\bis this (acceptable|ok|okay)\b|\bare you (comfortable|ok|okay)\b|\bwork for you\b")
 SALARY_RE = r"\b(salary|salaries|compensation|comp|pay|wages?|remuneration|rate of pay|hourly rate|base pay|ote)\b"
 SALARY_CTX = r"\b(expect\w*|desir\w*|requir\w*|range|target|looking for|seeking|minimum|what|your|anticipat\w*)\b"
 SALARY_BARE = r"^(desired |expected |target |minimum )?(salary|compensation|pay|hourly rate|wage)( expectations?| requirements?| range| \(.*\))?\??$"
-SALARY_NOT = (r"\b(willing to accept|within the (posted|stated)|acknowledg\w*|understand|transparen\w*|agree|disclos\w*|policy|"
-              r"philosophy|benefits? package|history|current (salary|pay|compensation)|previous|last)\b|"
+SALARY_NOT = (r"(?!.*\bexpect)\b(current (salary|pay|compensation)|previous|last)\b|\b(willing to accept|within the (posted|stated)|acknowledg\w*|understand|transparen\w*|agree|disclos\w*|policy|"
+              r"philosophy|benefits? package|history)\b|"
               r"range for this (position|role)|(salary|pay|compensation)( range)? (for this (position|role) )?is\b|"
               r"are you (comfortable|ok|okay)|work for you|\$\s?\d")
 ESSAY_RE = (r"^(why|what|tell|describe|explain|share|please (describe|explain|share|tell|provide|list)|how (do|would|have|did) you|"
@@ -158,7 +161,8 @@ YESNO_START = r"^(are|can|could|do|does|did|have|has|will|would|is|were|was|if (
 IDENTITY = [
     (r"^(legal )?first name( \(legal\))?$|^given name(\(s\)|s)?$|^first$", "first_name"),  # Workday: Given Name(s)
     (r"^(legal )?last name( \(legal\))?$|^(family name(\(s\)|s)?|surname)$|^last$", "last_name"),
-    (r"^(preferred|nick) ?(first )?name$", "preferred_name"),
+    (r"^(what is your )?(preferred|nick) ?(first )?name( or nickname)?\??$", "preferred_name"),
+    (r"^(legal |preferred )?middle name( or initial)?$", "middle_name"),
     (r"^(full|legal|your)? ?name$|^full legal name$|^name \(first and last\)$", "full_name"),
     (r"^(your )?e-?mail( address)?$", "email"),
     (r"^(mobile |cell |primary |home )?(phone|telephone|mobile)( number)?$|^phone \(.*\)$", "phone"),
@@ -170,11 +174,11 @@ IDENTITY = [
     (r"^(postal|zip)( code)?$|^zip/postal code$|^postal ?code/zip$", "postal"),
     (r"^(city|town|city/town)$", "city"),
     (r"^county$", "county"),
-    (r"^(state|province|state/province|province/state|region)$", "region"),
+    (r"^(state|province|state/province|province/state|region|location \(state\)|state/region)$", "region"),
     (r"^country( of residence)?$", "country"),
 ]
 RESIDENCE_Q = (r"^(location|location \(city\)|current location|city, (state|province)|your location|current city|city of residence|"
-               r"where are you (currently )?(located|based)|where do you live|what (city|state|province|country) do you (currently )?"
+               r"where are you (currently )?(located|based)( for work)?|where do you live|what (city|state|province|country) do you (currently )?"
                r"(live|reside) in|which (city|state|province|country) (are you|do you)|where in the \w+ do you live)\??$")
 
 # schedule questions: key in answers.schedule -> pattern
@@ -228,6 +232,16 @@ def classify(label: str, kind: str = "text", options: list | None = None) -> tup
     if has(EEO_RE, t) and not has(SPONSOR_RE, t) and not has(AUTH_RE, t):
         return "eeo", {"topic": re.search(EEO_RE, t, re.I).group(1).lower()}
     located = has(LOCATED_RE, t)
+    if has(r"^if\b", t) and has(r"\b(you (selected|chose|answered|said|heard|were|are|have|currently)|yes|no|other|so|applicable)\b", t) \
+            and kind in ("text", "textarea", "input", "date", "number") and not has(SPONSOR_RE, t) and not has(AUTH_RE, t) and not has(r"referr|refer(r)?al", t):
+        return "conditional", {}
+    if has(r"\brelatives?\b|\brelated to (anyone|an employee|any)\b|\bfamily (members?|relations?h?i?p?s?)\b.*\b(work|employ)", t):
+        return "relatives", {}
+    if has(r"^(what|which|please|provide|enter|your|current|full|mailing|home|permanent)\b", t) and has(r"\baddress\b", t) and not has(r"e-?mail|relocat", t) \
+            and not has(r"\bline\b|\bstreet address\b|^(mailing|home) address$", t):
+        return "full_address", {}
+    if has(r"\b(zip|postal) ?code\b", t) and has(r"^(what|please|enter|your|current|home)\b", t):
+        return "postal", {}
     if has(r"\b(time ?zones?|(est|pst|cst|mst|eastern|pacific|central|mountain)( standard)? (time|hours))\b|\bbased in (est|pst|cst|mst)\b", t) \
             and not has(SPONSOR_RE, t):
         return "time_zone", {}
@@ -269,7 +283,8 @@ def classify(label: str, kind: str = "text", options: list | None = None) -> tup
         if has(CONSENT_RE, t) and not has(YESNO_START, t):
             return "consent", {}
     if has(r"\breloca\w*", t):
-        return "relocation", {"commute": has(r"commut", t)}
+        two = located or has(r"\b(local|live|reside|commut\w*|on-?site|in[- ]office|days?|hybrid|address|and ?/ ?or|assistance|package|expenses?|cover)\b", t)
+        return "relocation", {"commute": bool(two)}
     if has(r"\bcommut\w*|\bdays a week\b|\bin[- ]office\b|\bon-?site\b.*\b(able|willing|comfortable)|\b(able|willing|comfortable)\b.*\bon-?site\b", t):
         return "condition_ack", {}
     if has(RESIDENCE_Q, t) or (located and has(r"^(what|which|where)\b", t)):
@@ -284,16 +299,18 @@ def classify(label: str, kind: str = "text", options: list | None = None) -> tup
         return ("salary_hourly" if has(r"hourly|per hour|/hr", t) else "salary"), {}
     if has(r"\bnotice period\b|\bhow much notice\b|\bweeks'? notice\b", t):
         return "notice_period", {}
-    if has(r"start date|available to start|when can you start|earliest (possible )?start|date available|availability to start|"
+    if has(r"start date|available to start|when (can|could|would) you (be able to )?start|earliest you (can|could|would)( want to| be able to)? start|earliest (possible )?start|date available|availability to start|"
            r"how soon can you start|soonest you can start", t):
         return "start_date", {}
     if has(r"\btravel\b", t) and (has(YESNO_START, t) or has(r"\d+\s*%", t)):
         m = re.search(r"(\d{1,3})\s*%", t)
         return "travel", {"pct": float(m.group(1)) if m else None}
     for k, pat in SCHEDULE_Q:
-        if has(pat, t) and (has(YESNO_START, t) or kind in ("radio", "select", "checkbox", "ashby_buttons")) and has(r"\b(work|available|availability|shifts?|schedule)\b", t):
+        if has(pat, t) and (has(YESNO_START, t) or kind in ("radio", "select", "checkbox", "ashby_buttons")) and has(r"\b(work|available|availability|shifts?|schedule|willing|able)\b", t) and not has(r"\bexperience\b", t):
             return "schedule", {"item": k}
-    if has(r"\b(full[- ]time|part[- ]time)\b", t) and has(YESNO_START + r"|^(desired|preferred) (employment|job) type", t) and not has(r"\bcurrently\b", t):
+    if has(r"\b(full[- ]time|part[- ]time)\b", t) and (has(YESNO_START, t) and len(t.split()) <= 18 and has(
+            r"\b(looking|seeking|open to|interested in|available|want|willing|able to work|prefer)\b", t) or has(
+            r"^(desired|preferred) (employment|job) type", t)) and not has(r"\bcurrently\b|\bcontract\b|\bmonths?\b|\btemporary\b", t):
         return "employment_type", {"want": "full_time" if has(r"full[- ]time", t) else "part_time"}
     if has(r"\b(how many years|years of (\w+\s){0,4}experience|years experience|yrs of experience)\b", t):
         topic = re.sub(r"^(how many )?years( of)?( (total|overall|professional|relevant|work|related|hands-on|direct))*|experience|"
@@ -324,12 +341,13 @@ def classify(label: str, kind: str = "text", options: list | None = None) -> tup
         return "referral", {"bool": bool(has(YESNO_START, t) or options)}
     if has(r"how did you (hear|find|learn|come across|discover)|where did you (hear|find|learn|see|come across)|^source$|referral source|^how did you hear", t):
         return "hear_about", {}
+    if has(r"^are you (a |an )?(current(ly)?( an?)?|existing) ([\w&.'-]+ ){1,5}(employee|contractor|team member|associate)\b|^are you a current employee\b", t) \
+            and not has(r"\b(former|previous|past|current(ly)? employed)\b", t):
+        return "previously_employed", {"now": True}
     if has(r"(previously|ever|before) (been )?(employed|worked|work|interviewed|applied)|former (employee|contractor)|"
            r"worked (here|for us) before|have you (ever )?(worked|applied) (for|at|to|with)", t):
         return "previously_employed", {}
-    if has(r"\brelatives?\b|\brelated to (anyone|an employee)\b|\bfamily members?\b.*\b(work|employ)", t):
-        return "relatives", {}
-    if has(r"non-?compete|non-?solicit|restrictive (covenant|agreement)|confidentiality agreement|employment agreements?", t):
+    if has(r"non-?compet(e|ition)|non-?solicit|restrictive (covenant|agreement)|confidentiality agreement|employment agreements?", t):
         return "restrictive_agreement", {}
     if has(r"conflicts? of interest", t):
         return "conflict", {}
@@ -409,12 +427,15 @@ def pick_option(options: list | None, want: Any) -> str | None:
     opts = _opts(options)
     if not opts:
         return None
+    if isinstance(want, str) and want.strip().lower() in ("yes", "no"):
+        want = want.strip().lower() == "yes"  # a saved "no" is never "No preference"
+    if want is True or want is False:
+        word = "yes" if want else "no"
+        hits = [o for o in opts if re.search(YES_OPT if want else NO_OPT, o, re.I) and not re.match(r"no (preference|answer|opinion|response)\b", o, re.I)]
+        bare = [o for o in hits if re.sub(r"\W", "", o.lower()) in (word, word[0])]
+        return bare[0] if bare else hits[0] if len(hits) == 1 else None  # "Yes, with ..." and "Yes, but ...": not ours to choose
     if isinstance(want, dict) and want.get("re"):
         pats = want["re"] if isinstance(want["re"], list) else [want["re"]]
-    elif want is True:
-        pats = [YES_OPT]
-    elif want is False:
-        pats = [NO_OPT]
     elif want == "decline":
         pats = [DECLINE_OPT]
     else:
@@ -422,10 +443,10 @@ def pick_option(options: list | None, want: Any) -> str | None:
         for o in opts:
             if o.lower() == w:
                 return o
-        for o in opts:
-            if w and len(o) > 2 and (re.search(rf"\b{re.escape(w)}\b", o.lower()) or re.search(rf"\b{re.escape(o.lower())}\b", w)):
-                return o
-        return None
+        hits = [o for o in opts if w and len(o) > 2 and (re.search(rf"(?<!\w){re.escape(w)}(?!\w)", o.lower()) or re.search(rf"(?<!\w){re.escape(o.lower())}(?!\w)", w))]
+        if len(hits) > 1:  # "Asian" with "South Asian" and "East Asian" on offer is the person's call; "Asian (not Hispanic)" is not
+            hits = [o for o in hits if re.match(rf"{re.escape(w)}(?!\w)", o.lower())]
+        return hits[0] if len(hits) == 1 else None
     for p in pats:
         hits = [o for o in opts if re.search(p, o, re.I)]
         if hits:
@@ -566,10 +587,14 @@ def address_for(answers: dict, ctx: dict) -> dict | None:
     return alls[0] if len(alls) == 1 else None
 
 
-REGION_NAMES = {"BC": "british columbia", "ON": "ontario", "AB": "alberta", "QC": "quebec", "MB": "manitoba", "SK": "saskatchewan",
-                "NS": "nova scotia", "NB": "new brunswick", "NL": "newfoundland", "PE": "prince edward island",
-                "WA": "washington", "CA": "california", "NY": "new york", "TX": "texas", "CO": "colorado", "OR": "oregon",
-                "MI": "michigan", "IL": "illinois", "FL": "florida", "MA": "massachusetts", "NSW": "new south wales", "VIC": "victoria"}
+REGION_NAMES = dict(p.split("=") for p in (
+    "BC=british columbia|ON=ontario|AB=alberta|QC=quebec|MB=manitoba|SK=saskatchewan|NS=nova scotia|NB=new brunswick|NL=newfoundland and labrador|"
+    "PE=prince edward island|YT=yukon|NT=northwest territories|NU=nunavut|AL=alabama|AK=alaska|AZ=arizona|AR=arkansas|CA=california|CO=colorado|"
+    "CT=connecticut|DE=delaware|DC=district of columbia|FL=florida|GA=georgia|HI=hawaii|ID=idaho|IL=illinois|IN=indiana|IA=iowa|KS=kansas|KY=kentucky|"
+    "LA=louisiana|ME=maine|MD=maryland|MA=massachusetts|MI=michigan|MN=minnesota|MS=mississippi|MO=missouri|MT=montana|NE=nebraska|NV=nevada|"
+    "NH=new hampshire|NJ=new jersey|NM=new mexico|NY=new york|NC=north carolina|ND=north dakota|OH=ohio|OK=oklahoma|OR=oregon|PA=pennsylvania|"
+    "RI=rhode island|SC=south carolina|SD=south dakota|TN=tennessee|TX=texas|UT=utah|VT=vermont|VA=virginia|WA=washington|WV=west virginia|"
+    "WI=wisconsin|WY=wyoming|NSW=new south wales|VIC=victoria|QLD=queensland|TAS=tasmania|ACT=australian capital territory").split("|"))
 
 
 def _place_words(a: dict) -> list[str]:
@@ -628,17 +653,125 @@ def _current_job(answers: dict) -> dict | None:
     return None
 
 
-def _saved(answers: dict, label: str) -> Any:
-    """An answer the person gave to this exact question on an earlier form (new_questions)."""
-    t = norm(label)
-    best, score = None, 0.0
-    for q in _list(answers.get("new_questions")):
-        if not isinstance(q, dict) or not q.get("question") or q.get("answer") in (None, ""):
+# ---------------------------------------------------------------- questions answered once, reused
+
+FILL_WORDS = {"the", "a", "an", "please", "kindly", "of", "so"}
+ONE_SPELLING = [(r"\bu\.\s?s\.\s?(a\.?)?(?=\W|$)|\bunited states( of america)?\b|\busa\b", " us "), (r"\bu\.\s?k\.?(?=\W|$)|\bunited kingdom\b", " uk "),
+                (r"\blicence", "license"), (r"\bcan't\b|\bcannot\b", "can not"), (r"\bwon't\b", "will not"), (r"n't\b", " not"),
+                (r"\bi'm\b", "i am"), (r"\byou're\b", "you are"), (r"\be-mail\b", "email"), (r"\bré?sumé?\b", "resume"), (r"\bper cent\b|%", " percent ")]
+NOT_WORDS = {"not", "no", "never", "without", "unable", "except", "unless", "cannot", "neither", "nor", "other", "excluding", "prevent", "refuse", "decline"}
+OURS_RE = r"\b(our|we)\b|\bjoin(ing)? us\b|\b(for|with|at|by|to) us\b(?! (citizen|only))|\b(this|the) (company|employer|organi[sz]ation|firm|team|site|office|location|store|branch|plant|clinic)\b"
+ROLE_RE = r"\b(this|the) (role|position|job|opportunity|opening|vacancy|posting)\b"
+PLACE_RE = r"\b(this|the) (country|state|province|region|city|area)\b|" + JOB_RE
+DATED_RE = r"\b(current(ly)?|now|today|available|availability|start|notice|recent(ly)?|next|upcoming|by (jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*|this (week|month|year|summer|winter|spring|fall))\b"
+DATED_DAYS = 60
+MONTH_RE = r"(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*"
+
+
+def signature(question: str) -> list[str]:
+    """The question's words, one spelling each. Two questions are the same only when these match in order, so a "not", another
+    country, another number or another date always makes a different question."""
+    t = norm(question)
+    for pat, to in ONE_SPELLING:
+        t = re.sub(pat, to, t)
+    return [w for w in re.findall(r"[^\W_]+(?:[.,]\d+)?[+#]*", t) if w not in FILL_WORDS]
+
+
+def same_question(a: str, b: str) -> bool:
+    x = signature(a)
+    return bool(x) and x == signature(b)
+
+
+def traps(question: str) -> dict:
+    """What changes a question's meaning: how many negations, which countries, numbers and dates."""
+    sig = signature(question)
+    t = " ".join(sig)
+    return {"not": sum(w in NOT_WORDS for w in sig) % 2, "countries": frozenset(cc for cc, rx in COUNTRY_RE.items() if has(rx, t)) |
+            (frozenset(["US"]) if "us" in sig and has(r"\b(in|the) us\b|u\.s", norm(question)) else frozenset()),
+            "numbers": frozenset(re.findall(r"\d+(?:[.,]\d+)?", t)), "dates": frozenset(re.findall(rf"\b{MONTH_RE}\b", t))}
+
+
+def scope_of(question: str, key: str = "", company: str = "") -> str:
+    """How far one answer reaches: 'role', 'company', 'country' or 'any'."""
+    t = norm(question)
+    if has(ROLE_RE, t) or key in ("condition_ack", "referral"):
+        return "role"
+    first = next((w for w in re.findall(r"[a-z0-9]+", (company or "").lower()) if len(w) > 2 and w not in ("the", "inc", "ltd", "llc")), "")
+    if has(OURS_RE, t) or key in ("conflict", "previously_employed", "relatives", "residence", "located_in") or (
+            first and has(rf"\b{re.escape(first)}\b", t)):
+        return "company"
+    return "country" if has(PLACE_RE, t) or key in ("work_authorization", "requires_sponsorship", "auth_without_sponsorship", "salary") else "any"
+
+
+def _past(day: str, today: date) -> bool:
+    m = re.search(r"\b(20\d{2})-(\d{1,2})-(\d{1,2})\b", str(day))
+    try:
+        return bool(m) and date(*map(int, m.groups())) < today
+    except ValueError:
+        return False
+
+
+def saved_answer(answers: dict, label: str, ctx: dict | None = None, today: date | None = None) -> tuple[Any, str] | None:
+    """(answer, where it came from) when the person has answered this same question before and that answer still holds."""
+    ctx, today = ctx or {}, today or date.today()
+    for q in reversed(_list(answers.get("new_questions"))):
+        if not isinstance(q, dict) or not q.get("question") or q.get("answer") in (None, "") or not same_question(q["question"], label):
             continue
-        s = difflib.SequenceMatcher(None, t, norm(q["question"])).ratio()
-        if s > score:
-            best, score = q["answer"], s
-    return best if score >= 0.93 else None
+        scope = str(q.get("scope") or scope_of(q["question"]))
+        co = lambda v: re.sub(r"[^a-z0-9]", "", str(v or "").lower())  # noqa: E731
+        if scope == "role" and (not q.get("role") or str(q["role"]) != str(ctx.get("id") or "")):
+            continue
+        if scope == "company" and (not q.get("company") or co(q["company"]) != co(ctx.get("company"))):
+            continue
+        if scope == "country" and (not q.get("country") or norm_country(q["country"]) != norm_country(ctx.get("country"))):
+            continue
+        at = str(q.get("at") or "")
+        if has(DATED_RE, norm(label)) and at:
+            try:
+                if (today - date.fromisoformat(at[:10])).days > DATED_DAYS:
+                    continue  # "are you available now" two months ago says nothing about today
+            except ValueError:
+                pass
+        if _past(q["answer"], today) and has(r"\b(when|date|available|availability|start)\b", norm(label)):
+            continue
+        where = "your answer" + (f" on {at[:10]}" if at else " on an earlier form") + (f", {q['company']} form" if q.get("company") else "")
+        return q["answer"], where
+    return None
+
+
+def save_answers(path, items: list[dict], today: date | None = None) -> list[dict]:
+    """Add the person's own answers to me/answers.yaml, each with where and when it was given. `items`: {question, answer, key?,
+    company?, country?, role?, options?}. An answer to the same question in the same scope is replaced. Self-ID goes to self_id."""
+    from . import yamledit, yamlite
+    today = today or date.today()
+    data = yamlite.load_file(path) or {}
+    rows = [dict(q) for q in _list(data.get("new_questions")) if isinstance(q, dict) and q.get("question") and q.get("answer") not in (None, "")]
+    self_id, done = {}, []
+    for it in items:
+        q, v = str(it.get("question") or "").strip(), it.get("answer")
+        if not q or v in (None, ""):
+            continue
+        t = norm(q)
+        slot = next((k for w, k in EEO_KEYS if w in t), None) if classify(q, "select")[0] == "eeo" else None
+        if slot:
+            self_id[slot] = v
+            done.append({"question": q, "answer": v, "scope": "any"})
+            continue
+        scope = it.get("scope") or scope_of(q, it.get("key") or "", it.get("company") or "")
+        new = {"question": re.sub(r"\s+", " ", q), "answer": v, "scope": scope, "at": today.isoformat()}
+        for k in ("company", "country", "role"):
+            if it.get(k):
+                new[k] = str(it[k])
+        rows = [r for r in rows if not (same_question(r["question"], q) and str(r.get("scope") or "any") == scope and all(
+            str(r.get(k) or "") == str(new.get(k) or "") for k in {"role": ("role",), "company": ("company",), "country": ("country",)}.get(scope, ())))]
+        rows.append(new)
+        done.append(new)
+    changes: dict = {("self_id", k): v for k, v in self_id.items()}
+    if len(done) > len(self_id):
+        changes[("new_questions",)] = rows
+    if changes:
+        yamledit.update(path, changes)
+    return done
 
 
 def _pack_question(pack: dict | None, answers: dict, t: str) -> tuple[str, Any] | None:
@@ -743,13 +876,22 @@ def answer(label: str, answers: dict, ctx: dict | None = None, kind: str = "text
             return done(False, "opt-ins are always no")
         res.update(status="never_tick", why="opt-ins stay unticked")
         return res
+    hit = saved_answer(answers, label, ctx) if key != "eeo" else None
+    if hit is not None:
+        v, where = hit
+        if options and isinstance(v, list):
+            picks = [o for o in (pick_option(options, x) for x in v) if o]
+            if len(picks) == len(v):
+                res.update(status="answered", value=picks, why=where)
+                return res
+            return ask("not every choice you gave before is offered here")
+        y = {"yes": True, "no": False, "true": True, "false": False}.get(str(v).strip().lower())
+        return done(y if (y is not None and is_choice) else v, where)
     if key == "condition_ack":
         return ask("accepting a job condition (pay, office days, travel, relocation) is yours")
-
-    saved = _saved(answers, label)
-    if saved is not None and key not in ("eeo",):
-        y = yes(saved)
-        return done(y if (y is not None and is_choice) else saved, "your answer to this question on an earlier form")
+    if key == "conditional":
+        res.update(status="skip", why="only if the question before it applies to you")
+        return res
 
     pq = _pack_question(pack, answers, t)
     if pq and pq[1] not in (None, "") and key in ("unknown", "credential", "tool_yes_no", "physical", "essay", "years_specific"):
@@ -839,7 +981,7 @@ def answer(label: str, answers: dict, ctx: dict | None = None, kind: str = "text
         if key == "residence":
             part = meta.get("part")
             if part == "country":
-                return done(home.get("country"), "your home address")
+                return _country(home.get("country"), options, done, ask, "your home address")
             if part == "region":
                 return done(home.get("region"), "your home address")
             return done(", ".join(x for x in (home.get("city"), home.get("region")) if x), "your home address")
@@ -993,12 +1135,25 @@ def answer(label: str, answers: dict, ctx: dict | None = None, kind: str = "text
         comp = re.sub(r"\b(inc|ltd|llc|corp|co|the)\b\.?", "", (ctx.get("company") or "").lower()).strip()
         if not comp:
             return ask("employer unknown")
+        if not past.strip():
+            return ask("work history not in your bank")
+        if not options and not has(YESNO_START, t):
+            return ask("asks for details of earlier work here: yours")
         first = comp.split()[0] if comp.split() else ""
         if first and len(first) > 2 and re.search(rf"\b{re.escape(first)}\b", past):
             return ask("you named this employer before: yours to answer")
         if has(r"\b(applied|interviewed)\b", t) and not checks.get("worked_for_or_applied_before"):
             return ask("earlier applications are not in your bank")
         return done(False, "this employer is not in your history")
+    if key == "full_address":
+        addr = address_for(answers, ctx)
+        if not addr:
+            return ask("several addresses could fit this role: pick one" if len(addresses(answers)) > 1 else "no address on file")
+        line = " ".join(str(addr[k]) for k in ("unit", "street") if addr.get(k))
+        if not line or not addr.get("city"):
+            return ask("your address on file is not complete")
+        return done(", ".join(x for x in (line, addr.get("city"), " ".join(str(addr[k]) for k in ("region", "postal") if addr.get(k)),
+                                          COUNTRY_NAME.get(norm_country(addr.get("country")) or "", addr.get("country"))) if x), "your address on file")
     if key == "relatives":
         return yn(checks.get("relatives_at_employers"), "from your answer", "yours to answer")
     if key == "restrictive_agreement":
@@ -1113,7 +1268,8 @@ def answer(label: str, answers: dict, ctx: dict | None = None, kind: str = "text
     simple = {"first_name": lambda: ident.get("first_name") or (ident.get("legal_name") or "").split(" ")[0],
               "last_name": lambda: ident.get("last_name") or " ".join((ident.get("legal_name") or "").split(" ")[1:]),
               "full_name": lambda: ident.get("legal_name"),
-              "preferred_name": lambda: ident.get("preferred_name") or ident.get("legal_name"),
+              "preferred_name": lambda: ident.get("preferred_name") or ident.get("first_name") or (ident.get("legal_name") or "").split(" ")[0],
+              "middle_name": lambda: ident.get("middle_name"),
               "email": lambda: ident.get("email"), "phone": lambda: ident.get("phone"), "pronouns": lambda: ident.get("pronouns"),
               "linkedin": lambda: (ident.get("links") or {}).get("linkedin"), "github": lambda: (ident.get("links") or {}).get("github"),
               "website": lambda: (ident.get("links") or {}).get("portfolio")}
@@ -1128,11 +1284,29 @@ def answer(label: str, answers: dict, ctx: dict | None = None, kind: str = "text
         if key == "unit" and not v:
             res.update(status="skip", why="no unit")
             return res
+        if key == "country" and v:
+            return _country(v, options, done, ask, f"address for this role ({addr.get('label') or 'on file'})")
         if key == "region" and options and v:
             o = pick_option(options, v) or pick_option(options, REGION_NAMES.get(str(v).upper(), v))
             return done(o, "from the address for this role") if o else ask("no option matches your region")
         return done(v, f"address for this role ({addr.get('label') or 'on file'})") if v else ask(f"address {key} not on file")
     return res
+
+
+COUNTRY_NAME = {"US": "United States", "CA": "Canada", "GB": "United Kingdom", "AU": "Australia", "NZ": "New Zealand", "IE": "Ireland"}
+
+
+def _country(v, options, done, ask, why: str):
+    """A country as the form writes it: 'US' on file, 'United States of America' or 'USA' on the list."""
+    cc = norm_country(v)
+    name = COUNTRY_NAME.get(cc or "", str(v or ""))
+    if not v:
+        return ask("no country on file")
+    if not options:
+        return done(name, why)
+    names = {str(v).lower(), name.lower(), str(cc or "").lower()} | {"US": {"usa", "united states of america", "u.s.", "u.s.a."}, "GB": {"uk", "great britain"}}.get(cc or "", set())
+    hit = next((o for o in _opts(options) if re.sub(r"\s*\(.*?\)|\s*\+\d+$", "", o).strip().lower() in names), None)
+    return done(hit, why) if hit else ask(f"no option matches {name}")
 
 
 LANGS = set("english french spanish mandarin cantonese punjabi hindi korean japanese tagalog arabic german portuguese italian "
