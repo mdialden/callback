@@ -8,7 +8,7 @@ Get each chosen application to the point where the person only has to check it a
 - `answers.yaml`, tracker.
 
 ## Steps
-**Engine.** `python3 -m callback fill kit <id>` writes the apply sheet and route kit to `me/packs/<id>/apply/` (works at every level). `python3 -m callback fill run [ids]` (L4) opens and fills browser tabs and prints the Just Submit / Needs you / Blocked table; `fill route` says how each role goes by its form system (tabs, the apply sheet in your own browser, your regular Chrome, the Job Bank stager, by hand) and why; `fill run` follows it. `fill status`, `fill refill`, `fill done <id>` and `fill accounts` manage the session. It refuses to run on a timer. If Python cannot run here, do the steps below by hand; the result is the same files.
+**Engine.** `callback fill kit <id>` writes the apply sheet and route kit to `me/packs/<id>/apply/` (works at every level). `callback fill run [ids]` (L4) opens and fills browser tabs and prints the Just Submit / Needs you / Blocked table; `fill route` says how each role goes by its form system (tabs, the apply sheet in your own browser, your regular Chrome, the Job Bank stager, by hand) and why; `fill run` follows it. `fill status`, `fill refill`, `fill done <id>` and `fill accounts` manage the session. It refuses to run on a timer. If Callback cannot run here, do the steps below by hand; the result is the same files.
 
 1. **Check the posting is still open** before any work. Closed postings often redirect to the job board or show an error page; mark them `skipped: closed`.
 2. **Pick the route** from the posting:

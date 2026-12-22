@@ -7,7 +7,7 @@ A pace the person can keep, and clear costs.
 - Weekly target from onboarding, tracker, their setup.
 
 ## Steps
-**Engine.** `python3 -m callback pace` shows this week's target and progress at the person's guidance level. If Python cannot run here, do the steps below by hand; the result is the same files.
+**Engine.** `callback pace` shows this week's target and progress at the person's guidance level. If Callback cannot run here, do the steps below by hand; the result is the same files.
 
 1. List what their setup costs: AI plan, paid boards, optional tools, travel to interviews or walk-ins. Point out free alternatives.
 2. Set or confirm the weekly target they choose.

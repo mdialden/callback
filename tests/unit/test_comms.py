@@ -383,7 +383,9 @@ def test_plan_every_kind(me, tmp_path):
         assert p["kind"] == kind and "callback.schedule" in p["content"] and "evening" in p["content"]
     p = schedule.plan(7, 5, kind="systemd", home=tmp_path)
     assert "OnCalendar=*-*-* 07:05:00" in p["content"] and "CALLBACK_SCHEDULED=1" in p["content"]
-    assert "/ST" in schedule.plan(7, 5, kind="schtasks")["commands"][0]
+    task = schedule.plan(7, 5, kind="schtasks")
+    assert "/XML" in task["commands"][0] and "T07:05:00</StartBoundary>" in task["content"]
+    assert "<StartWhenAvailable>true" in task["content"]  # a missed run happens later
     with pytest.raises(ValueError):
         schedule.plan(25, 0, kind="cron")
 
@@ -402,7 +404,7 @@ def test_install_remove_launchd(me, tmp_path):
 def test_install_remove_cron_keeps_other_lines(me):
     r = Runner(crontab="0 1 * * * backup.sh\n")
     schedule.install(6, 45, kind="cron", runner=r)
-    assert "backup.sh" in r.crontab and "45 6 * * *" in r.crontab and "com.callback.daily" in r.crontab
+    assert "backup.sh" in r.crontab and "45 6-23 * * *" in r.crontab and "com.callback.daily" in r.crontab
     schedule.install(8, 0, kind="cron", runner=r)  # reinstall replaces, never duplicates
     assert r.crontab.count("com.callback.daily") == 1
     schedule.remove(kind="cron", runner=r)

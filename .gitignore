@@ -16,3 +16,5 @@ _fill/
 __pycache__/
 *.pyc
 .DS_Store
+# The private Python, browser and logs made by the installer
+.engine/

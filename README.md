@@ -13,35 +13,45 @@ Fork or link this repo to your AI, say "start", and it runs your whole job searc
 
 It works for trades, healthcare and care work, retail, hospitality, warehouse and logistics, education, public sector, nonprofit, creative, office and tech, first jobs, career changes and newcomers. You do not need a resume or any tech experience. It asks how much explanation you want and keeps to that level.
 
-## Quick start
+## Quick start: put it on your computer
 
-First, get your own private copy: on GitHub press **Use this template**, then **Create a new repository**, set it to **Private**. Your answers live in a `me/` folder that is never committed.
+You need a Mac, Windows or Linux computer. You do not need git, Python, an administrator password or any tech experience.
 
-**Claude Code, Codex, Gemini CLI, Antigravity, Cursor, Windsurf, Aider** (about 50 minutes to a first application)
+**Mac or Linux.** Open the Terminal app, paste this line and press Enter:
 
-1. `git clone <your copy> && cd callback`
-2. Start your tool in that folder and say "start" (`claude "start"`, `codex "start"`, `gemini "start"`, or the agent chat in Cursor, Windsurf or Antigravity).
-3. Answer the setup questions. It shows "Step N of 14" and the minutes left as you go, then runs your first search.
+```
+curl -fsSL https://raw.githubusercontent.com/mdialden/callback/main/install.sh | sh
+```
 
-**Claude.ai, ChatGPT or the Gemini app** (no install)
+**Windows.** Open PowerShell from the Start menu, paste this line and press Enter:
 
-1. Make a Project (Claude.ai, ChatGPT) or a Gem (Gemini) and add your copy of the repo, with the GitHub connector or as uploaded files.
-2. Paste the matching instructions: `adapters/claude-ai/PROJECT-INSTRUCTIONS.md`, `adapters/chatgpt/INSTRUCTIONS.md` or `adapters/gemini/GEM-INSTRUCTIONS.md`.
-3. Say "start". It keeps your files in the project, or in a Drive doc or Sheet you own.
+```
+irm https://raw.githubusercontent.com/mdialden/callback/main/install.ps1 | iex
+```
 
-**Any other chat, including a phone** (no account needed beyond the chat)
+This is what happens:
 
-1. Open `ONBOARDING.md` and paste all of it into a new chat.
-2. Say "start" and answer one block at a time.
-3. After each block, copy the state pack it prints into a note. To continue later, paste `ONBOARDING.md` and the pack.
+1. **It installs a real job scraper** in a folder called `callback` in your home folder, with its own private Python. It takes one to three minutes. Everything stays in that folder, except the `callback` command and one line in your terminal settings that helps your computer find it. `callback uninstall` takes all of it out again.
+2. **It asks three questions:** what work, where, and on-site, hybrid or remote.
+3. **It searches for real jobs** and shows you the best ones with links. This takes a few minutes.
+4. **It offers to search every morning by itself.** If you say yes, your computer does one run straight away to prove that it works.
 
-**From the terminal only**
+Then open the `callback` folder in an AI tool that can use files on your computer (Claude Code, Codex, Gemini CLI, Antigravity, Cursor) and type **start**. It asks about your work history, writes your resumes and prepares applications. You press Submit.
 
-1. `python3 -m callback init` makes `me/` and prints the 9 first-run steps.
-2. `python3 -m callback setup` shows where you are (step N of 9, minutes left, the exact next command).
-3. `python3 -m callback status` lists every open item with its next step; `python3 -m callback card` shows what works on this computer.
+**Already have this folder open in an AI tool?** Type **start**. It asks for one yes, then does all of the above for you.
 
-The first thing it shows in any tool is a capability card: what it can do there, every command, and which ones wait for your permission.
+Stuck? `callback next` always says the one thing to do now. `callback repair` tests every part and fixes what it can. If the terminal does not know `callback`, open a new window.
+
+Your answers stay in the `me/` folder on your computer. It is never uploaded or committed.
+
+## Lite mode: only a chat, or a phone
+
+Claude.ai, ChatGPT, the Gemini app or any other chat cannot run the scraper. They can still build your record, write resumes and look things up while you chat. Nothing searches by itself.
+
+- **Claude.ai, ChatGPT or Gemini app:** make a Project or a Gem, add this repo (GitHub connector or uploaded files), paste the matching instructions (`adapters/claude-ai/PROJECT-INSTRUCTIONS.md`, `adapters/chatgpt/INSTRUCTIONS.md` or `adapters/gemini/GEM-INSTRUCTIONS.md`), and say "start". If you make your own copy of the repo, make it **Private**.
+- **Any other chat:** paste all of `ONBOARDING.md` into a new chat and say "start". After each block, copy the state pack it prints into a note, so you can continue later.
+
+`callback card` shows what it can do where you are, every command, and which ones wait for your permission.
 
 ## The loop
 
@@ -51,18 +61,17 @@ The first thing it shows in any tool is a capability card: what it can do there,
 4. **You submit.**
 5. **Track and follow up:** proof of every application, replies sorted, follow-ups on time, interview prep, offer comparison.
 
-Where it can write files, it saves after every step to `me/` (`record.md`, `answers.yaml`, `policy.yaml`, `search.yaml`, `facts.yaml`, the tracker, progress, and a pack per role). The engine reads exactly these files at the start of every command, so nothing drifts and nothing is lost. To see a full folder, try `CALLBACK_ME=examples/demo-persona-lab python3 -m callback status`.
+Where it can write files, it saves after every step to `me/` (`record.md`, `answers.yaml`, `policy.yaml`, `search.yaml`, `facts.yaml`, the tracker, progress, and a pack per role). The engine reads exactly these files at the start of every command, so nothing drifts and nothing is lost. To see a full folder, try `callback --me examples/demo-persona-lab status`.
 
-## The engine (when your AI can run code)
+## The engine
 
-`python3 -m callback <command>` (or `scripts/cb <command>`) does the mechanical work; the slash commands call it and fall
-back to the playbooks when code cannot run. Python 3.9+, standard library only. Every command has `--help`. Optional:
-`pip install pyyaml pytest`, `python-jobspy` (Indeed, LinkedIn, Glassdoor, Google), `weasyprint` or Chrome/Edge (PDFs),
-Chrome (tab filling), `pdftotext` or `pypdf` (PDF read-back), free keys for Adzuna, Jooble and USAJOBS.
+`callback <command>` does the mechanical work; the slash commands call it. The installer gives it a private Python with `python-jobspy` (Indeed, LinkedIn, Google, ZipRecruiter), Playwright, PyYAML and pypdf, in exact versions that are checked against checksums. It uses your Chrome or Edge, and adds a private Chromium only when you have neither. Every command has `--help`. Free keys for Adzuna, Jooble and USAJOBS widen the search.
 
 | Command | Does |
 |---|---|
-| `init`, `setup`, `card`, `doctor` | Make `me/` and walk the 9 first-run steps; the capability card and your permission levels; what works on this computer |
+| `next`, `essentials` | The one thing to do now, checked for real; the three questions a search needs |
+| `repair`, `uninstall` | Test every part and fix what can be fixed; take Callback off this computer and keep your files |
+| `card`, `doctor` | The capability card and your permission levels; what works on this computer |
 | `packs`, `sources` | List profession packs; list sources for your countries and the places to check by hand |
 | `search [--broaden]` | 20 employer job systems, 20 named boards and any careers, agency or union page; title families widened step by step (polite, cached, blocked sites never retried) |
 | `employers build\|pull\|check` | Your own employer list: find each employer's job system, read its openings, flag dead boards |
@@ -72,11 +81,11 @@ Chrome (tab filling), `pdftotext` or `pypdf` (PDF read-back), free keys for Adzu
 | `fill` | Apply sheet and route kit (online, email, phone, walk-in, paper, agency); or filled browser tabs (L4). Never presses Submit or ticks consent boxes; stops at bot checks |
 | `status`, `track`, `dashboard`, `digest` | Every open item with its exact next step; the tracker (CSV, SQLite, Excel; sync to Sheets, Notion, Airtable) with proof-based verification; `me/dashboard.html` |
 | `inbox`, `replies` | Job email read-only (IMAP, Gmail API or .eml): confirmations become proof, replies sorted with next steps, login codes, reply drafts |
-| `notify`, `schedule`, `daily` | Alerts to your own phone or email; daily timers (launchd, systemd, cron, Task Scheduler) with a kill switch |
+| `notify`, `schedule`, `daily` | Alerts to your own phone or email; a daily timer (launchd, systemd, cron, Task Scheduler) that catches up after sleep, keeps a list of its runs and has a stop switch |
 | `outreach` | Drafts by default; sends only what you approved, capped, spaced, weekday hours |
 | `interview`, `offer`, `network`, `pace`, `measure` | Interview pack, offer comparison and counter draft, referral asks, weekly pace, reply rates |
 
-Full list: `COMMANDS.md`. Tests: `python3 -m pytest -q tests/unit` and `python3 tests/check.py`.
+Full list: `COMMANDS.md`. For contributors: `uv run --with pytest --with pyyaml python tests/check.py` runs every check and the unit tests.
 
 ## Permissions
 
@@ -101,8 +110,10 @@ Click Submit or Send for you, accept legal terms for you, solve CAPTCHAs, invent
 |---|---|
 | CLAUDE.md, AGENTS.md, GEMINI.md | The bootstrap each tool reads when the repo is opened (generated) |
 | ONBOARDING.md | The single-file prompt for chats (generated: CORE.md + blocks/) |
-| me/ | Your own files, made on first run by `scripts/init_me.py`; gitignored |
-| .claude/ | Claude Code commands and skills (generated) |
+| me/ | Your own files, made by the installer; gitignored |
+| install.sh, install.ps1 | The installers for Mac and Linux, and Windows |
+| .engine/ | The private Python, scraper and logs, made by the installer; gitignored |
+| .claude/ | Claude Code commands, skills and one start hook (generated) |
 | CORE.md | The slim core: how to talk, pinned rules, state pack, router |
 | blocks/ | One script per onboarding block, asked word for word |
 | RULES.md | The rails |
@@ -111,9 +122,9 @@ Click Submit or Send for you, accept legal terms for you, solve CAPTCHAs, invent
 | templates/ | Record, answer bank, policy, search, facts, resume, cover letter, tracker |
 | packs/ | Profession and country packs (data, easy to add to) |
 | adapters/ | Setup for Claude Code, ChatGPT, Gemini, Claude.ai, plain chat and other agents |
-| examples/ | Three synthetic people, each a complete `me/` folder (point `CALLBACK_ME` at one to try the engine) |
-| callback/ | The engine (`python3 -m callback`) |
-| scripts/ | `cb`, `init_me.py`, `ats_check.py`, `build_adapters.py` |
+| examples/ | Three synthetic people, each a complete `me/` folder (try one: `callback --me examples/demo-persona-lab status`) |
+| callback/ | The engine |
+| scripts/ | `cb` (the same as `callback`, from this folder), the pinned package list, builders |
 | tests/ | Repo checks and unit tests |
 | notes/ | Known gaps |
 

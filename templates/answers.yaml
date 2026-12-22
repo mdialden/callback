@@ -216,7 +216,7 @@ how_heard:
   name_referrer:             # yes | no | ask each time
 
 field:                       # questions added by the profession pack go here too
-  pack:                      # profession pack id, or a list (python3 -m callback packs)
+  pack:                      # profession pack id, or a list (callback packs)
   years_total:
   lift_limit:
   standing_hours:

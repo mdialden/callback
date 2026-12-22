@@ -9,7 +9,7 @@ One verified record of the person's work, education, skills, licences and proof,
 - Postings they are aiming at (for the upgrade step).
 
 ## Steps
-**Engine.** No engine step: the record is written with the person. `python3 -m callback tailor` and `proof` read it; `python3 -m callback doctor` checks the setup. If Python cannot run here, do the steps below by hand; the result is the same files.
+**Engine.** No engine step: the record is written with the person. `callback tailor` and `proof` read it; `callback doctor` checks the setup. If Callback cannot run here, do the steps below by hand; the result is the same files.
 
 1. Ask what they have. If nothing written exists, take it out loud: one job at a time, "tell me what a normal day looked like there". Unpaid work, family business, volunteering, caring, school projects and side jobs all count; ask whether they want each one on the record.
 2. Draft `record.md` from the template. Mark every fact `unverified`.

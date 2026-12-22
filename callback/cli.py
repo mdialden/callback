@@ -1,6 +1,6 @@
 """Callback command line: one entry point the slash commands call.
 
-    python -m callback <command> [options]      (or scripts/cb <command>)
+    callback <command> [options]      (or scripts/cb <command>; scripts\\cb on Windows)
 
 Every command reads me/ fresh. Nothing here submits an application, ticks a consent box or sends a
 message to anyone but the person, except `outreach send` for items they approved, and only with --go.
@@ -21,8 +21,12 @@ from pathlib import Path
 from . import __version__, paths
 
 COMMANDS = {
+    "next": "The one thing to do now. Tests every setup step for real and gives the next action (--json for AI tools)",
+    "essentials": "The three questions a search needs: what work, where, on-site or remote",
+    "repair": "Test every part, fix what can be fixed, say the rest in plain words",
+    "uninstall": "Take Callback off this computer; your own folder me/ stays unless you say otherwise",
     "init": "Create your me/ folder from the templates (never overwrites)",
-    "setup": "Guided first run: which of the 9 setup steps are done, and the exact next one",
+    "setup": "The whole list of setup steps and the next one (the same as: next --all)",
     "doctor": "Check what works on this computer: Python, YAML, PDF maker, job boards, keys, password manager",
     "card": "What Callback can do on this computer, and the permission levels you gave",
     "status": "Every open item: what needs you, what is due, what is ready to send, setup left",
@@ -54,13 +58,14 @@ COMMANDS = {
 
 
 def out(text: str = "") -> None:
-    print(text)
+    from .ui import plain_commands
+    print(plain_commands(str(text)))
 
 
 def need_me() -> bool:
     if not paths.me("progress.md").is_file() and not paths.me("record.md").is_file():
         out("No me/ folder yet, so there is nothing to read.")
-        out("Fix: python3 -m callback init   (then python3 -m callback setup shows the 9 steps; or type /onboard in your AI tool)")
+        out("Fix: callback init   (then callback next says what to do; or type /onboard in your AI tool)")
         return False
     return True
 
@@ -92,31 +97,28 @@ def cmd_init(a) -> int:
     return r.returncode
 
 
-def _setup_state(prof=None):
-    from .ui import setup_state
-    from .tracker import open_tracker
-    rows = []
-    if prof is not None:
-        try:
-            rows = open_tracker(prof.answers.get("tracker")).rows()
-        except Exception:  # noqa: BLE001
-            rows = []
-    return setup_state(paths.me_dir(), prof, rows)
-
-
-def _onboarding_next(prof) -> str:
-    prog = getattr(prof, "progress", None) or {}
-    if str(prog.get("onboarding_finished", "")).lower() in ("yes", "true"):
-        return ""
-    return f"Block {prog.get('next_block', '0')} of the setup questions"
-
-
 def cmd_setup(a) -> int:
-    from .ui import setup_guide
-    prof = _profile() if paths.me("progress.md").is_file() else None
-    guidance = prof.guidance if prof else "some_help"
-    out(setup_guide(_setup_state(prof), guidance, _onboarding_next(prof) if prof else ""))
-    return 0
+    return cmd_next(argparse.Namespace(json=False, all=True, guide=False, later=None, now=None, level=None, hook=False))
+
+
+def cmd_next(a) -> int:
+    from . import steps
+    return steps.command(a, main, out)
+
+
+def cmd_essentials(a) -> int:
+    from . import essentials
+    return essentials.command(a, out)
+
+
+def cmd_repair(a) -> int:
+    from . import repair
+    return repair.command(a, out)
+
+
+def cmd_uninstall(a) -> int:
+    from . import uninstall
+    return uninstall.command(a, out)
 
 
 def cmd_card(a) -> int:
@@ -145,16 +147,17 @@ def cmd_doctor(a) -> int:
         import yaml  # noqa: F401
         y = "yes (PyYAML)"
     except ImportError:
-        y = "built-in reader (fine; pip install pyyaml for odd files)"
+        y = "built-in reader"
     eng = pdf_engine()
     rows = [
         ("Python", sys.version.split()[0], "ok" if sys.version_info >= (3, 9) else "needs 3.9 or newer"),
-        ("me/ folder", str(paths.me_dir()), "ok" if paths.me_dir().is_dir() else "run: python3 -m callback init"),
+        ("me/ folder", str(paths.me_dir()), "ok" if paths.me_dir().is_dir() else "run: callback init"),
         ("YAML", y, "ok"),
-        ("PDF maker", eng or "none", "ok" if eng else "pip install weasyprint, or install Chrome; else print the .html"),
-        ("Chrome or Edge (tab fill)", find_chrome() or "not found", "ok" if find_chrome() else "tab fill off; apply sheets still work"),
-        ("pdftotext (PDF read-back)", shutil.which("pdftotext") or "not found", "ok" if shutil.which("pdftotext") else "optional: install poppler or pip install pypdf"),
-        ("python-jobspy (Indeed, LinkedIn...)", "yes" if jobspy_boards.available() else "not installed", "optional: pip install python-jobspy"),
+        ("PDF maker", eng or "none", "ok" if eng else "callback repair, or install Google Chrome"),
+        ("Chrome or Edge (tab fill)", find_chrome() or "not found", "ok" if find_chrome() else "callback repair, or install Google Chrome"),
+        ("pdftotext (PDF read-back)", shutil.which("pdftotext") or "not found", "ok" if shutil.which("pdftotext") else "ok, Callback has its own reader" if _has("pypdf") else "callback repair"),
+        ("Main job scraper (Indeed, LinkedIn...)", "yes" if jobspy_boards.available() else "NOT INSTALLED",
+         "ok" if jobspy_boards.available() else "NEEDED: callback repair"),
     ]
     for label, envs in KEY_ENVS:
         have = all(os.environ.get(e) for e in envs)
@@ -170,12 +173,19 @@ def cmd_doctor(a) -> int:
     ]
     from .ui import table
     out(table(["Check", "Found", "Next"], rows))
-    bad = [r for r in rows if r[2] != "ok"]
+    bad = [r for r in rows if not r[2].startswith("ok")]
     out(f"\n{len(rows) - len(bad)} of {len(rows)} ok." + (" Items marked optional can wait." if bad else ""))
+    if not jobspy_boards.available():
+        out("The main job scraper is missing, so a search would miss most jobs. Fix it now: callback repair")
     if paths.me_dir().is_dir():
         paths.me("doctor.json").write_text(json.dumps({"at": datetime.now().isoformat(timespec="seconds"),
                                                        "ok": [r[0] for r in rows if r[2] == "ok"]}, indent=1))
     return 0
+
+
+def _has(module: str) -> bool:
+    import importlib.util
+    return importlib.util.find_spec(module) is not None
 
 
 def _profile():
@@ -187,8 +197,11 @@ def _guided(prof) -> bool:
     return prof.guidance == "step_by_step"
 
 
-def _open_items(prof, rows: list[dict]) -> list[dict]:
+def _open_items(prof, rows: list[dict], setup: list | None = None) -> list[dict]:
     """Every open item for status and the dashboard."""
+    if setup is None:
+        from . import steps
+        setup = steps.open_items(steps.look())
     from .notify import due_follow_ups
     from .tools import NetworkTracker
     from . import outreach, ui
@@ -204,8 +217,7 @@ def _open_items(prof, rows: list[dict]) -> list[dict]:
         drafts = outreach.load()
     except Exception:  # noqa: BLE001
         drafts = []
-    return ui.open_items(rows, prof.answers, _setup_state(prof), drafts, net_due, due_follow_ups(rows, days=follow),
-                         paths.is_killed(), onboarding_next=_onboarding_next(prof))
+    return ui.open_items(rows, prof.answers, setup, drafts, net_due, due_follow_ups(rows, days=follow), paths.is_killed())
 
 
 def cmd_status(a) -> int:
@@ -216,9 +228,12 @@ def cmd_status(a) -> int:
     from . import ui
     prof = _profile()
     rows = open_tracker(prof.answers.get("tracker")).rows()
-    items = _open_items(prof, rows)
-    nxt = _onboarding_next(prof)
-    header = (f"Callback {__version__} · setup: {'done' if not nxt else 'at ' + nxt} · kill switch: {'ON' if paths.is_killed() else 'off'}"
+    from . import steps
+    look = steps.look()
+    items = _open_items(prof, rows, steps.open_items(look))
+    at = look["stage"]
+    where = "done" if not at else f"at step {steps.number(at)} of {len(steps.STAGES)}, {at.title}"
+    header = (f"Callback {__version__} · setup: {where} · kill switch: {'ON' if paths.is_killed() else 'off'}"
               f" · {len(rows)} role{'' if len(rows) == 1 else 's'} tracked")
     tr = open_tracker(prof.answers.get("tracker"))
     text = ui.status_report(items, dict(status_counts(rows)), header, a.level or prof.guidance)
@@ -775,7 +790,8 @@ def cmd_dashboard(a) -> int:
                         **dashboard.settings_from(prof.answers, prof.policy))
     out(f"Dashboard: {p}")
     if a.open:
-        subprocess.run(["open" if platform.system() == "Darwin" else "xdg-open", str(p)], capture_output=True)
+        import webbrowser
+        webbrowser.open(Path(p).resolve().as_uri())
     return 0
 
 
@@ -799,6 +815,7 @@ def cmd_daily(a) -> int:
         return 0
     if not need_me():
         return 1
+    failed = False
     steps = [("search", cmd_search), ("score", cmd_score)]
     ns = argparse.Namespace(max_requests=a.max_requests, terms=a.terms, only=None, quiet=a.scheduled, file=None,
                             no_track=False, show_dropped=False, broaden=False, tiers=None, min_kept=15, workers=8, minutes=a.minutes,
@@ -807,6 +824,7 @@ def cmd_daily(a) -> int:
         out(f"\n## {name}\n")
         if fn(ns) != 0:
             out(f"Stopped at {name}.")
+            failed = True
             break
     if a.packs:
         sel = latest("selected.json")
@@ -823,7 +841,7 @@ def cmd_daily(a) -> int:
         n = len(json.loads(sel.read_text())) if sel else 0
         notify.send("Callback: today's matches", f"{n} new matches. Open me/dashboard.html.", notify.channels_from(prof.answers),
                     quiet=(prof.answers.get("preferences") or {}).get("quiet_hours"))
-    return 0
+    return 1 if failed else 0
 
 
 def cmd_fill(a) -> int:
@@ -835,6 +853,14 @@ def cmd_fill(a) -> int:
         return 1
     from .fill.cli import main as fill_main
     return fill_main(a, out=out)
+
+
+def _note_inbox(source: str, n: int, why: str = "") -> None:
+    """What the last read of the inbox saw; `callback next` uses it to know that replies are really watched."""
+    p = paths.me("runs", "inbox-last.json")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps({"at": datetime.now().isoformat(timespec="seconds"), "source": source, "messages": n,
+                             "ok": not why, "why": why[:200]}), encoding="utf-8")
 
 
 def cmd_inbox(a) -> int:
@@ -850,8 +876,10 @@ def cmd_inbox(a) -> int:
                 inbox.from_gmail(a.days, query=a.query or "") if source == "gmail"
                 else inbox.from_eml_dir(Path(a.dir) if a.dir else paths.me("inbox")))
     except RuntimeError as e:
+        _note_inbox(source, 0, str(e))
         out(str(e))
         return 1
+    _note_inbox(source, len(msgs))
     if a.action == "codes":
         codes = inbox.recent_codes(msgs, a.minutes, a.sender or "")
         out(md_table(codes, [("Code", "code"), ("From", "from"), ("Subject", "subject"), ("Date", "date")]) if codes
@@ -934,20 +962,38 @@ def cmd_schedule(a) -> int:
         out("To install for real: python3 -m callback schedule install --yes (needs L5)")
         return 0
     if a.action == "install":
-        prof = _profile()
-        if not prof.permission("L5"):
-            out("Running on a timer is level L5 and is off (Block 8). Say yes to L5 first. "
-                "To see what it would do: python3 -m callback schedule install --dry-run")
+        l5 = (_profile().answers.get("permissions") or {}).get("L5")
+        if l5 is False or str(l5 or "").strip().lower() == "no":
+            out("You said no to timers (level L5 in me/answers.yaml). If you changed your mind, set it to yes first. "
+                "To see what it would do: callback schedule install --dry-run")
             return 1
         if not a.yes:
-            out("This installs a daily timer on this computer. To see it first: python3 -m callback schedule install --dry-run. "
-                "To install: python3 -m callback schedule install --yes")
+            out("This installs a daily timer on this computer. To see it first: callback schedule install --dry-run. "
+                "To install, once the person said yes: callback schedule install --yes")
             return 1
-        out(schedule.install(a.hour, a.minute, evening, outreach_at, kind=a.kind))
-        return 0
+        where = schedule.protected_folder()
+        if where:
+            out(f"Note: this folder is in {where}. A Mac may stop programs that run by themselves from opening it. "
+                "If the test run fails, move the folder into your home folder.")
+        kind = a.kind or schedule.detect_kind()
+        schedule.want_proof(kind)
+        said = schedule.install(a.hour, a.minute, evening, outreach_at, kind=a.kind)
+        out(said)
+        if not said.startswith("Installed"):
+            schedule.request_path().unlink(missing_ok=True)
+            return 1
+        if not l5:  # the yes given for this command is the yes to the daily search
+            from . import yamledit
+            yamledit.update(paths.me("answers.yaml"), {("permissions", "L5"): "yes"})
+        bad = schedule.ask_for_proof(kind)
+        out(f"The test run could not be started: {bad}" if bad else
+            "Now your computer does one run by itself, to prove that it works. It takes a few minutes. Check it with: callback next")
+        return 1 if bad else 0
     if a.action == "status":
         s = schedule.status(a.kind)
+        h = schedule.health(a.kind)
         out(f"{s['kind']}: installed {', '.join(s['installed']) or 'nothing'}; kill switch {'ON' if s['kill_switch'] else 'off'}; log {s['log']}")
+        out(f"Daily search: {h['state']}" + (f", {h['detail']}" if h["detail"] else ""))
         for line in s["last"]:
             out(line)
         return 0
@@ -1124,13 +1170,19 @@ def cmd_measure(a) -> int:
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="callback", description="Callback job search. Commands:\n" +
                                  "\n".join(f"  {k:<10} {v}" for k, v in COMMANDS.items()) +
-                                 "\n\nEach command has its own help: python3 -m callback <command> --help",
+                                 "\n\nEach command has its own help: callback <command> --help",
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--version", action="version", version=f"callback {__version__}")
     sub = ap.add_subparsers(dest="cmd")
     for name in COMMANDS:
         sub.add_parser(name, help=COMMANDS[name], description=COMMANDS[name])
     p = sub.choices
+    from . import essentials, repair, steps, uninstall
+    steps.add_arguments(p["next"])
+    essentials.add_arguments(p["essentials"])
+    repair.add_arguments(p["repair"])
+    uninstall.add_arguments(p["uninstall"])
+    ap.add_argument("--me", metavar="FOLDER", help="use another personal folder, such as examples/demo-persona-lab")
     for name in ("card", "status"):
         p[name].add_argument("--level", choices=["step_by_step", "some_help", "just_do_it"],
                              help="how much detail (default: your guidance_level)")
@@ -1170,7 +1222,7 @@ def build_parser() -> argparse.ArgumentParser:
     t.add_argument("--style", choices=["classic", "modern", "compact"])
     t.add_argument("--pages", type=int, help="most pages allowed (default from answers.yaml, else 1)")
     p["proof"].add_argument("--no-pdf", action="store_true")
-    p["ats"].add_argument("rest", nargs="*", help="file and options; see python3 scripts/ats_check.py --help")
+    p["ats"].add_argument("rest", nargs="*", help="file and options; see callback ats --help")
     q = p["answers"]
     q.add_argument("question")
     q.add_argument("--kind", default="text")
@@ -1261,6 +1313,13 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
+    if sys.stdout is not None and sys.stdout.isatty():
+        import logging
+        logging.disable(logging.CRITICAL)  # a person sees the table of sources, not the libraries' own error lines
+    if argv[:1] == ["--me"] and len(argv) > 1:  # callback --me <folder> <command>: the same on every system
+        import os
+        os.environ["CALLBACK_ME"] = argv[1]
+        argv = argv[2:]
     if argv[:1] == ["ats"] and not ({"-h", "--help"} & set(argv[1:2])):
         a = argparse.Namespace(cmd="ats", rest=argv[1:])  # pass every flag straight to the ATS checker
     else:

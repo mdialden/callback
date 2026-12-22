@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Repo checks for Callback (stdlib only). Run from anywhere: python3 tests/check.py
+"""Repo checks for Callback (stdlib only). Run from anywhere: uv run --with pytest --with pyyaml python tests/check.py
 
 1. Every playbook has the required sections.
 2. Every command in COMMANDS.md has an entry in every harness adapter.
@@ -15,6 +15,8 @@
    one per line, or the CALLBACK_DENYLIST env var (comma-separated).
 8. Engine wiring: playbooks name the CLI with a by-hand fallback, blocks and CORE.md save to every me/ file
    the engine reads, COMMANDS.md engine commands exist, every CLI command answers --help, templates pass ATS.
+9. What people read names the installed command: no "python3 ..." or "pip install" (Windows has neither), and the
+   start hook is one harmless line with no permission rules.
 """
 from __future__ import annotations
 
@@ -34,7 +36,7 @@ HASHED_TERMS = {  # sha256(normalized term)[:20] -> token count
     "e0aa81dd500c530a70b5": 1, "04e5843c4f1702c5057f": 1, "bf073c7eec9e8f0ae76a": 1,
     "ee9787e6568e270f688c": 1,
 }
-SKIP_DIRS = {".git", "data", "__pycache__", ".claude"}
+SKIP_DIRS = {".git", "data", "__pycache__", ".claude", ".engine", ".pytest_cache", "me"}
 SKIP_FILES = {"denylist.local.txt"}
 ALLOWED_EMAIL_DOMAINS = {"example.com", "example.org", "anthropic.com"}
 
@@ -225,7 +227,7 @@ def check_onboarding_v2() -> None:
     sys.path.insert(0, str(ROOT / "scripts"))
     import build_adapters  # noqa: E402
     if (ROOT / "ONBOARDING.md").read_text() != build_adapters.build_onboarding():
-        fail("ONBOARDING.md is stale: run python3 scripts/build_adapters.py")
+        fail("ONBOARDING.md is stale: run uv run python scripts/build_adapters.py")
     for rel in ["adapters/chatgpt/INSTRUCTIONS.md", "adapters/gemini/GEM-INSTRUCTIONS.md", "adapters/claude-ai/PROJECT-INSTRUCTIONS.md"]:
         if "Pinned rules" not in (ROOT / rel).read_text():
             fail(f"{rel}: does not carry the core pinned rules")
@@ -245,7 +247,7 @@ def check_file_first() -> None:
         fail(".gitignore: .claude/ must be committed (only settings.local.json ignored)")
     boot = {n: (ROOT / n).read_text() if (ROOT / n).is_file() else "" for n in ["CLAUDE.md", "AGENTS.md", "GEMINI.md"]}
     for n, t in boot.items():
-        for must in ["CORE.md", "scripts/init_me.py", "me/progress.md", "Read-only here", "Never commit"]:
+        for must in ["CORE.md", "callback next --json", "install.sh", "install.ps1", "Lite mode", "Only `callback next` decides", "Read-only here", "Never commit"]:
             if must not in t:
                 fail(f"{n}: bootstrap missing '{must}'")
     if len(set(boot.values())) != 1:
@@ -260,8 +262,8 @@ def check_file_first() -> None:
         if "me/answers.yaml" not in t or "Re-read" not in t:
             fail(f"{f.parent.name}: skill must re-read me/ files first")
     tl = (dst / "skills/callback-tailor/SKILL.md").read_text()
-    if "scripts/ats_check.py" not in tl or "claims.md" not in tl:
-        fail("callback-tailor: must write me/packs/<id>/ claims.md and run scripts/ats_check.py")
+    if "callback ats" not in tl or "claims.md" not in tl:
+        fail("callback-tailor: must write me/packs/<id>/ claims.md and run callback ats")
     with tempfile.TemporaryDirectory() as tmp:
         t = Path(tmp)
         shutil.copytree(ROOT / "scripts", t / "scripts")
@@ -299,12 +301,31 @@ def check_engine_wiring() -> None:
             fail(f"CORE.md: saving does not name {f}")
     cmds_md = (ROOT / "COMMANDS.md").read_text()
     for name in re.findall(r"`([a-z]+)[ `\[]", cmds_md.split("## Engine commands", 1)[-1].split("## Talking style")[0]):
-        if name not in cli.COMMANDS and name not in ("scripts", "python3"):
+        if name not in cli.COMMANDS and name != "callback":
             fail(f"COMMANDS.md: engine command '{name}' is not in callback/cli.py")
     for name in cli.COMMANDS:
         r = subprocess.run([sys.executable, "-m", "callback", name, "--help"], cwd=ROOT, capture_output=True, text=True)
         if r.returncode != 0:
             fail(f"python -m callback {name} --help failed: {r.stderr[-200:]}")
+
+
+OLD_COMMANDS = re.compile(r"(?<!uv run )python3? (-m callback|scripts/)|\bpip3? install\b")
+
+
+def check_one_command() -> None:
+    import json
+    docs = [ROOT / n for n in ["README.md", "CORE.md", "COMMANDS.md", "RULES.md", "CLAUDE.md", "ONBOARDING.md"]]
+    for d in ["blocks", "playbooks", "adapters", "examples", "templates", ".claude"]:
+        docs += list((ROOT / d).rglob("*.md"))
+    for p in docs:
+        rel = p.relative_to(ROOT).as_posix()
+        m = OLD_COMMANDS.search(p.read_text())
+        if m:
+            fail(f"{rel}: says '{m.group(0)}'; use the callback command, which works on every system")
+    for f in (ROOT / ".claude/settings.json", ROOT / "adapters/claude-code/.claude/settings.json"):
+        got = json.loads(f.read_text()) if f.is_file() else {}
+        if set(got) != {"hooks"} or "session-start.cmd" not in json.dumps(got):
+            fail(f"{f.relative_to(ROOT)}: must hold the start hook and nothing else (no permission rules)")
 
 
 def check_engine() -> int:
@@ -336,6 +357,7 @@ def main() -> int:
     check_onboarding_v2()
     check_file_first()
     check_engine_wiring()
+    check_one_command()
     n_files = check_personal_data()
     n_unit = check_engine()
     if failures:

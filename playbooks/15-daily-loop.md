@@ -7,7 +7,7 @@ One command that runs the day.
 - Everything set up in onboarding.
 
 ## Steps
-**Engine.** `python3 -m callback daily [--packs N]` runs search, score, optional packs, digest and dashboard. It never submits. If Python cannot run here, do the steps below by hand; the result is the same files.
+**Engine.** `callback daily [--packs N]` runs search, score, optional packs, digest and dashboard. It never submits. If Callback cannot run here, do the steps below by hand; the result is the same files.
 
 1. Load state (files or the state pack). Check the kill switch.
 2. Inbox sweep (L3): confirmations, replies, codes.

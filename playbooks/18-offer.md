@@ -7,7 +7,7 @@ Compare offers clearly against the person's own rules, and negotiate in their wo
 - Offer letters or details. Their pay rules and priorities from `answers.yaml`.
 
 ## Steps
-**Engine.** `python3 -m callback offer <file.yaml>` compares offers on total yearly value; `--counter <name> [--ask N]` drafts a counter from the person's target or a better written offer, never from invented market figures. If Python cannot run here, do the steps below by hand; the result is the same files.
+**Engine.** `callback offer <file.yaml>` compares offers on total yearly value; `--counter <name> [--ask N]` drafts a counter from the person's target or a better written offer, never from invented market figures. If Callback cannot run here, do the steps below by hand; the result is the same files.
 
 1. Lay out each offer: base pay, overtime and shift premiums, bonus, tips, equity, benefits, pension, paid time off, schedule, commute, remote days, union, probation, start date, deadline.
 2. Compare against their floor, target and must-haves.

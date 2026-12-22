@@ -226,7 +226,7 @@ def fill_one(browser, item: dict, answers: dict, log_path: Path | None = None, p
     route = routes.pick_route(item)
     if route != "online":
         res = {**base, "route": route, "verdict": "Needs you", "ats": "", "tab": None, "filled": 0, "fields": 0, "notes": [],
-               "reasons": [f"{route.replace('_', ' ')} application: make the kit with `python3 -m callback fill kit {item.get('id')}`"],
+               "reasons": [f"{route.replace('_', ' ')} application: make the kit with `callback fill kit {item.get('id')}`"],
                "quirk": ""}
         _record(res, log_path, progress)
         return res

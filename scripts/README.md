@@ -1,18 +1,14 @@
-# Scripts (optional speed-ups)
+# Scripts
 
-Everything works without scripts: the playbooks describe each step for the AI to do by hand. Scripts make the same steps faster and deterministic. Stdlib Python only unless noted.
+`install.sh` (Mac, Linux) and `install.ps1` (Windows) in the main folder set everything up. These files support them and the build.
 
-| Script | State | Does |
-|---|---|---|
-| build_adapters.py | done | Builds every harness adapter from COMMANDS.md |
-| build_starter.py | done | Builds and rechecks the starter list of employer boards in packs/employers/ (needs python-jobspy to collect) |
-| build_places.py | done | Rebuilds the town positions in packs/places/ from Wikidata (public domain) |
-| ats_check.py | partial (P3) | ATS check, playbook 04: structure score on HTML works now; PDF parse test needs pdftotext; keyword coverage report |
-| sources/ | P3 | Public ATS APIs, boards, government banks, ATS detection, polite HTTP (1 request/second per host, blocked = not retried) |
-| score.py, select.py | P3 | Scoring and selection from policy.yaml |
-| answers.py | P3 | Deterministic answer bank with the negation table and tests |
-| claims.py | P3 | Claims check driven by facts.yaml |
-| ledger/ | P3 | Tracker adapters (CSV, SQLite, Sheets, Notion) with safe upserts on dedupe_key |
-| tabs_cdp | P4 | Browser tab filler with a refuse-to-submit guard and generate-and-store-password |
-| inbox.py | P4 | Read-only inbox sync |
-| notify.py, measure.py, schedule/ | P5 | Alerts, reply-rate report, per-OS schedulers with kill switch |
+| File | Does |
+|---|---|
+| cb, cb.cmd | Start Callback from its folder, before the `callback` command is on the PATH. `cb repair` works even when the private Python is broken |
+| session-start.cmd | Tells an AI tool where setup stands when a session opens. Does nothing harmful before the install |
+| requirements.in, requirements.lock | The packages in the private Python. The lock holds exact versions and checksums |
+| init_me.py | Makes `me/` from the templates. The same as `callback init` |
+| ats_check.py | The ATS check. The same as `callback ats` |
+| build_adapters.py | Builds every harness file from COMMANDS.md, CORE.md and blocks/ (`uv run python scripts/build_adapters.py`) |
+| build_starter.py | Builds and rechecks the starter list of employer boards in packs/employers/ (needs python-jobspy to collect) |
+| build_places.py | Rebuilds the town positions in packs/places/ from Wikidata (public domain) |

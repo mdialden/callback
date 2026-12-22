@@ -317,7 +317,7 @@ def write_agent_file(path: Path, job: dict, qs: list[dict], record_prompt: str) 
                                 "prompt": record_prompt,
                                 "how": "Answer each question id from the record only (null when the record does not say). "
                                        "Save {\"answers\": [{\"id\": .., \"value\": ..}]} to a file and run "
-                                       "python3 -m callback fill live <id> --answers <file>."}, indent=1, ensure_ascii=False),
+                                       "callback fill live <id> --answers <file>."}, indent=1, ensure_ascii=False),
                     encoding="utf-8")
     return path
 

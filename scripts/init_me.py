@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Create the person's own folder `me/` from templates/ (stdlib only, idempotent).
 
-Run from the repo root:  python3 scripts/init_me.py [--dir me]
+The installer runs this; so does: callback init
 Never overwrites a file that already exists. `me/` is gitignored: it never goes into the repo.
 """
 from __future__ import annotations
 
 import argparse
+import os
 import shutil
 from pathlib import Path
 
@@ -14,6 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 COPY = ["record.md", "answers.yaml", "policy.yaml", "search.yaml", "facts.yaml", "tracker.csv", "tracker-events.csv", "employers.csv"]
 PROGRESS = """# Progress
 SYNTHETIC-SAFE: this file holds no personal facts, only where onboarding stands.
+On a computer, "callback next" says what is done and what comes next, not this file. It is used where Callback cannot run.
 
 next_block: 0
 next_block_file: blocks/00-how-you-work.md
@@ -35,7 +37,7 @@ storage: files (me/)
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--dir", default="me")
+    ap.add_argument("--dir", default=os.environ.get("CALLBACK_ME") or "me")
     a = ap.parse_args()
     me = ROOT / a.dir
     made = []
@@ -50,7 +52,7 @@ def main() -> int:
     for name, text in extra.items():
         dst = me / name
         if not dst.exists():
-            dst.write_text(text)
+            dst.write_text(text, encoding="utf-8")
             made.append(name)
     print(f"{a.dir}/ ready" + (f"; created {', '.join(made)}" if made else "; nothing to create (already set up)"))
     return 0

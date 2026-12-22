@@ -8,7 +8,7 @@ Tell the person what matters, when it matters, in the place they look.
 - Tracker, scored list, inbox results.
 
 ## Steps
-**Engine.** `python3 -m callback notify --status` shows which channels are set up (setting names only); `notify --test` sends a test; `notify` sends the latest digest from `python3 -m callback digest`. If Python cannot run here, do the steps below by hand; the result is the same files.
+**Engine.** `callback notify --status` shows which channels are set up (setting names only); `notify --test` sends a test; `notify` sends the latest digest from `callback digest`. If Callback cannot run here, do the steps below by hand; the result is the same files.
 
 1. Set up the channel at their guidance level. Send one test message.
 2. Alert on: new A-tier matches, follow-ups due, closing dates within 3 days, any positive reply (interview, request), applications waiting on them.

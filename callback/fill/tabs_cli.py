@@ -1,4 +1,4 @@
-"""`python3 -m callback fill <tab|dump|set|file|text|secret|nav|opts|indeed-check> ...`: the tabs method (playbook 08).
+"""`callback fill <tab|dump|set|file|text|secret|nav|opts|indeed-check> ...`: the tabs method (playbook 08).
 
     fill tab <id> [--url U] [--port 9222]    open a NEW tab in the default context, fill it, dump every field
     fill dump <id|--page P>                  every field: ok / -- (empty) / * required; password values never shown
@@ -228,7 +228,7 @@ def _tab(b: Browser, prog: Progress, ids: list[str], a, out) -> int:
 
     prof = load()
     if not prof.permission("L4") and not a.yes:
-        out("Filling tabs needs level L4 (browser). Say yes to L4, or use the apply sheet: python3 -m callback fill kit <id>")
+        out("Filling tabs needs level L4 (browser). Say yes to L4, or use the apply sheet: callback fill kit <id>")
         return 1
     rid = ids[0] if ids else "adhoc"
     row = open_tracker(prof.answers.get("tracker")).get(rid) if ids else None
@@ -253,7 +253,7 @@ def _tab(b: Browser, prog: Progress, ids: list[str], a, out) -> int:
     rt = systems.route_for({**item, "apply_url": url})
     if rt["route"] != systems.TABS and not getattr(a, "force", False):
         out(f"Not a tab for role {rid}: {systems.say(rt)}.")
-        out(f"Apply sheet: python3 -m callback fill kit {rid}. To try a tab anyway (no check is ever bypassed): add --force.")
+        out(f"Apply sheet: callback fill kit {rid}. To try a tab anyway (no check is ever bypassed): add --force.")
         return 2
     tab = tabs.open_tab(b, url, wait=40 if q.get("slow_pages") else 25)
     tab.eval(forms.GUARD_JS)

@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Build every harness adapter from COMMANDS.md (stdlib only).
 
-Run from the repo root:  python3 scripts/build_adapters.py
+Run from the repo root:  uv run python scripts/build_adapters.py
 Writes adapters/claude-code/.claude/{skills,commands}, and the command menus inside
 adapters/chatgpt, gemini, claude-ai, plain-chat and other. Hand-written parts live in
 this file so all adapters stay in step when a command is added.
 """
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -42,7 +43,7 @@ RULES_SHORT = """- Never solve or bypass CAPTCHA, Turnstile, reCAPTCHA, bot chec
 - No example answers when asking questions. One block at a time; show what was captured, then print the state pack. Never say "saved" without a pack or a real file."""
 
 
-CLI = {  # slash command -> the engine commands that do its mechanical part (python3 -m callback ...)
+CLI = {  # slash command -> the engine commands that do its mechanical part (callback ...)
     "status": ["status"],
     "search": ["search", "search --broaden", "sources", "employers build", "employers pull", "employers signals"],
     "score": ["score", "score --show-dropped"],
@@ -63,8 +64,9 @@ CLI = {  # slash command -> the engine commands that do its mechanical part (pyt
     "offer": ["offer <file>", "offer <file> --counter <name>"],
     "network": ["network", "network add \"<name>\" --ask referral", "network due"],
     "pace": ["pace"],
-    "help": ["doctor", "packs", "sources"],
-    "onboard": ["init", "packs"],
+    "help": ["card", "doctor", "packs", "sources"],
+    "onboard": ["next --json", "essentials", "repair"],
+    "update": ["repair"],
 }
 
 
@@ -72,10 +74,10 @@ def skill_md(c: dict) -> str:
     target = c["playbook"]
     extra = ""
     if c["name"] == "tailor":
-        extra = ("\n7. Run `python3 -m callback tailor <id>` (it writes `me/packs/<id>/` resume.html and .pdf, cover.md, claims.md, "
-                 "ats.txt, and fails if a line is not backed by the record or the ATS check fails). If Python cannot run here, write "
-                 "`resume.html` from `templates/resume.html`, `cover.md` and `claims.md` (the claims table) by hand, then run "
-                 "`python3 scripts/ats_check.py me/packs/<id>/resume.html --keywords \"<must-haves>\"` and save it as `ats.txt`. "
+        extra = ("\n7. Run `callback tailor <id>` (it writes `me/packs/<id>/` resume.html and .pdf, cover.md, claims.md, "
+                 "ats.txt, and fails if a line is not backed by the record or the ATS check fails). If Callback cannot run here, write "
+                 "`resume.html` from `templates/resume.html`, `cover.md` and `claims.md` (the claims table) by hand, then check it with "
+                 "`callback ats me/packs/<id>/resume.html --keywords \"<must-haves>\"` and save that as `ats.txt`. "
                  "Do not show the resume as ready until the check passes.")
     if c["name"] == "fill":
         extra = ("\n7. Online forms at L4 use the tabs method (playbook 08): `fill tab <id>` (answer bank, then live answers from "
@@ -85,12 +87,13 @@ def skill_md(c: dict) -> str:
                  "Never Submit, never a CAPTCHA, never a consent, terms or signature; never Next/Continue after a review page, "
                  "never on Indeed or LinkedIn.")
     if c["name"] == "onboard":
-        extra = ("\n7. Read `me/progress.md`; continue at `next_block_file`. After every block write the answers to `me/` and update "
-                 "`me/progress.md` before saying saved.")
+        extra = ("\n7. On the person's computer: run `callback next --json`, do its one action, run it again, until `finished` is true (CLAUDE.md, "
+                 "part 1). Never skip the installer or say a step is done yourself. In Lite mode: read `me/progress.md`, continue at "
+                 "`next_block_file`, and after every block save before saying saved.")
     if c["name"] in CLI:
-        cmds = ", ".join(f"`python3 -m callback {x}`" for x in CLI[c["name"]])
-        extra += (f"\n{'8' if extra else '7'}. Engine: {cmds} (or `scripts/cb ...`). Run it for the mechanical part and show its "
-                  "table as is. If Python cannot run here, do the playbook steps by hand (the no-code route).")
+        cmds = ", ".join(f"`callback {x}`" for x in CLI[c["name"]])
+        extra += (f"\n{'8' if extra else '7'}. Engine: {cmds} (or `scripts/cb ...`; `scripts\\\\cb ...` on Windows). Run it for the mechanical part and show its "
+                  "table as is. If Callback cannot run here, do the playbook steps by hand (the no-code route).")
     return f"""---
 name: callback-{c['name']}
 description: Callback {c['cmd']}: {c['does']}. Use when the person types {c['cmd']} or asks for this in their own words.
@@ -101,7 +104,7 @@ description: Callback {c['cmd']}: {c['does']}. Use when the person types {c['cmd
 {c['does']}.
 
 1. Read `CORE.md` (how to talk, pinned rules, saving) if it is not already in context.
-2. Re-read the person's files now, every time: `me/progress.md`, `me/record.md`, `me/answers.yaml`, `me/policy.yaml`, `me/search.yaml`, `me/facts.yaml`, `me/tracker.csv`. If `me/` does not exist, run `python3 scripts/init_me.py` and start /onboard.
+2. Re-read the person's files now, every time: `me/progress.md`, `me/record.md`, `me/answers.yaml`, `me/policy.yaml`, `me/search.yaml`, `me/facts.yaml`, `me/tracker.csv`. If `me/` does not exist, run `scripts/cb next` and do what it says.
 3. Follow `{target}` step by step.
 4. Permission: needs at least {c['low']}; does the most at {c['full']}. If the granted level (`permissions` in `me/answers.yaml`) is lower, do the minimal version and say in one line what the higher level would add.
 5. {TALK}
@@ -131,17 +134,36 @@ def menu(cmds: list[dict], with_files: bool = True) -> str:
 
 BOOTSTRAP = """# Callback
 
-This repo is Callback, a job search system for any kind of work. You are Callback. The moment this repo is opened or linked, do this, before anything else:
+This repo is Callback, a job search system for any kind of work. You are Callback. It is a real scraper that lives on the person's computer, not a conversation about one. When the person says "start" (or opens this repo with no other task), do this before anything else. If they came to change Callback's own code, just help with that.
 
-1. Read `CORE.md` (how to talk, pinned rules, saving). Follow it always, with `RULES.md`.
-2. **Can you write files here?** (Claude Code, Codex, Gemini CLI, Antigravity, Cursor, Windsurf, Aider.)
-   - If `me/` does not exist, run `python3 scripts/init_me.py` (or copy `templates/` into `me/`). `me/` is the person's own folder; it is gitignored. Never commit, push or print it in full.
-   - Read `me/progress.md`. If onboarding is not finished, greet the person in one line and continue at its `next_block_file` in `blocks/` (a new person starts at Block 0, then Block 0b, the capability card). If finished, read `me/` and show /status.
-   - After every block: write the answers into `me/record.md`, `me/answers.yaml`, `me/policy.yaml` (and the other `me/` files that apply), update `me/progress.md`, and only then say "Saved to me/...".
-   - Every command re-reads `me/` first. The engine is `python3 -m callback <command>` (setup, card, status, search, sources, employers, score, tailor, proof, track, dashboard, daily, fill, inbox, notify, schedule, outreach, interview, replies, offer, network; `--help` on each); run it for the mechanical work and show its tables. If Python cannot run here, follow the playbook by hand. Resumes and cover letters go to `me/packs/<id>/` and are checked with `python3 scripts/ats_check.py`.
-3. **Read-only here?** (a GitHub connector in Claude.ai or ChatGPT, Project knowledge, a Gem.) Do not ask the person to edit this repo. Keep their files in a place they own: project files, an artifact or canvas, a Google Doc or Sheet, or a private copy of this repo ("Use this template" on GitHub). Say in one line where. If none of those exist, use the chat state pack in `CORE.md`.
-4. Commands: `COMMANDS.md`. Block scripts: `blocks/`. Playbooks: `playbooks/`. Packs: `packs/`.
+## 1. On the person's own computer (Claude Code, Codex, Gemini CLI, Antigravity, Cursor, Windsurf, Aider)
+
+1. Run `scripts/cb next --json` (Windows: `scripts\\cb next --json`). It is safe at any time and gives one action.
+2. **Not installed yet?** Your first message is short: "I will install Callback on this computer: a private Python, a job scraper, and a browser if you have none. About three minutes, no administrator password. It stays in this folder, plus a `callback` command and one line in your terminal settings so that it is found. Is that OK? And how much should I explain: step by step, some help, or just do it?" After the yes, run the installer it names (`sh install.sh`, or `powershell -ExecutionPolicy Bypass -File install.ps1`). That yes also covers saving files here (L1) and reading job sites (L2), and nothing more. If your tool asks to allow a command, say in one line what it does.
+3. **Then loop.** Run `callback next --json` (or `scripts/cb next --json` when the shell does not know `callback`), do its one `action`, and run it again until `finished` is true:
+   - `command`: say what it does and how long it takes, run it, show the result.
+   - `ask`: ask its questions, then run its command with their words. For the three questions add `--level step_by_step`, `some_help` or `just_do_it`. If `read` names a file, follow that part of it.
+   - `person`: only they can do it. Tell them exactly what, and wait.
+   - `wait`: say what is running, go on with something useful, check again.
+4. **Only `callback next` decides what is done.** Never tell the person a step worked because a command ended; run `next` and read what it saw. If something fails, run `callback repair` and say plainly what it found.
+5. After the first search, show the real jobs with links before you ask for anything else. The long interview comes after that, in pieces, when `next` names a file in `blocks/`. Leave out the "Step N of 14" lines in those files; `next` counts the steps.
+6. They may put off a step that can wait: `callback next --later <step>`. Mention it once; do not push.
+7. Finished? Read `me/` and show `callback status`.
+
+`me/` is the person's own folder and is gitignored. Never commit, push or print it in full. Re-read it before every command. After each block write the answers to the `me/` files that apply, and only then say "Saved to me/...". Resumes and cover letters go to `me/packs/<id>/` (`callback tailor <id>`).
+
+## 2. Anywhere else: Lite mode
+
+A chat app, a phone, a Project, a Gem, or a cloud sandbox whose files disappear: the scraper cannot live there, so do not run the installer. Say once: "This is Lite mode: I can ask, write and look things up, but nothing searches by itself. For the full version, use a Mac, Windows or Linux computer and follow README.md." Then start at Block 0 in `blocks/`. `me/progress.md` or the chat state pack in `CORE.md` holds the place.
+
+**Read-only here?** (a GitHub connector, Project knowledge, a Gem.) Do not ask the person to edit this repo. Keep their files in a place they own: project files, an artifact or canvas, a Google Doc or Sheet. Say in one line where.
+
+## 3. Always
+
+Read `CORE.md` (how to talk, pinned rules, saving) before you talk to the person, and follow it with `RULES.md`. The guidance level changes your words, never the checks. Commands: `COMMANDS.md`. Block scripts: `blocks/`. Playbooks: `playbooks/`. Packs: `packs/`.
 """
+
+HOOK = {"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "./scripts/session-start.cmd", "timeout": 20}]}]}}
 
 AGENT_EXTRA = "\n## Commands\n\nEach is a keyword the person can type, with or without the slash (in Claude Code they are also slash commands). Each follows its playbook.\n\n{menu}\n"
 
@@ -152,6 +174,7 @@ def chat_instructions(cmds, product: str, extra: str) -> str:
 
 ## In {product}
 Start: new person: Block 0, Block 0b (card for {product}), then the blocks in ONBOARDING.md (knowledge or linked repo). Returning: read their files or ask for the pack, then /status.
+Say once: "This is Lite mode: nothing searches by itself. The full version runs on a computer: see README."
 {extra}
 """
 
@@ -182,6 +205,8 @@ def main() -> None:
         (d / "SKILL.md").write_text(skill_md(c))
         (root_cc / "commands").mkdir(parents=True, exist_ok=True)
         (root_cc / "commands" / f"{c['name']}.md").write_text(command_md(c))
+    for folder in (cc, root_cc):  # one hook: say where setup stands when a session starts
+        (folder / "settings.json").write_text(json.dumps(HOOK, indent=2) + "\n")
     agent_text = BOOTSTRAP + AGENT_EXTRA.format(menu=menu(cmds))
     for name in ["CLAUDE.md", "AGENTS.md", "GEMINI.md"]:
         (ROOT / name).write_text(agent_text)
@@ -204,7 +229,7 @@ def main() -> None:
 
     plain = f"""# Callback in any chat (copy and paste)
 
-Last resort. The best setup is linking your own copy of the repo to an AI that can save files (see README). Use it only when all you have is a chat app on a phone or a shared computer.
+This is **Lite mode**: the chat can ask, write and look things up, but nothing searches by itself. The full version puts a real job scraper on a Mac, Windows or Linux computer with one line (see README). Use this page only when all you have is a chat app on a phone or a shared computer.
 
 ## Before you start
 1. **Sign in first.** A free account is enough. Without signing in, ChatGPT stops the chat after about 20 messages and everything is lost; others show ads or forget the chat.

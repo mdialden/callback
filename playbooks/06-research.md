@@ -7,7 +7,7 @@ A short brief on the employer and the role so the cover letter, answers and inte
 - The posting. Employer name and website. Optional: names of interviewers or contacts.
 
 ## Steps
-**Engine.** No engine step: research is read and cited by the AI. Save it as `me/packs/<id>/research.md`; `tailor` then lets the cover letter quote its cited details. If Python cannot run here, do the steps below by hand; the result is the same files.
+**Engine.** No engine step: research is read and cited by the AI. Save it as `me/packs/<id>/research.md`; `tailor` then lets the cover letter quote its cited details. If Callback cannot run here, do the steps below by hand; the result is the same files.
 
 1. What the employer does, who it serves, size, locations. Cite each fact.
 2. Why the role likely exists: new site, growth, a replacement, a season, a new contract or funding. Say when this is an inference.

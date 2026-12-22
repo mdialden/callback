@@ -71,7 +71,7 @@ class Progress:
 
     def write_md(self) -> None:
         rows = sorted(self.latest().values(), key=lambda e: ({"Just Submit": 0, "Needs you": 1, "Blocked": 2}.get(e.get("verdict"), 3), str(e.get("id"))))
-        lines = ["# Fill progress", "", "Latest state per role. Lost a tab? Run `python3 -m callback fill refill`.", "",
+        lines = ["# Fill progress", "", "Latest state per role. Lost a tab? Run `callback fill refill`.", "",
                  "| # | Employer | Role | ATS | Status | Filled | Left for you | Tab | Updated |", "|---|---|---|---|---|---|---|---|---|"]
         for e in rows:
             left = "; ".join(e.get("reasons") or []) or "-"

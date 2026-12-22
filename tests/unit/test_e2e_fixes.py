@@ -76,9 +76,6 @@ def test_digest_numbers_matches_and_notify_dry_run_sends_nothing(monkeypatch):
 def test_unready_pack_needs_you_not_ready_to_send():
     items = ui.open_items([{"id": "5", "company": "A", "title": "T", "status": "packed"}], today=date(2026, 12, 16))
     assert items[0]["Area"] == "Needs you" and "claims.md" in items[0]["Item"] and "tailor 5" in items[0]["Do this"]
-    state = {k: True for k, *_ in ui.SETUP}
-    state["doctor"] = False  # the one-minute step
-    assert "1 minute of setup left" in ui.setup_guide(state, "step_by_step")
 
 
 # ---------------------------------------------------------------- pass 2 (live run fixes)

@@ -5,6 +5,12 @@ import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+ENGINE = ROOT / ".engine"  # the private Python, packages, browser and logs made by install.sh or install.ps1
+
+
+def installer() -> str:
+    """The command that installs or repairs Callback from inside its folder."""
+    return "powershell -ExecutionPolicy Bypass -File install.ps1" if os.name == "nt" else "sh install.sh"
 
 
 def me_dir() -> Path:
