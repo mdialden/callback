@@ -162,9 +162,9 @@ def select_jobs(scored: list[dict], policy: dict, tracker_rows: list[dict], prio
         return local_too and _is_remote(r) and by_source.get("(remote)", 0) >= share
 
     def queue():
-        """Best first. A role held back for balance returns when the next one is over 1 point weaker, or at the end."""
+        """Best first. A role held back for balance returns when the next one is over 1.5 points weaker, or at the end."""
         for r in sorted(scored, key=lambda x: (-_float(x.get("fit_score"), 0), local_too and _is_remote(x), str(x.get("company", "")))):
-            while waiting and _float(waiting[0].get("fit_score"), 0) - _float(r.get("fit_score"), 0) > 1:
+            while waiting and _float(waiting[0].get("fit_score"), 0) - _float(r.get("fit_score"), 0) > 1.5:
                 yield waiting.pop(0), True
             yield r, False
         while waiting:

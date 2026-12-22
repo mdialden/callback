@@ -165,3 +165,15 @@ def test_reasons_never_claim_a_skill_the_record_does_not_have():
     assert not any("your" in w for w in why) and "asks for forklift, customer service" in why
     _, why, _ = score_job(job, effective_policy({"scoring": {"must_have_skills": {"customer service": 1}}}, search, {}, ["Forklift"], pack=pack))
     assert "uses your forklift" in why and "asks for customer service" in why
+
+
+def test_a_second_search_the_same_day_keeps_what_the_boards_showed(tmp_path):
+    import json
+    f = tmp_path / "raw.json"
+    f.write_text(json.dumps([
+        {"company": "Riverton", "title": "Maintenance Technician", "url": "https://e.example/1", "own_board": True},
+        {"company": "Riverton", "title": "Payroll Clerk", "url": "https://e.example/2", "own_board": True},
+        {"company": "Lakeside", "title": "Maintenance Technician", "url": "https://e.example/3"}]))
+    cfg = {"families": [{"name": "T", "titles": ["Maintenance Technician"]}]}
+    assert [r["url"] for r in grow.earlier_today(f, cfg)] == ["https://e.example/1"]
+    assert grow.earlier_today(tmp_path / "none.json", cfg) == []

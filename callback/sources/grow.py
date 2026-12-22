@@ -18,6 +18,7 @@ after 30 days. An employer with no readable board is left alone for 60 days. A r
 """
 from __future__ import annotations
 
+import json
 import concurrent.futures as cf
 import csv
 import re
@@ -260,6 +261,17 @@ def look_up(a: dict, http) -> dict:
         else:
             e["next_check"] = ""
     return e
+
+
+def earlier_today(raw_json, cfg: dict) -> list[dict]:
+    """Openings read from employer boards earlier today. A board is read once a day, so a second search the same
+    day would otherwise lose them. They go through the current titles again, in case those changed."""
+    from . import screen
+    try:
+        rows = json.loads(raw_json.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return screen([r for r in rows if r.get("own_board")], cfg)[0]
 
 
 # ---------------------------------------------------------------- one search, start to finish

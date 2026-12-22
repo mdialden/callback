@@ -263,7 +263,7 @@ def parse_builtin(html: str) -> list[dict]:
         where, mode, pay = after("fa-location-dot"), after("fa-house-building"), after("fa-sack-dollar")
         url = href if href.startswith("http") else "https://builtin.com" + href
         out.append(make_row("builtin", company=strip_html(co.group(1)) if co else "", title=title, location=where,
-                            url=url, ats="builtin", default_country="US", pay=pay or None,
+                            url=url, ats="builtin", default_country="US", pay=pay if re.search(r"\d", pay or "") else None,
                             remote=True if re.search(r"remote", mode, re.I) else (False if mode else None),
                             req_id=jid.group(1) if jid else None))
     return out

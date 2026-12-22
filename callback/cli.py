@@ -367,7 +367,7 @@ def cmd_search(a) -> int:
         cfg["families"] = [f for f in cfg.get("families") or [] if (f or {}).get("tier", "core") == "core"] or cfg.get("families") or []
         rows, report = run(cfg)
         F.attribute(rows, cfg.get("families") or [])
-    rows = dedupe.dedupe(rows)
+    rows = dedupe.dedupe(rows + ([] if only else grow.earlier_today(d / "raw.json", cfg)))
     (d / "raw.json").write_text(json.dumps(rows, indent=1))
     (d / "sources.json").write_text(json.dumps(report, indent=1))
     health.record(paths.me_dir(), report)

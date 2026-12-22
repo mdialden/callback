@@ -722,6 +722,7 @@ def score_job(job: dict, pol: dict, now: datetime | None = None) -> tuple[float,
         raw += sk
         # Only what is written in the person's record may be called theirs; the rest is what the posting asks for.
         record = " | ".join(str(x).lower() for x in sc.get("record_skills") or [])
+        hits = [h for i, h in enumerate(hits) if h.lower() not in [x.lower() for x in hits[:i]]]
         mine = [h for h in hits if re.search(r"(?<![a-z0-9])" + re.escape(h.lower()) + r"(?![a-z0-9])", record)]
         asks = [h for h in hits if h not in mine]
         if mine:
