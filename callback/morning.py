@@ -30,11 +30,13 @@ def _file():
 
 
 def lock(name: str = "run") -> bool:
-    """One automatic run at a time. A lock left by a crash is ignored after two hours."""
+    """One automatic run at a time. A lock left by a run that was stopped (a new time for the timer, a restart) does not count."""
     p = paths.me("runs", f"{name}.lock")
     p.parent.mkdir(parents=True, exist_ok=True)
     try:
-        if time.time() - p.stat().st_mtime > LOCK_OLD:
+        pid = p.read_text().strip()
+        old = time.time() - p.stat().st_mtime
+        if old > LOCK_OLD or (paths.alive(int(pid)) is False if pid.isdigit() else old > 60):
             p.unlink()
     except OSError:
         pass

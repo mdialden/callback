@@ -215,7 +215,7 @@ def check_record(c: Context) -> Check:
                say="Next is your work history. A resume makes it quick: give me the file, or paste it. If you have none, tell me about one job "
                    "at a time.",
                questions=["Do you have a resume, a LinkedIn page or anything else about your work? If not, tell me about your last job."])
-    good = [j for j in r.jobs if j.employer and "<" not in j.employer and j.title and j.start and (j.duties or j.results)]
+    good = [j for j in r.jobs if j.employer and "<" not in j.employer and j.title and re.search(r"(19|20)\d\d", str(j.start or "")) and (j.duties or j.results)]
     half = [j.employer or j.title for j in r.jobs if j not in good and "<" not in (j.employer or j.title or "<")]
     other = len([e for e in r.education if e.get("school") and "<" not in e["school"]]) + len([s for s in r.skills if s.get("skill")])
     name = c.prof.name

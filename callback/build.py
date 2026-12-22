@@ -492,14 +492,14 @@ def paper_for(prof: Profile) -> str:
     pref = str((prof.answers.get("preferences") or {}).get("paper") or "").lower()
     if pref in ("letter", "a4"):
         return "letter" if pref == "letter" else "A4"
-    ident = prof.answers.get("identity") or {}
-    addrs = ident.get("addresses") or []
-    country = ""
-    if addrs and isinstance(addrs, list) and isinstance(addrs[0], dict):
-        country = str(addrs[0].get("country") or "")
+    from .essentials import country_code
+    addrs = (prof.answers.get("identity") or {}).get("addresses") or []
     countries = (prof.answers.get("places") or {}).get("countries") or []
-    country = country or str((prof.search or {}).get("country") or "") or str(countries[0] if isinstance(countries, list) and countries else "")
-    return "letter" if country.strip().lower() in ("us", "usa", "united states", "ca", "canada") else "A4"
+    said = [a.get("country") for a in addrs if isinstance(a, dict)] if isinstance(addrs, list) else []
+    said += [(prof.search or {}).get("country"), *(countries if isinstance(countries, list) else [countries])]
+    said += [p.get("country") for p in (prof.search or {}).get("places") or [] if isinstance(p, dict)]
+    country = next((str(c) for c in said if c), "")
+    return "letter" if (country_code(country.replace(".", "")) or "") in ("US", "CA") else "A4"
 
 
 def estimate_pages(plan: dict, style: str = "classic", level: int = 0, paper: str = "letter") -> float:

@@ -167,6 +167,18 @@ def test_only_one_run_at_a_time(me):
     morning.unlock()
 
 
+def test_a_run_that_was_stopped_does_not_block_the_next_one(me):
+    """Seen in a real session: the person asked for another time while the first run was going, and the new timer's run gave up."""
+    import subprocess
+    import sys
+    p = subprocess.Popen([sys.executable, "-c", ""])
+    p.wait()
+    assert morning.lock()
+    paths.me("runs", "run.lock").write_text(str(p.pid))
+    assert morning.lock()
+    morning.unlock()
+
+
 def test_evening_is_quiet_unless_somebody_needs_an_answer(me):
     from callback import connect
     connect._answers({("preferences", "inbox_source"): "imap"})

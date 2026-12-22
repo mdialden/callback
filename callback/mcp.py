@@ -114,23 +114,10 @@ def _lockfile():
     return paths.me("runs", "mcp-search.json")
 
 
-def _alive(pid: int) -> bool:
-    if os.name == "nt":
-        r = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True, stdin=subprocess.DEVNULL)
-        return str(pid) in (r.stdout or "")
-    with contextlib.suppress(OSError):  # our own finished child would stay a zombie
-        os.waitpid(pid, os.WNOHANG)
-    try:
-        os.kill(pid, 0)
-        return True
-    except OSError:
-        return False
-
-
 def _search_now() -> dict:
     try:
         d = json.loads(_lockfile().read_text(encoding="utf-8"))
-        d["running"] = _alive(int(d["pid"])) and (datetime.now() - datetime.fromisoformat(d["at"])).total_seconds() < 5400
+        d["running"] = paths.alive(int(d["pid"])) and (datetime.now() - datetime.fromisoformat(d["at"])).total_seconds() < 5400
         return d
     except (OSError, ValueError, KeyError, TypeError):
         return {}

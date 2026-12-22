@@ -2,7 +2,7 @@
 
 *Callback: a job search system you drop into any AI. It runs the whole search with you, and you press Submit.*
 
-Draft for review, 2026-12-16. P0 and P1 built 2026-12-16 (see README.md). P3 engine built 2026-12-16: the `callback/` package and CLI (`python3 -m callback`), with unit tests in tests/unit.
+The first plan, 2026-12-16, kept for its reasons. What is being built now, and what changed, is in `notes/V1-SPEC.md`; what exists is in README.md. Where they differ, those win. P0 and P1 built 2026-12-16 (see README.md). P3 engine built 2026-12-16: the `callback/` package and CLI (`python3 -m callback`), with unit tests in tests/unit.
 
 ## 1. Who it's for and design principles
 
@@ -15,14 +15,14 @@ Draft for review, 2026-12-16. P0 and P1 built 2026-12-16 (see README.md). P3 eng
 4. **Proof over claims.** An application counts only with a confirmation page or email. Everything else is marked `unverified`.
 5. **Wide net, hard filter.** Pull broadly, score hard, and keep a weekly quota of top-fit roles.
 6. **Measure and steer.** The reply rate for each role family decides what to grow or cut. A family counts only once it has at least 20 applications that are 10+ business days old.
-7. **Portable.** Plain Markdown and YAML first. Scripts are optional speed-ups. The same files work in every harness.
+7. **Portable.** Plain Markdown and YAML first. The same files work in every harness. (Changed on 2026-12-21: on a computer the installed engine is the product, not an optional speed-up. Chat-only is Lite mode.)
 8. **No example answers.** Questions are asked plainly, with no sample answers or suggestions to copy, so every answer is the person's own words and facts. Drafted text (essays, cover letters) is built only from those answers.
 9. **Ask everything once, assume nothing.** Onboarding collects the full application question bank (§3a) up front, so form filling never has to guess. A new question met on a live form is asked once, then saved to the bank.
 10. **Status is one full table:** Builds, Setup/Logins, Small asks, Deadlines. Nothing is dropped.
 
 ## 1a. Harness tiers (decided 2026-12-16, after the first live test)
 
-1. **File harness (primary).** The person links or opens their own private copy of the repo (GitHub template) in an agent that reads and writes files: Claude Code (desktop, CLI, web), Codex CLI or cloud, Gemini CLI or Antigravity, Cursor, Windsurf. The root CLAUDE.md / AGENTS.md / GEMINI.md bootstrap runs `scripts/init_me.py`, which makes the gitignored `me/` folder from `templates/`. Every block writes `me/record.md`, `answers.yaml`, `policy.yaml` and `progress.md`; every command re-reads them; /tailor writes `me/packs/<id>/` and runs `scripts/ats_check.py`. Drift is solved by files, not by prompt length.
+1. **File harness (primary).** The person links or opens a copy of the repo in an agent that reads and writes files: Claude Code (desktop, CLI, web), Codex CLI or cloud, Gemini CLI or Antigravity, Cursor, Windsurf. The root CLAUDE.md / AGENTS.md / GEMINI.md bootstrap runs `scripts/init_me.py`, which makes the gitignored `me/` folder from `templates/`. Every block writes `me/record.md`, `answers.yaml`, `policy.yaml` and `progress.md`; every command re-reads them; /tailor writes `me/packs/<id>/` and runs `scripts/ats_check.py`. Drift is solved by files, not by prompt length.
 2. **Project tier.** Claude.ai, ChatGPT or Gemini with the repo linked (GitHub connector) or uploaded as knowledge, and the core rules as instructions. The repo is read-only there, so the person's files live in their own project files, artifact, canvas or Drive.
 3. **Paste fallback.** Plain chat with ONBOARDING.md pasted (CORE + blocks) and a printed state pack after every block. Last resort only.
 
@@ -232,7 +232,7 @@ When the repo is dropped into a harness, the first thing it does is set itself u
 ## 10. Open decisions
 
 1. **Name:** Callback (decided 2026-12-16).
-2. **Public or private:** private GitHub template repo for now (mdialden/callback); each person uses "Use this template" to get a private copy. Public repos ship templates and synthetic personas only.
+2. **Public or private:** public (mdialden/callback, decided 2026-12). It holds templates and synthetic people only. Each person's own files stay in `me/` on their computer, which git ignores.
 3. **License:** MIT for code, CC BY for playbooks.
 4. **First harness:** file harness (linked repo in Claude Code, Codex, Gemini CLI), then projects, then paste (decided 2026-12-16).
 5. **LinkedIn sending:** ship it, or drafts only by default.

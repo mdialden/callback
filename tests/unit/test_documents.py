@@ -296,6 +296,10 @@ def test_paper_size(tmp_path):
         p = Profile.__new__(Profile)
         p.answers, p.search = {"places": {"countries": [cc]}}, {}
         assert build.paper_for(p) == paper
+        p.answers, p.search = {"places": {"countries": cc}, "identity": {"addresses": [{"label": None, "country": None}]}}, {}
+        assert build.paper_for(p) == paper  # an AI wrote one word instead of a list, and the address is still empty
+    p.answers = {"places": {"countries": ["U.S."]}}
+    assert build.paper_for(p) == "letter"
 
 
 @pytest.mark.skipif(not CAN_PDF, reason="needs a PDF maker and pdftotext")

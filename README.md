@@ -17,6 +17,10 @@ It works for trades, healthcare and care work, retail, hospitality, warehouse an
 
 You need a Mac, Windows or Linux computer. You do not need git, Python, an administrator password or any tech experience.
 
+**With Claude Code or another AI tool that can use files on your computer** (Codex, Gemini CLI, Antigravity, Cursor): download this repo (the green **Code** button, then **Download ZIP**), unpack it in your home folder, open that folder in the tool and type **start**. The AI asks for one yes, installs everything, asks three questions and shows you real jobs. After that you just talk: "look every morning", "connect my email", "good morning", "apply to the top five". You press Submit.
+
+**Without one,** start in a terminal, as below, and open the folder in an AI tool later.
+
 **Mac or Linux.** Open the Terminal app, paste this line and press Enter:
 
 ```
@@ -37,8 +41,6 @@ This is what happens:
 4. **It offers to search every morning by itself.** If you say yes, your computer does one run straight away to prove that it works.
 
 Then open the `callback` folder in an AI tool that can use files on your computer (Claude Code, Codex, Gemini CLI, Antigravity, Cursor) and type **start**. It asks about your work history, writes your resumes and prepares applications. You press Submit.
-
-**Already have this folder open in an AI tool?** Type **start**. It asks for one yes, then does all of the above for you.
 
 Stuck? `callback next` always says the one thing to do now. `callback repair` tests every part and fixes what it can. If the terminal does not know `callback`, open a new window.
 
@@ -78,6 +80,7 @@ Where it can write files, it saves after every step to `me/` (`record.md`, `answ
 | `score` | Profession-pack scoring, deal breakers, pay floors, caps, 2 per employer in 30 days; picked and passed-over lists with reasons |
 | `tailor <#>`, `proof`, `ats` | Resume (3 one-column templates, one-page fit) and cover letter from your record only; claims table; PDF; ATS gate with PDF read-back. Proof-of-work page |
 | `answers` | Screening questions from your answer bank and the pack; consents, bot checks and judgement calls go to you |
+| `apply` | From picked roles to filled forms in one go: documents, answers, files, every field read back. Stops before Submit, carries on after a crash, and looks for the proof after you sent it |
 | `fill` | Apply sheet and route kit (online, email, phone, walk-in, paper, agency); or filled browser tabs (L4). Never presses Submit or ticks consent boxes; stops at bot checks |
 | `status`, `track`, `dashboard`, `digest` | Every open item with its exact next step; the tracker (CSV, SQLite, Excel; sync to Sheets, Notion, Airtable) with proof-based verification; `me/dashboard.html` |
 | `connect` | Job email and alerts, set up with your AI. Passwords are typed where the AI cannot see them and kept in your computer's password store; `connect --remove` takes them out |

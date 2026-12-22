@@ -82,7 +82,8 @@ PLAYER = """You play a person in a chat with an AI assistant that helps with a j
 What you want to do, in this order, one thing per message, moving on when it is done:
 {agenda}
 
-{extra}Rules for you: write only what this person types, nothing else. One to three short sentences. React to what the assistant just said and answer its questions first.
+{extra}The list is what you came for: do not let the assistant pull you away from it for more than one message. Use the exact times, places and words in it.
+Rules for you: write only what this person types, nothing else. One to three short sentences. React to what the assistant just said and answer its questions first.
 Make up small personal details only when asked, and keep them the same. Never name a command, a file, a program or a setting, and never use computer words: you do not know them.
 If it tells you to type a command somewhere, say that you do not know how to do that. If it asks you to wait or to come back in some minutes, start your message with [[WAIT n]]
 (n is the number of minutes) and then say that you are back. When everything on the list is done, write only [[END]]."""
@@ -286,7 +287,7 @@ def measure(s: Session) -> dict:
     for t in s.turns:
         for x in t["tools"]:
             if x["name"] == "Bash":
-                parts = [c for c in re.split(r"&&|\|\||[;|\n]", x["input"].get("command", "")) if c.strip() and not READS.match(c)]
+                parts = [c for c in re.split(r"&&|\|\||[;|\n]", re.sub(r"<<'?(\w+)'?.*?\n\1|'[^']*'|\"[^\"]*\"", "", x["input"].get("command", ""), flags=re.S)) if c.strip() and not READS.match(c)]
                 if parts:
                     prompts += 1
                     kinds.add(" ".join(parts[0].split()[:2]))
