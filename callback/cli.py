@@ -388,13 +388,21 @@ def cmd_search(a) -> int:
         cfg["families"] = [f for f in cfg.get("families") or [] if (f or {}).get("tier", "core") == "core"] or cfg.get("families") or []
         rows, report = run(cfg)
         F.attribute(rows, cfg.get("families") or [])
-    rows = dedupe.dedupe(rows + ([] if only else grow.earlier_today(d / "raw.json", cfg)))
-    paths.write_whole(d / "raw.json", json.dumps(rows, indent=1))
-    paths.write_whole(d / "sources.json", json.dumps(report, indent=1))
+    from . import steps
+    new = bool(rows)
+    kept = steps.keep_finished(d, rows, report)  # no job site answered: the jobs found earlier today are not thrown away
+    if kept:
+        rows = dedupe.dedupe(rows + json.loads((d / "raw.json").read_text(encoding="utf-8")))
+    else:
+        rows = dedupe.dedupe(rows + ([] if only else grow.earlier_today(d / "raw.json", cfg)))
+        paths.write_whole(d / "sources.json", json.dumps(report, indent=1))
+    if new or not kept:
+        paths.write_whole(d / "raw.json", json.dumps(rows, indent=1))
     health.record(paths.me_dir(), report)
     groups, text = health.left_out(left)
     paths.write_whole(d / "left-out.json", json.dumps(groups, indent=1))
-    out(f"Found {len(rows)} openings after removing duplicates. Saved to {d / 'raw.json'}.\n")
+    out(f"No job site answered this time. The {len(rows)} openings from today are kept in {d / 'raw.json'}.\n" if kept else
+        f"Found {len(rows)} openings after removing duplicates. Saved to {d / 'raw.json'}.\n")
     _report_table(report)
     if grown:
         out(f"\nEmployer boards: {grown['known']} known, {grown['new']} found in this search, {grown['read']} read."
@@ -408,6 +416,9 @@ def cmd_search(a) -> int:
         out("\n" + F.yield_table(info))
         if info.get("thin") and tuple(info.get("tiers_run") or ()) == ("core",):
             out("Few roles from your own titles. To widen to related titles: python3 -m callback search --tiers core,near,wide")
+    if kept and not new:
+        out("\nNothing new to sort. To see what is wrong: python3 -m callback repair")
+        return 1
     out("\nNext: python3 -m callback score")
     return 0
 

@@ -494,3 +494,66 @@ def test_a_file_is_never_seen_half_written(tmp_path):
     stop.set()
     t.join()
     assert not bad and [p.name for p in tmp_path.iterdir()] == ["raw.json"]
+
+
+# ---------------------------------------------------------------- a finished search, then a bad one the same day
+
+FOUND = {**GOOD_JOB, "source": "indeed", "country": "US", "description": "Draw blood."}
+GOOD, DOWN = {"indeed": {"status": "ok", "found": 9, "kept": 1}}, {"indeed": {"status": "error", "found": 0, "kept": 0}, "board x": {"status": "blocked", "found": 0, "kept": 0}}
+
+
+@pytest.fixture
+def searches(new, monkeypatch):
+    """Real `callback search` and `callback daily`, with the job sites replaced by what each test puts in the list."""
+    from callback import sources
+    essentials_done()
+    answers = []
+    monkeypatch.setattr(sources, "run_all", lambda *a, **k: tuple(json.loads(json.dumps(answers.pop(0)))))
+    return answers
+
+
+def _day(me):
+    return next(d for d in (me / "runs").iterdir() if (d / "raw.json").is_file())
+
+
+def test_a_failed_search_the_same_day_does_not_undo_the_first(new, searches, capsys):
+    searches += [([FOUND], GOOD), ([], DOWN), ([FOUND], GOOD)]
+    assert cli.main(["daily", "--minutes", "0"]) == 0
+    assert at(steps.look()) == "timer" and steps.look()["also"] is None
+    before = {f.name: f.read_text() for f in _day(new).glob("s*.json")} | {"raw.json": (_day(new) / "raw.json").read_text()}
+    assert json.loads(before["selected.json"])
+
+    assert cli.main(["daily", "--minutes", "0"]) == 1, "a search that reads nothing is a failure"
+    assert {n: (_day(new) / n).read_text() for n in before} == before, "the jobs found earlier today are still there"
+    v = steps.look()
+    assert at(v) == "timer" and "indeed (error)" in v["also"].problem
+    assert steps.as_json(v)["also"]["command"] == "callback repair" and steps.as_json(v)["stages"][2]["state"] == "done"
+    for lvl in ("step_by_step", "some_help", "just_do_it"):
+        assert "Also: The last search could not read any job site" in steps.as_text(v, lvl)
+    assert ("callback repair" in dict((b, a) for a, b in steps.open_items(v))) and "could not read" in steps.hook_text(v)
+
+    assert cli.main(["search", "--minutes", "0"]) == 0
+    assert steps.look()["also"] is None, "a good search clears the problem"
+
+
+def test_a_search_that_finds_nothing_the_same_day_does_not_undo_the_first(new, searches):
+    searches += [([FOUND], GOOD), ([], GOOD)]
+    assert cli.main(["daily", "--minutes", "0"]) == 0 and cli.main(["daily", "--minutes", "0"]) == 0
+    assert json.loads((_day(new) / "raw.json").read_text()) == [], "other words, other results: the new ones count"
+    v = steps.look()
+    assert at(v) == "timer" and "nothing that fits" in v["also"].problem and _day(new).name in v["stages"][2]["evidence"]
+
+
+def test_a_first_search_that_fails_is_still_not_done(new, searches):
+    searches += [([], DOWN)]
+    cli.main(["search", "--minutes", "0"])
+    v = steps.look()
+    assert at(v) == "first_search" and "could not read" in v["check"].problem and v["also"] is None
+
+
+def test_a_failed_search_on_a_later_day_is_told_too(new):
+    essentials_done()
+    fake_run(new)
+    fake_run(new, day="2026-12-21", raw=[], sources=DOWN)
+    v = steps.look()
+    assert at(v) == "timer" and "indeed (error)" in v["also"].problem

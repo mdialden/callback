@@ -129,11 +129,65 @@ def check_search(c: Context) -> Check:
     """One good run is enough: a later day without internet does not undo the setup (callback repair reports that)."""
     first = None
     for d in _runs(c)[:30] or [None]:
-        ck = _one_run(c, d)
-        if ck.ok:
-            return ck
-        first = first or ck
+        for x in (d, d and d / EARLIER):
+            if x is not d and not (x and (x / "raw.json").is_file()):
+                continue
+            ck = _one_run(c, x)
+            if ck.ok:
+                return ck
+            first = first or ck
     return first
+
+
+EARLIER, FAILED = "earlier", "failed-search.json"
+
+
+def _real(raw) -> list[dict]:
+    return [r for r in raw if re.match(r"https?://", str(r.get("url") or "")) and r.get("title")]
+
+
+def _read(report: dict) -> list[str]:
+    return [k for k, v in report.items() if k != "pasted" and v.get("found")]
+
+
+def _broken(report: dict) -> list[str]:
+    return [f"{k} ({v.get('status')})" for k, v in report.items() if v.get("status") not in ("ok", "by hand", "later")]
+
+
+def keep_finished(d: Path, rows: list[dict], report: dict) -> bool:
+    """Called before a search saves its results in the folder of its day. A search that finished earlier that day stays
+    finished. True: no job site answered now, so the earlier results stay where they are and the failure is noted next to
+    them. A search that did read the sites but found nothing takes their place; the finished one moves to earlier/."""
+    failed = not _read(report) and bool(_broken(report))
+    (d / FAILED).unlink(missing_ok=True)
+    if not (d / "raw.json").is_file() or not _one_run(Context(), d).ok:
+        return False
+    if failed:
+        paths.write_whole(d / FAILED, json.dumps({"at": datetime.now().isoformat(timespec="seconds"), "sources": report}, indent=1))
+        return True
+    if not _real(rows):
+        (d / EARLIER).mkdir(exist_ok=True)
+        for name in ("raw.json", "sources.json", "scored.json", "selected.json"):
+            if (d / name).is_file():
+                shutil.copy2(d / name, d / EARLIER / name)
+    return False
+
+
+def last_search_problem(c: Context) -> Check | None:
+    """What went wrong in the newest search, when an earlier one was fine. It is a problem of its own, not a step undone."""
+    d = next(iter(_runs(c)), None)
+    if d is None:
+        return None
+    failed = _json(d / FAILED, {}).get("sources")
+    ck = _unread(failed) if failed else _one_run(c, d)
+    return None if ck.ok or ck.command == "callback score" else ck  # not sorted yet: the search is still going
+
+
+def _unread(report: dict) -> Check:
+    broken = _broken(report)[:4]
+    return Check(False, problem="The last search could not read any job site" + (": " + ", ".join(broken) if broken else "") + ".",
+                 command="callback repair", minutes=5,
+                 say="The search ran but no job site answered. I will check what is wrong and fix what I can.")
 
 
 def _one_run(c: Context, d: Path | None) -> Check:
@@ -145,14 +199,9 @@ def _one_run(c: Context, d: Path | None) -> Check:
     if not isinstance(raw, list):
         go.problem = f"The results of the last search are damaged ({d.name})."
         return go
-    real = [r for r in raw if re.match(r"https?://", str(r.get("url") or "")) and r.get("title")]
-    read = [k for k, v in report.items() if k != "pasted" and v.get("found")]
+    real, read = _real(raw), _read(report)
     if not read:
-        broken = [f"{k} ({v.get('status')})" for k, v in report.items() if v.get("status") not in ("ok", "by hand")][:4]
-        go.problem = "The last search could not read any job site" + (": " + ", ".join(broken) if broken else "") + "."
-        go.command = "callback repair"
-        go.say = "The search ran but no job site answered. I will check what is wrong and fix what I can."
-        return go
+        return _unread(report)
     if not real:
         go.problem = f"The last search read {len(read)} job sites but found nothing that fits."
         go.command = "callback search --broaden"
@@ -164,7 +213,7 @@ def _one_run(c: Context, d: Path | None) -> Check:
         return go
     picked = _json(d / "selected.json", [])
     tracked = len(c.rows)
-    return Check(True, f"{len(real)} openings from {len(read)} job sites on {d.name}, {max(len(picked), tracked)} picked for you")
+    return Check(True, f"{len(real)} openings from {len(read)} job sites on {d.parent.name if d.name == EARLIER else d.name}, {max(len(picked), tracked)} picked for you")
 
 
 # ---------------------------------------------------------------- 4 timer
@@ -454,8 +503,19 @@ def postpone(key: str, on: bool = True) -> str:
 # ---------------------------------------------------------------- the machine
 
 def look(c: Context | None = None) -> dict:
-    """Run every check. {'state': action|wait|later|finished, 'stage', 'check', 'stages': [...], 'postponed'}"""
+    """Run every check. {'state': action|wait|later|finished, 'stage', 'check', 'stages': [...], 'postponed', 'also': Check or None}"""
     c = c or Context()
+    v = _look(c)
+    v["also"] = None
+    if any(r["key"] == "first_search" and r["state"] == "done" for r in v["stages"]):
+        try:
+            v["also"] = last_search_problem(c)
+        except Exception:  # noqa: BLE001  (a damaged file in a later run does not stop `next`)
+            pass
+    return v
+
+
+def _look(c: Context) -> dict:
     later = postponed()
     rows, current, cur_check = [], None, None
     blocked = False
@@ -512,6 +572,9 @@ def as_json(v: dict) -> dict:
                                            "read": ck.read}.items() if x}
         if s.can_wait:
             out["if_the_person_wants_to_wait"] = f"callback next --later {s.key}"
+    if v.get("also"):
+        ck = v["also"]
+        out["also"] = {"problem": ck.problem, "command": ck.command, "say": f"{ck.say} The first search stays done: the earlier jobs are still there."}
     out["running"] = [r["title"] for r in v["stages"] if r["state"] == "running"]
     out["postponed"] = v["postponed"]
     out["stages"] = rows
@@ -531,6 +594,11 @@ def table(v: dict) -> str:
     return t(["Step", "What", "Time", "State"], [[r["number"], r["title"], f"{r['minutes']} min", MARKS[r["state"]]] for r in v["stages"]])
 
 
+def _also_lines(v: dict) -> list[str]:
+    ck = v.get("also")
+    return [f"Also: {ck.problem} Your earlier jobs are still there. Run: {ck.command}"] if ck else []
+
+
 def as_text(v: dict, level: str = "some_help", full: bool = False) -> str:
     """The same facts at three lengths. The level changes the words, never the checks."""
     out: list[str] = []
@@ -543,6 +611,7 @@ def as_text(v: dict, level: str = "some_help", full: bool = False) -> str:
             names = ", ".join(f"{BY_KEY[k].title} (callback next --now {k})" for k in v["postponed"])
             out.append(f"Finished for now: {done} of {n} steps are done and checked. Postponed: {names}.")
         out.append("Each day: callback daily finds and sorts new jobs, callback status shows what needs you.")
+        out += _also_lines(v)
         if full:
             out += ["", table(v)]
         return "\n".join(out)
@@ -572,6 +641,7 @@ def as_text(v: dict, level: str = "some_help", full: bool = False) -> str:
     run = [r["title"] for r in v["stages"] if r["state"] == "running"]
     if run and v["state"] != "wait":
         out.append(f"Running in the background: {', '.join(run)}.")
+    out += _also_lines(v)
     if v["postponed"]:
         out.append("Postponed: " + ", ".join(BY_KEY[k].title for k in v["postponed"]) + ".")
     if full or level == "some_help":
@@ -598,10 +668,10 @@ def _briefing_line() -> str:
 
 def hook_text(v: dict) -> str:
     """Short text an AI tool reads when a session starts."""
-    news = _briefing_line()
+    news = _briefing_line() + "".join(f"{x}\n" for x in _also_lines(v))
     if v["state"] in ("finished", "later"):
         late = f" Postponed: {', '.join(v['postponed'])}." if v["postponed"] else ""
-        return f"{news}Callback is installed and set up.{late} Start with: " + ("callback briefing" if news else "callback status")
+        return f"{news}Callback is installed and set up.{late} Start with: " + ("callback briefing" if "callback briefing" in news else "callback status")
     s, ck = v["stage"], v["check"]
     return (news + f"Callback setup is at step {number(s)} of {len(STAGES)}: {s.title}. {ck.problem}\n"
             "Run callback next --json (or scripts/cb next --json) and do the one action it gives, then run it again. "
@@ -616,6 +686,8 @@ def open_items(v: dict) -> list[tuple[str, str]]:
             continue
         label = f"Step {r['number']} of {len(STAGES)}: {r['title']} ({_mins(r['minutes'])})" + (", postponed" if r["state"] == "later" else "")
         out.append((label, f"callback next --now {r['key']}" if r["state"] == "later" else "callback next"))
+    if v.get("also"):
+        out.append((v["also"].problem, v["also"].command))
     return out
 
 
