@@ -377,17 +377,17 @@ def cmd_search(a) -> int:
             ("core",) if _guided(prof) else F.TIERS)
         rows, info = F.broaden(cfg, run, min_kept=a.min_kept, tiers=tiers)
         report = {k: v for rep in info["reports"].values() for k, v in rep.items()}
-        (d / "families.json").write_text(json.dumps(info["yields"], indent=1))
+        paths.write_whole(d / "families.json", json.dumps(info["yields"], indent=1))
     else:
         cfg["families"] = [f for f in cfg.get("families") or [] if (f or {}).get("tier", "core") == "core"] or cfg.get("families") or []
         rows, report = run(cfg)
         F.attribute(rows, cfg.get("families") or [])
     rows = dedupe.dedupe(rows + ([] if only else grow.earlier_today(d / "raw.json", cfg)))
-    (d / "raw.json").write_text(json.dumps(rows, indent=1))
-    (d / "sources.json").write_text(json.dumps(report, indent=1))
+    paths.write_whole(d / "raw.json", json.dumps(rows, indent=1))
+    paths.write_whole(d / "sources.json", json.dumps(report, indent=1))
     health.record(paths.me_dir(), report)
     groups, text = health.left_out(left)
-    (d / "left-out.json").write_text(json.dumps(groups, indent=1))
+    paths.write_whole(d / "left-out.json", json.dumps(groups, indent=1))
     out(f"Found {len(rows)} openings after removing duplicates. Saved to {d / 'raw.json'}.\n")
     _report_table(report)
     if grown:
@@ -477,7 +477,7 @@ def cmd_employers(a) -> int:
     raw = d / "raw.json"
     prev = json.loads(raw.read_text()) if raw.is_file() else []
     allrows = dedupe.dedupe(prev + got)
-    raw.write_text(json.dumps(allrows, indent=1))
+    paths.write_whole(raw, json.dumps(allrows, indent=1))
     out(f"Read {len(got)} openings from {len(rows)} employers; {len(allrows)} in today's results ({raw}).\n")
     _report_table(report)
     out("\nNext: python3 -m callback score")
@@ -494,7 +494,7 @@ def _signals(a) -> int:
     http = H.for_person(paths.me_dir(), max_requests=a.max_requests)
     rows, report = signals.collect(cfg, http, paths.me("runs"), days=a.days)
     d = run_dir()
-    (d / "signals.json").write_text(json.dumps(rows, indent=1))
+    paths.write_whole(d / "signals.json", json.dumps(rows, indent=1))
     out(f"{len(rows)} hiring signals (no posting yet). Saved to {d / 'signals.json'}.\n")
     if rows:
         out(md_table(rows, [("Employer", "company"), ("Signal", "title"), ("Date", "posted_at"), ("Link", "url")]))
@@ -556,14 +556,14 @@ def cmd_score(a) -> int:
     tr = open_tracker(prof.answers.get("tracker"))
     d = src.parent
     picked, rejected = select_jobs(kept, pol, tr.rows(), prior_picks=_prior_picks(skip=d), limit=a.limit)
-    (d / "scored.json").write_text(json.dumps(kept, indent=1))
-    (d / "dropped.json").write_text(json.dumps(dropped, indent=1))
-    (d / "rejected.json").write_text(json.dumps(rejected, indent=1))
+    paths.write_whole(d / "scored.json", json.dumps(kept, indent=1))
+    paths.write_whole(d / "dropped.json", json.dumps(dropped, indent=1))
+    paths.write_whole(d / "rejected.json", json.dumps(rejected, indent=1))
     added = tr.add(picked) if not a.no_track else []
     ids = {r["dedupe_key"]: r["id"] for r in tr.rows()}
     for p in picked:
         p["id"] = ids.get(p.get("dedupe_key"), "")
-    (d / "selected.json").write_text(json.dumps(picked, indent=1))
+    paths.write_whole(d / "selected.json", json.dumps(picked, indent=1))
     out(f"Scored {len(kept)}, dropped {len(dropped)} (deal breakers, blocklist, off-area or under your pay floor). "
         f"Picked {len(picked)}; {len(added)} new in the tracker; {len(rejected)} passed over (see rejected.json).\n")
     out(md_table(picked, [("#", "id"), ("Fit", "fit_score"), ("Tier", "tier"), ("Employer", "company"), ("Role", "title"),

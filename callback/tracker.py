@@ -272,7 +272,7 @@ class Tracker:
         if "status" in changes:
             changes["status"] = normalize_status(changes["status"])
             if changes["status"] == "submitted" and not (changes.get("submitted_at") or cur.get("submitted_at")):
-                changes["submitted_at"] = now()[:10]
+                changes["submitted_at"] = datetime.now().date().isoformat()  # the person's own day, not world time
         self._check_proof(cur, changes)
         before = cur.get("status")
         cur.update(changes)

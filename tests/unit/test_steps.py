@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from callback import cli, essentials, install, repair, schedule, steps, yamledit, yamlite
+from callback import cli, essentials, install, paths, repair, schedule, steps, yamledit, yamlite
 from callback.install import Part
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -452,3 +452,26 @@ def test_the_time_of_the_timer_is_read_back_from_every_kind():
     for h, m in ((6, 45), (23, 5)):
         for text in (schedule.launchd_plist(h, m), schedule.cron_line(h, m), schedule.systemd_units(h, m)["service"], schedule.task_xml(h, m)):
             assert schedule._set_time(text) == (h, m)
+
+
+def test_a_file_is_never_seen_half_written(tmp_path):
+    """The page and `callback next` read a run's files while the timer's search writes them."""
+    import threading
+    f, text, bad, stop = tmp_path / "raw.json", json.dumps([{"title": "x" * 900}] * 900), [], threading.Event()
+    paths.write_whole(f, text)
+
+    def read():
+        while not stop.is_set():
+            try:
+                json.loads(f.read_text(encoding="utf-8"))
+            except ValueError as e:
+                bad.append(e)
+            except OSError:
+                pass  # Windows, in the moment of the change
+    t = threading.Thread(target=read)
+    t.start()
+    for _ in range(150):
+        paths.write_whole(f, text)
+    stop.set()
+    t.join()
+    assert not bad and [p.name for p in tmp_path.iterdir()] == ["raw.json"]

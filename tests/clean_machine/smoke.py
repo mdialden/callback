@@ -146,10 +146,12 @@ def main() -> int:
 
         if timer:
             need(callback("schedule", "install", "--yes").returncode == 0, "the timer is installed")
-            for _ in range(48):
-                if state("timer") != "running":
+            for _ in range(240):  # asked often on purpose: next must not lose its place while the timer's search is saving files
+                got = step()
+                if not any(x["key"] == "timer" and x["state"] == "running" for x in got["stages"]):
                     break
-                time.sleep(10)
+                time.sleep(2)
+            say(f"next says: {got.get('problem')} " + ", ".join(f"{x['key']} {x['state']}" for x in got["stages"]))
             callback("schedule", "status")
             need(state("timer") == "done", "the computer's own timer ran a search")
             need(callback("schedule", "remove").returncode == 0 and state("timer") != "done", "the timer is removed, and next sees that")

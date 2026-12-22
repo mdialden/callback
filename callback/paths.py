@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -28,3 +29,17 @@ def kill_switch() -> Path:
 
 def is_killed() -> bool:
     return kill_switch().exists()
+
+
+def write_whole(p: Path, text: str) -> None:
+    """Replace a file in one go, so that someone reading it meanwhile (the page, `callback next`) never sees half of it."""
+    tmp = p.with_name(f".{p.name}.{os.getpid()}")
+    tmp.write_text(text, encoding="utf-8")
+    for _ in range(20):
+        try:
+            os.replace(tmp, p)
+            return
+        except PermissionError:  # Windows: a reader has it open for a moment
+            time.sleep(0.05)
+    tmp.unlink(missing_ok=True)
+    p.write_text(text, encoding="utf-8")
