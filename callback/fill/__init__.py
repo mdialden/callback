@@ -47,8 +47,8 @@ def profile_port(profile_dir: Path | None = None) -> int | None:
 # A small helper that holds a headless browser: it closes the browser when its input ends, which happens however the program that
 # started it stops, also when that one is killed. It is the browser's parent, so it can never stop another program by mistake.
 KEEPER = """
-import subprocess, sys, threading
-p = subprocess.Popen(sys.argv[1:], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+import os, signal, subprocess, sys, threading
+p = subprocess.Popen(sys.argv[1:], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 def end():
     sys.stdin.buffer.read()
     p.terminate()
@@ -57,7 +57,13 @@ def end():
     except subprocess.TimeoutExpired:
         p.kill()
 threading.Thread(target=end, daemon=True).start()
-sys.exit(p.wait())
+code = p.wait()
+if os.name != "nt":
+    try:
+        os.killpg(p.pid, signal.SIGKILL)  # a part of the browser can stay behind, busy, after the browser itself has ended
+    except OSError:
+        pass
+sys.exit(code)
 """
 
 

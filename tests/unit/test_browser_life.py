@@ -51,6 +51,16 @@ def test_terminate_closes_a_headless_browser(tmp_path):
 
 
 @posix
+def test_no_part_of_the_browser_stays_behind(tmp_path):
+    """Seen with a real Chrome: the browser had ended and one of its helpers went on, at full speed."""
+    main = f"import subprocess, sys, time\nsubprocess.Popen([sys.executable, '-c', {STAND_IN!r}, {str(tmp_path / 'pid')!r}])\ntime.sleep(120)"
+    p = fill.Tied([sys.executable, "-c", main])
+    pid = pid_in(tmp_path / "pid")
+    p.terminate()
+    assert gone(pid)
+
+
+@posix
 @pytest.mark.parametrize("how", [signal.SIGKILL, signal.SIGINT, signal.SIGTERM])
 def test_a_headless_browser_ends_with_the_program_that_started_it(tmp_path, how):
     """Also when that program is killed and cannot clean up."""
