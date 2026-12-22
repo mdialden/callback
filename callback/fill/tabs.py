@@ -28,6 +28,7 @@ from .cdp import Browser, CDPError, Tab
 from .guard import SubmitRefused
 
 LIB = (Path(__file__).parent / "js" / "tabs.js").read_text(encoding="utf-8")
+LIB_V = int(re.search(r"__cbt\.v === (\d+)", LIB).group(1))
 
 
 # --------------------------------------------------------------------------- pages
@@ -48,9 +49,18 @@ def default_pages(b: Browser) -> list[dict]:
             if t.get("type") == "page" and t.get("browserContextId") not in others]
 
 
+def new_page(b: Browser) -> str:
+    """A new page in a window of its own, behind what the person is looking at. A tab hidden behind another one in the same window
+    runs at the lowest priority: on a busy computer one form took nine minutes there, and seconds in a window of its own."""
+    try:
+        return b.call("Target.createTarget", {"url": "about:blank", "background": True, "newWindow": True})["targetId"]
+    except CDPError:  # a browser without windows of its own
+        return b.call("Target.createTarget", {"url": "about:blank", "background": True})["targetId"]
+
+
 def open_tab(b: Browser, url: str, wait: float = 25) -> Tab:
     """A new page in the default context. Never closes or reuses another tab."""
-    tid = b.call("Target.createTarget", {"url": "about:blank", "background": True})["targetId"]
+    tid = new_page(b)
     tab = b.attach(tid)
     if url:
         tab.goto(url, wait=wait)
@@ -90,8 +100,12 @@ class Frame:
         return (r.get("result") or {}).get("value")
 
     def lib(self, fn: str, *args):
-        self.eval(LIB)
-        return self.eval(f"globalThis.__cbt.{fn}({', '.join(json.dumps(a) for a in args)})")
+        call = f"globalThis.__cbt && globalThis.__cbt.v === {LIB_V} ? {{r: globalThis.__cbt.{fn}({', '.join(json.dumps(a) for a in args)})}} : 0"
+        got = self.eval(call)  # one trip to the page when the helpers are there already
+        if not got:
+            self.eval(LIB)
+            got = self.eval(call) or {}
+        return got.get("r")
 
     def object_id(self, sel: str) -> str | None:
         params = {"expression": "(() => { const ds = [document]; document.querySelectorAll('iframe').forEach(f => { try { if (f.contentDocument) ds.push(f.contentDocument); } catch (e) {} });"
@@ -155,9 +169,9 @@ def frames(tab: Tab) -> list[Frame]:
 
 # --------------------------------------------------------------------------- reading
 
-def dump(tab: Tab) -> list[dict]:
+def dump(tab: Tab, frs: list[Frame] | None = None) -> list[dict]:
     rows = []
-    for i, fr in enumerate(frames(tab)):
+    for i, fr in enumerate(frs or frames(tab)):
         try:
             for f in fr.lib("fields") or []:
                 rows.append({**f, "frame": i})
@@ -166,9 +180,9 @@ def dump(tab: Tab) -> list[dict]:
     return rows
 
 
-def page_state(tab: Tab) -> dict:
+def page_state(tab: Tab, frs: list[Frame] | None = None) -> dict:
     st = {"url": "", "text": "", "buttons": [], "widgets": [], "step": [], "review": False}
-    for fr in frames(tab):
+    for fr in frs or frames(tab):
         try:
             p = fr.lib("page") or {}
         except CDPError:

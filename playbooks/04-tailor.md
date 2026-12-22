@@ -10,6 +10,8 @@ A one-page resume (two pages only where the field or country expects a CV) and a
 - `templates/resume/*.html`, `templates/cover-letter.html`, `templates/resume.html` (hand-fill guide), `templates/cover.md`, country pack (CV vs resume norms, photo and date-of-birth norms).
 
 ## Steps
+**Applying to several roles?** `callback apply <ids>` makes and checks the documents of each role on its way to the filled form (playbook 08). Use this playbook for one role, or when a check fails.
+
 **Engine.** `callback tailor <id>` writes `me/packs/<id>/`: `resume.html` and `.pdf` (templates `templates/resume/classic|modern|compact.html`, one-page fit), `cover.md`, `cover.txt`, `cover.html` (`templates/cover-letter.html`), `claims.md` and `ats.txt`, and fails if a line has no source in the record or the ATS gate fails. `--style` and `--pages` override the person's preferences. If you edit the cover letter, edit `cover.md` only, then run `tailor <id> --cover-edited`: it checks every line again and remakes cover.txt, cover.html and the PDFs, so no stale PDF is left. If Callback cannot run here, do the steps below by hand; the result is the same files.
 
 0. **Source of truth.** Build only from the latest state pack printed in this chat (or the saved files). If no pack is in view, ask the person to paste it. Never rebuild facts from memory of the conversation.

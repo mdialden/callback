@@ -4,11 +4,12 @@ from pathlib import Path
 
 import pytest
 
+from conftest import free_port
 from callback import build
 
 FIX = Path(__file__).parent / "fixtures" / "fill"
 pytestmark = pytest.mark.skipif(not build.find_chrome(), reason="needs Chrome")
-PORT = 9471
+PORT = free_port()
 
 
 class FakeStore:

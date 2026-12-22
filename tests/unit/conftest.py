@@ -1,4 +1,5 @@
 import shutil
+import socket
 import sys
 from pathlib import Path
 
@@ -7,6 +8,13 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 FIX = Path(__file__).parent / "fixtures"
+
+
+def free_port() -> int:
+    """A port nobody uses now, so that two test runs on one computer never share a browser."""
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
 
 
 @pytest.fixture

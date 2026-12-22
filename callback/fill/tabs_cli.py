@@ -33,19 +33,13 @@ from .progress import Progress
 TAB_ACTIONS = ("tab", "dump", "set", "file", "text", "secret", "nav", "opts", "indeed-check", "live", "next")
 
 
-def _port(a) -> int:
-    return a.port or int(os.environ.get("CALLBACK_CDP_PORT", "9333"))
-
-
 def _browser(a, out) -> Browser | None:
-    port = _port(a)
-    if not tabs.browser_up(port):
-        if a.port or os.environ.get("CALLBACK_CDP_PORT"):
-            out(f"No browser is listening on port {port}. Open the job-search browser with remote debugging on, then retry.")
-            return None
-        from . import launch
-        launch(port, headless=a.headless)
-    return Browser(port)
+    from . import open_browser
+    given = a.port or int(os.environ.get("CALLBACK_CDP_PORT") or 0)
+    if given and not tabs.browser_up(given):
+        out(f"No browser is listening on port {given}. Open the job-search browser with remote debugging on, then retry.")
+        return None
+    return Browser(open_browser(a.port, a.headless)[0])
 
 
 def _tab_for(b: Browser, prog: Progress, ref: str | None, page: str | None):
@@ -181,7 +175,7 @@ def live_pass(tab, item: dict, prog: Progress, answers_file: str | None, out) ->
         given = {}
         for x in data.get("answers") or []:
             if isinstance(x, dict) and x.get("value") is not None:
-                given[texts.get(str(x.get("id")), str(x.get("id")))] = x["value"]
+                given[texts.get(str(x.get("id")), str(x.get("id")))] = {"value": x["value"], "from": x.get("from")}
     res = live.run(tab, item, prof.answers, prof.record, prof.facts, prof.root, given=given,
                    agent_file=prog.dir / f"live-{rid}.json", name=prof.name)
     out(f"Live answers ({res['mode']}): filled {len(res['filled'])}, left {len(res['left'])}.")

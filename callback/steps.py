@@ -305,6 +305,33 @@ def check_answers(c: Context) -> Check:
 SENT = ("submitted", "confirmed", "replied", "interview", "offer", "accepted", "rejected")
 
 
+def _apply_step(c: Context, ck: Check) -> Check | None:
+    """The `callback apply` way: practice form, pick, fill, the person's Submit. None when there is no job yet, no browser, or the person said no to one."""
+    from .build import find_chrome
+    from .fill.apply import SENT_V, practice_memo
+    level = (c.prof.answers.get("permissions") or {}).get("L4")
+    if not c.rows or not find_chrome() or level is False or str(level).strip().lower() in ("no", "false"):
+        return None
+    ck.read = "playbooks/08-tab-fill.md"
+    if not practice_memo(c.me):
+        ck.problem, ck.minutes = "The form-filling browser has not been tried on this computer yet.", 2
+        ck.say = "A browser window opens and fills a practice form that lives on this computer, with a made-up person. Nothing is sent. Look at the window: this is how real forms will look."
+        ck.command = "callback apply --practice"
+        return ck
+    st = {i: r for i, r in (_json(c.me / "apply" / "state.json", {}).get("roles") or {}).items() if r.get("verdict") and r["verdict"] != SENT_V}
+    if st:
+        ck.problem = "The first application is not sent yet."
+        ck.command, ck.say = "callback apply --json", "This carries on with the open forms. Do the one thing in `next`; the person presses Submit, then `callback apply --submitted`."
+        return ck
+    ck.kind = "ask"
+    ck.questions = ["Which of these jobs should we apply to first?"]
+    yes = "" if c.prof.permission("L4") else " --yes"
+    if yes:
+        ck.questions.append("May Callback open a browser window and fill application forms for you? You check every form and press Submit yourself.")
+    ck.say, ck.command = "Pick one job. The resume, the letter and the form are done for you, up to the Submit button.", f"callback apply <number of the job>{yes} --json"
+    return ck
+
+
 def check_application(c: Context) -> Check:
     packs = c.me / "packs"
 
@@ -318,6 +345,9 @@ def check_application(c: Context) -> Check:
         proof = f"confirmed: {r.get('evidence_ref')}" if r.get("verified") == "yes" else "you said you sent it; no confirmation email or page seen yet"
         return Check(True, f"{r.get('title')} at {r.get('company')} ({proof})")
     ck = Check(False, problem="No application has gone out yet.", minutes=15)
+    auto = _apply_step(c, ck)
+    if auto:
+        return auto
     ready = [r for r in c.rows if r.get("status") in ("ready", "filled") and pack(r.get("id"))]
     fix = [r for r in c.rows if r.get("status") == "packed"]
     if ready:

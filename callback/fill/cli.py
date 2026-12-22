@@ -30,7 +30,7 @@ def add_arguments(p: argparse.ArgumentParser) -> None:
     p.add_argument("--headless", action="store_true")
     p.add_argument("--yes", action="store_true", help="you said yes to L4 (browser) in this session")
     p.add_argument("--route", choices=["online", "email", "phone", "walk_in", "paper", "agency"])
-    p.add_argument("--port", type=int, help="debugging port of the browser to use (default CALLBACK_CDP_PORT or 9333)")
+    p.add_argument("--port", type=int, help="debugging port of the browser to use (default: Callback's own profile, or CALLBACK_CDP_PORT)")
     p.add_argument("--page", help="tab id or URL part of one page in the default context")
     p.add_argument("--url", help="fill tab: the application link, when the role is not in the tracker")
     p.add_argument("--resume", help="fill tab: resume file (default: the pack's)")
@@ -202,7 +202,6 @@ def _routed(item: dict, r: dict, prof, guidance: str) -> dict:
 
 def _jobbank(a, ids, prof, tr, prog, out) -> int:
     """Job Bank postings at the slow pace, in the dedicated browser."""
-    import os
     from datetime import date
     from . import jobbank, systems
     if not prof.permission("L4") and not a.yes:
@@ -217,11 +216,9 @@ def _jobbank(a, ids, prof, tr, prog, out) -> int:
     if not rows:
         out("No Job Bank roles to stage.")
         return 0
-    from . import launch
+    from . import open_browser
     from .cdp import Browser
-    port = a.port or int(os.environ.get("CALLBACK_CDP_PORT", "9333"))
-    launch(port, headless=a.headless)
-    b = Browser(port)
+    b = Browser(open_browser(a.port, a.headless)[0])
     try:
         tab = b.new_tab("about:blank")
         out(f"Job Bank: {len(rows[: a.max])} posting(s), 20 seconds or more apart. Leave the browser alone until it says done.")

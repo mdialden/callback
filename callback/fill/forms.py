@@ -33,11 +33,13 @@ GUARD_JS = r"""
 (() => {
   if (window.__callbackGuard) return 'already';
   window.__callbackGuard = true;
-  const block = function () { throw new Error('Callback guard: the person presses Submit, not a script'); };
+  // While Callback works on the page, no script may send the form. Once the page is handed over, the person's own Submit must work,
+  // also on sites whose button sends the form by script.
+  const block = (own) => function (...a) { if (window.__callbackHandedOver) return own.apply(this, a); throw new Error('Callback guard: the person presses Submit, not a script'); };
   const docs = [document]; document.querySelectorAll('iframe').forEach(f => { try { if (f.contentDocument) docs.push(f.contentDocument); } catch (e) {} });
   for (const d of docs) {
     const W = d.defaultView; if (!W) continue;
-    try { W.HTMLFormElement.prototype.submit = block; W.HTMLFormElement.prototype.requestSubmit = block; } catch (e) {}
+    try { const P = W.HTMLFormElement.prototype; P.submit = block(P.submit); P.requestSubmit = block(P.requestSubmit); } catch (e) {}
     d.addEventListener('click', (ev) => {
       const el = ev.target && ev.target.closest && ev.target.closest('button,input[type=submit],a[role=button],[role=button]');
       if (!el) return;

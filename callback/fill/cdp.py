@@ -60,9 +60,18 @@ class WebSocket:
     def send(self, text: str) -> None:
         self.sock.sendall(self.encode(text.encode()))
 
-    def _read(self, n: int) -> bytes:
+    def _read(self, n: int, inside: bool = True) -> bytes:
+        """n bytes. Between messages a quiet browser is a TimeoutError; inside one the rest is on its way, so a slow computer
+        gets more time (losing half a message would lose the connection)."""
+        slow = 0
         while len(self.buf) < n:
-            chunk = self.sock.recv(65536)
+            try:
+                chunk = self.sock.recv(65536)
+            except (TimeoutError, socket.timeout):
+                slow += 1
+                if not inside or slow > 4:
+                    raise
+                continue
             if not chunk:
                 raise CDPError("websocket closed")
             self.buf += chunk
@@ -72,7 +81,7 @@ class WebSocket:
     def recv(self) -> str:
         parts = []
         while True:
-            b1, b2 = self._read(2)
+            b1, b2 = self._read(2, inside=bool(parts) or bool(self.buf))
             fin, opcode = b1 & 0x80, b1 & 0x0F
             n = b2 & 0x7F
             if n == 126:
@@ -150,7 +159,7 @@ class Browser:
 
     def __init__(self, port: int, host: str = "127.0.0.1", transport: str | None = None):
         self.base = f"http://{host}:{port}"
-        info = json.load(urllib.request.urlopen(self.base + "/json/version", timeout=5))
+        info = json.load(urllib.request.urlopen(self.base + "/json/version", timeout=20))
         self.ws = connect(info["webSocketDebuggerUrl"], transport)
         self.mid = 0
         self.events: list[dict] = []
@@ -163,7 +172,10 @@ class Browser:
         self.ws.send(json.dumps(msg))
         end = time.monotonic() + timeout
         while time.monotonic() < end:
-            data = json.loads(self.ws.recv())
+            try:
+                data = json.loads(self.ws.recv())
+            except (TimeoutError, socket.timeout):  # a busy computer: the page has not answered yet
+                continue
             if data.get("id") == self.mid:
                 if "error" in data:
                     raise CDPError(f"{method}: {data['error'].get('message')}")
@@ -275,12 +287,10 @@ class Tab:
         return "ok"
 
     def mouse(self, x: float, y: float) -> None:
-        for t in ("mouseMoved", "mousePressed", "mouseReleased"):
-            p = {"type": t, "x": x, "y": y}
-            if t != "mouseMoved":
-                p.update(button="left", clickCount=1)
-            self.call("Input.dispatchMouseEvent", p)
-            time.sleep(0.03)
+        # No mouseMoved first: in a tab that is not in front, Chrome keeps that event until the next drawn frame, up to half a minute.
+        for t in ("mousePressed", "mouseReleased"):
+            self.call("Input.dispatchMouseEvent", {"type": t, "x": x, "y": y, "button": "left", "clickCount": 1})
+            time.sleep(0.02)
 
     def type_text(self, text: str) -> None:
         self.call("Input.insertText", {"text": text})

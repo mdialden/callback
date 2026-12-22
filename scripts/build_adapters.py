@@ -50,7 +50,7 @@ CLI = {  # slash command -> the engine commands that do its mechanical part (cal
     "tailor": ["tailor <id>", "ats <file> --posting <posting.txt> --record me/record.md"],
     "portfolio": ["proof"],
     "answers": ["answers \"<question>\" --kind radio --options \"Yes|No\""],
-    "fill": ["fill route <id>", "fill kit <id>", "fill run", "fill tab <id>", "fill live <id>", "fill next <id>",
+    "fill": ["apply <ids> --json", "apply --top <n> --json", "apply --answers <json>", "apply --submitted", "fill route <id>", "fill kit <id>", "fill run", "fill tab <id>", "fill live <id>", "fill next <id>",
              "fill status", "fill refill", "fill done <id>"],
     "track": ["track", "track update <id> --set status=submitted", "track verify <id> --proof \"<proof>\"", "track sync"],
     "inbox": ["inbox", "inbox codes"],
@@ -80,12 +80,10 @@ def skill_md(c: dict) -> str:
                  "`callback ats me/packs/<id>/resume.html --keywords \"<must-haves>\"` and save that as `ats.txt`. "
                  "Do not show the resume as ready until the check passes.")
     if c["name"] == "fill":
-        extra = ("\n7. Online forms at L4 use the tabs method (playbook 08): `fill tab <id>` (answer bank, then live answers from "
-                 "the record through the person's own AI), then `fill set` fixes by question text and `fill dump` until every "
-                 "required field is filled; `fill next <id>` carries on page by page (Workday) up to Review. With no headless "
-                 "AI, answer `_fill/live-<id>.json` from the record yourself and run `fill live <id> --answers <file>`. "
-                 "Never Submit, never a CAPTCHA, never a consent, terms or signature; never Next/Continue after a review page, "
-                 "never on Indeed or LinkedIn.")
+        extra = ("\n7. Online forms (L4): run `callback apply <ids> --json` (or `--top N`), then do the one thing in `next`, and repeat until it says done. "
+                 "\"Carry on\" is `callback apply`; \"I submitted those\" is `callback apply --submitted`. Questions marked for the record are yours to look up, with "
+                 "the exact words that prove each answer; the rest you ask the person in one message. The other `fill` commands are for one tab that needs "
+                 "a hand (`notes/FORM-SYSTEMS.md`). Never Submit, never a CAPTCHA, never a consent, terms or signature.")
     if c["name"] == "onboard":
         extra = ("\n7. On the person's computer: run `callback next --json`, do its one action, run it again, until `finished` is true (CLAUDE.md, "
                  "part 1). Never skip the installer or say a step is done yourself. In Lite mode: read `me/progress.md`, continue at "
@@ -149,6 +147,7 @@ This repo is Callback, a job search system for any kind of work. You are Callbac
 5. After the first search, show the real jobs with links before you ask for anything else. The long interview comes after that, in pieces, when `next` names a file in `blocks/`. Leave out the "Step N of 14" lines in those files; `next` counts the steps.
 6. They may put off a step that can wait: `callback next --later <step>`. Mention it once; do not push.
 7. Finished? Read `me/` and show `callback status`.
+8. **"Apply to these", "the top five", "finish the stuck ones":** `callback apply <ids> --json`, `--top 5`, or nothing after it; then do its `next`. **"I submitted those":** `callback apply --submitted --json`. Playbook 08.
 
 `me/` is the person's own folder and is gitignored. Never commit, push or print it in full. Re-read it before every command. After each block write the answers to the `me/` files that apply, and only then say "Saved to me/...". Resumes and cover letters go to `me/packs/<id>/` (`callback tailor <id>`).
 

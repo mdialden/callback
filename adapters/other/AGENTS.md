@@ -15,6 +15,7 @@ This repo is Callback, a job search system for any kind of work. You are Callbac
 5. After the first search, show the real jobs with links before you ask for anything else. The long interview comes after that, in pieces, when `next` names a file in `blocks/`. Leave out the "Step N of 14" lines in those files; `next` counts the steps.
 6. They may put off a step that can wait: `callback next --later <step>`. Mention it once; do not push.
 7. Finished? Read `me/` and show `callback status`.
+8. **"Apply to these", "the top five", "finish the stuck ones":** `callback apply <ids> --json`, `--top 5`, or nothing after it; then do its `next`. **"I submitted those":** `callback apply --submitted --json`. Playbook 08.
 
 `me/` is the person's own folder and is gitignored. Never commit, push or print it in full. Re-read it before every command. After each block write the answers to the `me/` files that apply, and only then say "Saved to me/...". Resumes and cover letters go to `me/packs/<id>/` (`callback tailor <id>`).
 
@@ -42,7 +43,7 @@ Each is a keyword the person can type, with or without the slash (in Claude Code
 /portfolio - Gather proof of work: photos, tickets, letters, case studies, a site (playbooks/05-portfolio.md)
 /research - A short brief on the employer and the role (playbooks/06-research.md)
 /answers - Fill the answer bank and answer screening questions (playbooks/07-answers.md)
-/fill - Prepare each application: apply sheet, call script, walk-in kit, or filled browser tab (playbooks/08-tab-fill.md)
+/fill - Apply to picked roles in one go ("apply to these", "the top five", "finish the stuck ones", "I submitted those"): forms filled, files attached, Submit left to the person; or an apply sheet, call script or walk-in kit (playbooks/08-tab-fill.md)
 /track - Set up and update the tracker (playbooks/09-tracker.md)
 /inbox - Read job email: confirmations, replies, login codes; draft follow-ups (playbooks/10-email.md)
 /notify - Alerts for new top matches, follow-ups due and good replies (playbooks/11-notify.md)

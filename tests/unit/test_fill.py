@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from conftest import free_port
 from callback import build
 from callback.fill import forms
 
@@ -53,8 +54,9 @@ def test_fill_real_form_never_submits(prof, tmp_path):
     from callback.fill.cdp import Browser
     pdf = tmp_path / "r.pdf"
     pdf.write_bytes(b"%PDF-1.4\n" + b"0" * 2000)
-    proc = fill.launch(9466, tmp_path / "profile", headless=True)
-    b = Browser(9466)
+    port = free_port()
+    proc = fill.launch(port, tmp_path / "profile", headless=True)
+    b = Browser(port)
     try:
         item = {"id": "1", "company": "Test", "title": "T", "url": (FIX / "form.html").resolve().as_uri(), "country": "US",
                 "files": {"resume": str(pdf)}}

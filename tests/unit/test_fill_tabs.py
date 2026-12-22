@@ -12,11 +12,12 @@ from pathlib import Path
 
 import pytest
 
+from conftest import free_port
 from callback import build
 from callback.fill import guard
 
 FIX = Path(__file__).parent / "fixtures" / "tabs"
-PORT = 9473
+PORT = free_port()
 needs_chrome = pytest.mark.skipif(not build.find_chrome(), reason="needs Chrome")
 NOSLEEP = lambda s: None  # noqa: E731
 

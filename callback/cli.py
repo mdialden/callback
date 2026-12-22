@@ -43,6 +43,7 @@ COMMANDS = {
     "dashboard": "Write me/dashboard.html (open it in a browser)",
     "digest": "Write today's digest to me/digest/",
     "daily": "Today's loop: search, score, packs, digest, dashboard (never submits)",
+    "apply": "Fill application forms, start to finish: picked roles in, filled forms out; you press Submit",
     "fill": "Prepare applications: apply sheets, kits, or filled browser tabs; you press Submit",
     "inbox": "Read job email (read-only): confirmations, replies, login codes",
     "notify": "Send today's digest to your own phone or email (--dry-run, --test, --status)",
@@ -844,6 +845,17 @@ def cmd_daily(a) -> int:
     return 1 if failed else 0
 
 
+def cmd_apply(a) -> int:
+    from .schedule import is_scheduled
+    if is_scheduled():
+        out("Refused: filling forms never runs on a timer. Run /fill yourself.")
+        return 1
+    if not need_me():
+        return 1
+    from .fill.apply import main as apply_main
+    return apply_main(a, out=out)
+
+
 def cmd_fill(a) -> int:
     from .schedule import is_scheduled
     if is_scheduled():
@@ -1251,6 +1263,8 @@ def build_parser() -> argparse.ArgumentParser:
     p["daily"].add_argument("--max-requests", type=int, default=900)
     p["daily"].add_argument("--minutes", type=float, default=5, help="time for reading employers' own boards")
     p["daily"].add_argument("--terms", type=int, default=4)
+    from .fill.apply import add_arguments as apply_args
+    apply_args(p["apply"])
     from .fill.cli import add_arguments as fill_args
     fill_args(p["fill"])
     i = p["inbox"]
@@ -1325,8 +1339,9 @@ def main(argv=None) -> int:
     else:
         parser = build_parser()
         a, extra = parser.parse_known_args(argv)
-        if extra and a.cmd == "fill" and not any(x.startswith("-") for x in extra):
-            a.args = list(a.args or []) + extra  # role ids or labels given after the options
+        if extra and a.cmd in ("fill", "apply") and not any(x.startswith("-") for x in extra):
+            slot = "args" if a.cmd == "fill" else "ids"
+            setattr(a, slot, list(getattr(a, slot) or []) + extra)  # role ids or labels given after the options
         elif extra:
             parser.error("unrecognized arguments: " + " ".join(extra))
     if not a.cmd:

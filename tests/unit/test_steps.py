@@ -166,8 +166,27 @@ def test_first_application_needs_files_or_proof(new, monkeypatch):
     (d / "resume.html").write_text("x")
     assert "no confirmation" in steps.check_application(c).evidence
     c._rows = [{"id": "1", "title": "T", "company": "A", "status": "ready", "url": "https://example.com"}]
+    monkeypatch.setattr("callback.build.find_chrome", lambda: "")  # no browser on this computer: the person's own way
     ck = steps.check_application(c)
     assert not ck.ok and ck.kind == "person" and "press Submit yourself" in ck.say
+
+
+def test_first_application_with_a_browser(new, monkeypatch):
+    memo = {}
+    monkeypatch.setattr("callback.build.find_chrome", lambda: "/chrome")
+    monkeypatch.setattr("callback.fill.apply.practice_memo", lambda d: memo)
+    c = steps.Context()
+    c._rows = [{"id": "1", "title": "T", "company": "A", "status": "shortlisted"}]
+    ck = steps.check_application(c)
+    assert ck.kind == "command" and ck.command == "callback apply --practice"
+    memo["ok"] = True
+    ck = steps.check_application(c)
+    assert ck.kind == "ask" and "callback apply" in ck.command and "--yes" in ck.command and "press Submit yourself" in " ".join(ck.questions)
+    (new / "apply").mkdir()
+    (new / "apply" / "state.json").write_text(json.dumps({"roles": {"1": {"verdict": "Just Submit"}}}))
+    assert steps.check_application(c).command == "callback apply --json"
+    c.prof.answers["permissions"] = {"L4": False}
+    assert "callback apply" not in steps.check_application(c).command  # they said no browser
 
 
 def test_inbox_needs_a_read_that_worked(new):
