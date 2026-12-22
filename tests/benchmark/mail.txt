@@ -1,0 +1,125 @@
+# Made-up emails for measuring how job email is sorted. SYNTHETIC: no real person, employer or message.
+# set | kind | sender name | sender domain | bulk (has List-Unsubscribe) | subject | body   (\n = new line)
+# Kinds job_ad and other must never count as an employer's reply. Set A was used while writing the rules; set B was held back.
+A|confirmation|Harbour Foods|harbourfoods.example|0|Thank you for applying|Hi Dana,\nThank you for applying for the Line Cook position at Harbour Foods. Our team will review your application and, if there is a match, we will contact you to schedule an interview.
+A|confirmation|Northline Dental|greenhouse-mail.io|0|Thank you for your application to Northline Dental|Dana, thanks for your interest in the Dental Receptionist role. We received your application and will be in touch if your background is a fit.
+A|confirmation|Workday|myworkday.com|0|Your application has been submitted: Warehouse Associate R-20331|Dear Dana,\nYour application for Warehouse Associate has been received. You can check your status by signing in to your candidate account.
+A|confirmation|Indeed Apply|indeed.com|0|Indeed Application: Warehouse Associate|Application submitted\nWarehouse Associate\nOakridge Logistics - Denver, CO\nThe following items were sent to Oakridge Logistics. Good luck!
+A|confirmation|LinkedIn|linkedin.com|1|Dana, your application was sent to Brightwater Clinics|Your application was sent to Brightwater Clinics\nMedical Assistant\nApplied on December 14, 2026\nNow, take these next steps for more success\nView similar jobs you may be interested in
+A|confirmation|Lakeside School District|governmentjobs.com|0|Application Received - Custodian II|This email confirms that your application for Custodian II was received by Lakeside School District. Please do not reply to this message.
+A|confirmation|Tom Ferris|ferrisplumbing.example|0|Re: Apprentice plumber job|Got your resume Dana, thanks for sending it over. I'll take a look this week.
+A|confirmation|Cedar Hill Care|cedarhillcare.example|0|We've got your application|Hello Dana, this is just to let you know your application for Care Aide reached us safely. Selected candidates will be invited for an interview in January.
+A|interview|Priya Nand|oakridgelogistics.example|0|Oakridge Logistics - next steps|Hi Dana,\nThanks for applying for Warehouse Associate. We'd like to set up a 20 minute phone interview. Are you free Tuesday 22 December at 2:00 pm or Wednesday morning?
+A|interview|Brightwater Clinics Recruiting|ashbyhq.com|0|Interview availability: Medical Assistant|Hi Dana, we enjoyed reading your application and would like to invite you to interview with our clinic manager. Please choose a time using the link below.
+A|interview|Marcus Bell|harbourfoods.example|0|coming in for a trial shift?|Hey Dana, chef liked your application. Can you come in for a trial shift on Thursday at 4pm? Bring non-slip shoes.
+A|interview|Northline Dental|northlinedental.example|0|Your interview is confirmed|Your interview for Dental Receptionist is confirmed for Monday, December 28 at 10:30 AM at 14 Example Street. Please bring photo ID.
+A|interview|Elena Ruiz|cedarhillcare.example|0|Care Aide position|Hello Dana,\nWould you have time for a quick chat this week about the Care Aide role? I'm free most afternoons.\nElena
+A|interview|Lakeside School District|lakesideschools.example|0|Custodian II: invitation to panel interview|You have been selected to interview for Custodian II. Interviews will be held January 6. Please reply by December 30 to confirm.
+A|request|HR Team|oakridgelogistics.example|0|Documents needed for your application|Hi Dana, before we can go on we need a copy of your forklift certificate and two references. Please send them by Friday.
+A|request|Marcus Bell|harbourfoods.example|0|quick question|Hi Dana, are you still interested in the line cook job? And what are your pay expectations?
+A|request|Northline Dental|northlinedental.example|0|Re: Dental Receptionist|Thanks for applying. Could you confirm that you can work Saturdays, and when you could start?
+A|request|Cedar Hill Care|cedarhillcare.example|0|Background check consent form|Dana, please complete the background check authorization form attached so that we can continue with your application for Care Aide.
+A|assessment|Oakridge Logistics|criteriacorp.example|0|Oakridge Logistics has invited you to take an assessment|As part of your application for Warehouse Associate, please complete the online assessment. It takes 25 minutes. The link expires on December 24.
+A|assessment|Brightwater Clinics|brightwater.example|0|Next step: typing test|Hi Dana, the next step for Medical Assistant is a short typing test. You have 3 days to finish it.
+A|assessment|HireVue|hirevue.example|0|Lakeside Transit would like you to complete a one-way video interview|Hello Dana, Lakeside Transit invites you to record a one-way video interview for the Bus Operator role. Complete it by December 29.
+A|offer|Priya Nand|oakridgelogistics.example|0|Offer of employment - Warehouse Associate|Dear Dana, we are pleased to offer you the position of Warehouse Associate, starting January 11. The offer letter is attached. Please sign by December 23.
+A|offer|Marcus Bell|harbourfoods.example|0|Welcome to the team!|Hey Dana, great shift on Thursday. We'd love to have you join us as a line cook at $24 an hour. Let me know if you accept and when you can start.
+A|rejection|Brightwater Clinics|greenhouse-mail.io|0|Update on your application|Hi Dana, thank you for your interest in the Medical Assistant position. After careful consideration, we have decided to move forward with other candidates whose experience more closely matches our needs.
+A|rejection|Lakeside School District|governmentjobs.com|0|Notice of status: Custodian II|Thank you for applying. We regret to inform you that you were not selected for the Custodian II position. We encourage you to apply for future openings.
+A|rejection|Indeed|indeed.com|0|An update on your application from Harbour Foods|Thank you for applying to the Line Cook position at Harbour Foods. Unfortunately, Harbour Foods has moved to the next step in their hiring process, and your application was not selected at this time.
+A|rejection|Workday|myworkday.com|0|Warehouse Associate R-20331|Dear Dana, Thank you for taking the time to interview with us. We will not be proceeding with your candidacy for this role. We wish you success in your job search.
+A|rejection|Tom Ferris|ferrisplumbing.example|0|Re: Apprentice plumber job|Hi Dana, sorry, we've filled the apprentice spot. I'll keep your number for the spring.
+A|auto_reply|Elena Ruiz|cedarhillcare.example|0|Automatic reply: Care Aide application|I am out of the office until January 4 with limited access to email. For urgent matters call the front desk.
+A|auto_reply|jobs|harbourfoods.example|0|Re: Following up|Thank you for your message. This mailbox is not monitored. Please do not reply to this email.
+A|otp|Workday|myworkday.com|0|Verify your candidate account|Your verification code is 482913. It expires in 10 minutes.
+A|otp|Greenhouse|greenhouse-mail.io|0|Security code for your application to Northline Dental|Copy and paste this code into the security code field on your application: 7QK2M4X9\nAfter you enter the code, resubmit your application.
+A|recruiter|Sam Okoro|peakstaffing.example|0|Warehouse role in Aurora, $23/hr|Hi Dana, I'm a recruiter with Peak Staffing. I came across your profile and have a warehouse lead role in Aurora that could suit you. Do you have 10 minutes tomorrow?
+A|recruiter|LinkedIn|linkedin.com|0|Jo Mensah sent you a message|Jo Mensah, Talent Acquisition at Example Freight: Hi Dana, I'm reaching out about an opportunity for a dispatcher. Would you be open to a chat?
+A|job_ad|Indeed|indeed.com|1|Warehouse Associate at Oakridge Logistics and 24 more new jobs in Denver, CO|New jobs for you\nWarehouse Associate, Oakridge Logistics, $21 an hour. Apply now\nOrder Picker, Example Freight. Easily apply\nSee all jobs
+A|job_ad|LinkedIn Job Alerts|linkedin.com|1|"medical assistant": Brightwater Clinics is hiring|Your job alert for medical assistant in Denver\n3 new jobs match your preferences\nMedical Assistant, Brightwater Clinics. Actively recruiting
+A|job_ad|ZipRecruiter|ziprecruiter.com|1|Dana, Harbour Foods wants you to apply!|Harbour Foods thinks you could be a great match for Line Cook. Apply now to be one of the first applicants. Your interview could be this week!
+A|job_ad|Indeed|indeed.com|1|How to answer "tell me about yourself" in an interview|Career Guide\nPrepare for your next interview with these 10 tips. Practice common interview questions and get the job offer you deserve.
+A|job_ad|LinkedIn Premium|linkedin.com|1|Dana, stand out to hiring managers|Get your job offer faster with Premium. See who viewed your profile and how you compare to other candidates. Try 1 month free.
+A|job_ad|Glassdoor|glassdoor.com|1|You're invited: interview questions at Brightwater Clinics|See what candidates say about interviews at Brightwater Clinics. Read 14 interview reviews and salaries.
+A|job_ad|Monster|monster.com|1|Your application isn't finished|You started an application for Order Picker at Oakridge Logistics. Finish applying today before the position has been filled.
+A|job_ad|TalentBoard|talentboard.example|1|Pre-screened: 12 employers want to interview you|Employers in Denver are looking for people like you. Upload your resume and complete your profile to schedule interviews.
+A|job_ad|Oakridge Logistics Careers|oakridgelogistics.example|1|New openings at Oakridge Logistics|You joined our talent community. These openings may interest you: Night Loader, Yard Driver. Apply now. Unsubscribe any time.
+A|job_ad|ResumePro|resumepro.example|1|Unfortunately, your resume may be rejected by robots|75% of resumes are not selected. Get a free review by our experts and land the interview.
+A|job_ad|Indeed|indeed.com|1|Dana, is this job still a fit? Line Cook at Harbour Foods|You recently viewed this job. Are you still interested? Apply before other candidates do.
+A|other|Example Bank|examplebank.example|0|We received your application for a credit card|Thank you for applying for the Example Rewards card. Your application has been received and is under review.
+A|other|Peak Gym|peakgym.example|1|Your schedule for this week|Book a time for your next class. Limited spots.
+A|other|Example Clinic|exampleclinic.example|0|Appointment reminder|Your appointment is confirmed for Monday at 10:30 AM. Please bring photo ID and your insurance card.
+A|other|Aunt Rosa|mail.example|0|dinner sunday?|Are you free on Sunday? Good luck with the interview!
+A|other|ParcelCo|parcelco.example|0|Unfortunately we missed you|We could not deliver your parcel. Please confirm your address.
+B|confirmation|Example Freight|smartrecruiters.com|0|Example Freight: application received|Dear Dana, we have successfully received your application for the position of Dispatcher. We will get back to you as soon as possible.
+B|confirmation|Glenwood Hospital Talent Team|icims.com|0|Thank you for your interest in Glenwood Hospital|Dana, we appreciate you taking the time to apply for Unit Clerk (12345). If your qualifications meet our needs, a recruiter will contact you.
+B|confirmation|ZipRecruiter|ziprecruiter.com|1|Your application to Maple Property Group is on its way|You applied to Maintenance Technician at Maple Property Group. We'll let you know when they view it.
+B|confirmation|City of Lakeside|cityoflakeside.example|0|Acknowledgement of application|We acknowledge receipt of your application for Parks Labourer. Only shortlisted applicants will be contacted for an interview.
+B|confirmation|Nadia|quillbooks.example|0|Bookseller application|Hi Dana! Thanks so much for dropping off your resume. We're going through everyone's this week and will let you know either way.
+B|confirmation|UKG|ultipro.com|0|Application Confirmation|Your application to Summit Bakery has been submitted successfully. Job: Overnight Baker.
+B|interview|Glenwood Hospital|glenwoodhospital.example|0|Unit Clerk: phone screen|Hello Dana, my name is Ruth and I'd like to schedule a phone screen for the Unit Clerk opening. What does your availability look like on Monday?
+B|interview|Calendly|calendly.com|0|New Event: Dana / Example Freight intro call|You are scheduled with Example Freight. Event: Dispatcher intro call. Time: 11:00am, Wednesday, December 23, 2026.
+B|interview|Hugo Lind|maplepg.example|0|Can we meet?|Dana, I manage the buildings at Maple Property Group. I'd like to meet you in person about the maintenance job. Does Tuesday at 9 work?
+B|interview|Summit Bakery|summitbakery.example|0|Second interview|Hi Dana, we really liked talking to you. The next round is with our owner on Friday at 3 pm. Can you make it?
+B|interview|Nadia|quillbooks.example|0|Re: Bookseller application|Hi Dana, could you pop in on Saturday around noon for a talk with me and the other manager?
+B|interview|Teams|cityoflakeside.example|0|Invitation: Parks Labourer interview @ Thu Jan 7, 2026 1pm|You have been invited to the following event. Parks Labourer interview. When: Thu Jan 7, 1pm to 1:45pm. Where: City Hall room 2.
+B|request|Glenwood Hospital|glenwoodhospital.example|0|Your Unit Clerk application is incomplete|We are missing your immunization record. Please upload it to your candidate profile by December 27.
+B|request|Example Freight HR|examplefreight.example|0|References|Hi Dana, could you share the names and numbers of two past supervisors? We'd like to call them this week.
+B|request|Hugo Lind|maplepg.example|0|Re: maintenance job|What hourly rate are you looking for, and do you have your own tools?
+B|assessment|Example Freight|testgorilla.example|0|Your assessment for Dispatcher at Example Freight is ready|Hi Dana, Example Freight invites you to complete a skills test. You have until December 26 to finish.
+B|assessment|Summit Bakery|summitbakery.example|0|One small task|Before we decide, please bake one loaf at home and send us a photo by Sunday. It helps us see your shaping skills.
+B|offer|Ruth Amadi|glenwoodhospital.example|0|Job offer - Unit Clerk|Hi Dana, I'm delighted to share your offer of employment for Unit Clerk. Please review the attached letter and return it signed by January 3.
+B|offer|Nadia|quillbooks.example|0|The bookseller job is yours|Hi Dana, we'd like to offer you the job! It's 24 hours a week at $18. Are you in?
+B|rejection|Glenwood Hospital Talent Team|icims.com|0|Your application for Unit Clerk (12345)|Dear Dana, although your background is impressive, we have chosen to pursue candidates who more closely fit the role at this time.
+B|rejection|Example Freight|smartrecruiters.com|0|Dispatcher|Hi Dana, thank you for your time. The team has decided not to move ahead with your application. We'll keep your details on file.
+B|rejection|Hugo Lind|maplepg.example|0|maintenance job|Hi Dana, we went with someone else for the maintenance job. Thanks for coming by.
+B|rejection|City of Lakeside|cityoflakeside.example|0|Parks Labourer competition 2026-118|The competition has now concluded and you have not been shortlisted. We thank you for your interest in the City.
+B|rejection|LinkedIn|linkedin.com|1|Your application to Dispatcher at Example Freight|Your update from Example Freight\nThank you for your interest in the Dispatcher position. Unfortunately, we will not be moving forward with your application, but we appreciate your time.
+B|auto_reply|Hugo Lind|maplepg.example|0|Out of Office Re: maintenance job|I'm on vacation until December 28. I will reply when I'm back.
+B|otp|ADP|adp.com|0|Your one-time passcode|Use passcode 553201 to finish signing in to Recruiting. Do not share it.
+B|recruiter|Lena Fox|foxtalent.example|0|Night auditor, downtown hotel|Hello Dana, I recruit for hotels in Denver. One of my clients needs a night auditor and your resume caught my eye. Are you looking right now?
+B|job_ad|Indeed|indeed.com|1|Unit Clerk at Glenwood Hospital: apply before it closes|Hi Dana, this job matches your resume. Unit Clerk, Glenwood Hospital. Responded to 75% or more applications in the past 30 days. Apply now.
+B|job_ad|LinkedIn|linkedin.com|1|Your application was viewed? Boost your chances at Example Freight|People who message the hiring team are more likely to get an interview. Try Premium for free.
+B|job_ad|Indeed|indeed.com|1|Example Freight invited you to apply|Example Freight reviewed your Indeed Resume and invited you to apply for Dispatcher. Interested? Apply now. Not interested? Tell us.
+B|job_ad|Glassdoor|glassdoor.com|1|Glenwood Hospital: new reviews and a job for you|Employees rate it 3.9. Is it time for your next interview? See 5 jobs you might like.
+B|job_ad|Jooble|jooble.example|1|Urgently hiring: Dispatcher, immediate start, interview today|42 new vacancies near Denver for dispatcher. Subscribe to more alerts.
+B|job_ad|ZipRecruiter|ziprecruiter.com|1|Phil found 5 great jobs for you|Dana, I found these jobs that match what you are looking for. 1-Click Apply. Maple Property Group is interviewing now.
+B|job_ad|CareerPath College|careerpath.example|1|Congratulations! You have been selected|You have been selected for our medical billing program. Schedule a call with an advisor today to get a job offer in 8 weeks.
+B|job_ad|LinkedIn|linkedin.com|1|Congratulate Ruth on the new position at Glenwood Hospital|Ruth Amadi started a new position as Recruiter at Glenwood Hospital. Say congrats.
+B|job_ad|Summit Bakery|summitbakery.example|1|Holiday specials and we are hiring!|Order your pies by December 22. PS: we are hiring counter staff, stop by for an interview on Fridays.
+B|job_ad|Indeed|indeed.com|1|Take a skills assessment to stand out|Complete a free assessment and show employers your typing skills. Employers are 30% more likely to respond.
+B|job_ad|Handy Jobs|handyjobs.example|0|Dana, we have a job for you!!|Hundreds of employers are hiring. Click here to see offers near you and apply in one click.
+B|job_ad|LinkedIn|linkedin.com|1|You appeared in 9 searches this week|See who is looking at your profile. Recruiters from Example Freight found you.
+B|other|Oak Street Rentals|oakstreet.example|0|Your rental application|We received your application for unit 4B. We need a copy of your ID and two references.
+B|other|Lakeside Library|lakesidelibrary.example|1|Your hold is ready|Please pick up your item by December 29.
+B|other|Example Insurance|exampleinsurance.example|0|Offer inside: save 20%|We are pleased to offer you a discount on your car insurance.
+B|other|Study Panel|studypanel.example|1|Paid research interview, $75|We would like to interview you about snacks. Choose a time slot.
+B|other|Priya (friend)|mail.example|0|re: job|did you hear back yet?? fingers crossed for the offer
+C|confirmation|Riverbend Foods|lever.co|0|Thanks for applying to Riverbend Foods!|Hey Dana, your application for Prep Cook landed safely. Our people team looks at every application and will write back within two weeks.
+C|confirmation|Jobs at Alder County|neogov.com|0|Alder County - Application Submitted|This message confirms the submission of your application for the following position: Road Maintenance Worker I.
+C|confirmation|Workable|workablemail.com|1|Thank you for applying at Juniper Vet Clinic|Your application for the Vet Assistant job was submitted successfully. Here's a copy of your application data for safekeeping.
+C|interview|Omar Haddad|junipervet.example|0|Juniper Vet Clinic|Hi Dana, thanks for applying to be our vet assistant. Could we talk on the phone tomorrow around 5? It would only take 15 minutes.
+C|interview|Riverbend Foods|lever.co|0|Riverbend Foods - Prep Cook interview|Hi Dana, great news! We'd like to move you to the next stage. Pick a slot with our kitchen lead here.
+C|interview|Alder County HR|aldercounty.example|0|Reschedule: interview Road Maintenance Worker|We need to move your interview from Monday to Wednesday, January 6 at 9:30 AM. Please confirm that this works.
+C|interview|Beatriz|ridgelinehotels.example|0|Front desk job|Hello! Saw your application for front desk. Are you able to stop by the hotel for a chat on Friday morning?
+C|request|Juniper Vet Clinic|junipervet.example|0|One more thing|Hi Dana, thank you for applying. We forgot to ask: do you have a driver's licence and are you fine with large dogs?
+C|request|Alder County HR|aldercounty.example|0|Action required: missing document|Your application for Road Maintenance Worker I does not have a driving abstract attached. Please upload one by January 2.
+C|assessment|Ridgeline Hotels|harver.example|0|Complete your Ridgeline Hotels assessment|Thank you for applying for Front Desk Agent. As a next step, take this 15 minute situational judgement test before December 30.
+C|offer|Omar Haddad|junipervet.example|0|good news|Hi Dana, everyone loved you. The vet assistant job is yours if you want it. $22 an hour, start on the 4th?
+C|offer|Riverbend Foods|lever.co|0|Your Riverbend Foods offer|Hi Dana, congratulations! Attached is your offer for the Prep Cook role. Please sign by Friday.
+C|rejection|Riverbend Foods|lever.co|0|Riverbend Foods application|Hi Dana, we had many strong applicants and won't be taking your application further this time.
+C|rejection|Juniper Vet Clinic|workablemail.com|1|Your application for Vet Assistant|Dear Dana, we appreciate your interest in Juniper Vet Clinic. After reviewing your application we have decided not to continue with it.
+C|rejection|Beatriz|ridgelinehotels.example|0|Re: Front desk job|Hi Dana, I'm afraid the owner hired his nephew for the front desk. Best of luck to you.
+C|rejection|Indeed|indeed.com|0|Application status: Prep Cook|Riverbend Foods has decided not to move forward with your application for Prep Cook.
+C|recruiter|Kim Osei|osei-search.example|0|Are you open to new roles?|Hi Dana, I have a dispatcher position with a freight company near you. Pay is $26 an hour. Can I send you details?
+C|otp|iCIMS|icims.com|0|Login code|Your login code is 90217734. If you did not ask for it, ignore this email.
+C|auto_reply|Beatriz|ridgelinehotels.example|0|Auto: away|Thanks for your email. I am away until Monday and will answer then. Auto-reply.
+C|job_ad|SimplyHired|simplyhired.com|1|Prep Cook jobs near Denver: interviews happening now|Riverbend Foods, Harbour Foods and 12 others. Apply today and get an interview.
+C|job_ad|LinkedIn|linkedin.com|1|You have 1 new invitation|Beatriz Soto, Manager at Ridgeline Hotels, invited you to connect.
+C|job_ad|Indeed|indeed.com|1|Next steps: Riverbend Foods and 5 more employers want to hear from you|Employers are waiting. Apply to get your next interview.
+C|job_ad|LinkedIn Learning|linkedin.com|1|Your offer is waiting: 50% off courses|Learn how to pass any interview and accept the right offer.
+C|job_ad|Ridgeline Hotels|ridgelinehotels.example|1|We're growing! Join our hiring event|Walk-in interviews on Saturday from 10 to 2. Offers made on the spot.
+C|job_ad|Hire Heroes Weekly|hireheroes.example|1|What to say after an interview|Thank you for your interest in our newsletter. This week: how to write a follow-up, and three offer letters we liked.
+C|job_ad|JobSwift|jobswift.example|0|Application received? Not yet! Finish your profile|You are one step away. Employers near you are hiring for prep cook. Apply in one click.
+C|other|Dr. Lind's office|lindhealth.example|0|Please complete your forms|Please complete the attached patient form before your appointment on January 5.
+C|other|Example University|exampleuniversity.example|0|Your application for admission|Thank you for applying to Example University. We have received your application for the spring term.

@@ -1,15 +1,16 @@
 """Read job email (level L3): confirmations, replies, login codes. Read-only, never sends or changes mail.
 
-Sources:
-- IMAP from any provider, opened read-only (EXAMINE, BODY.PEEK: nothing is marked read, moved or deleted).
-  CALLBACK_IMAP_USER and CALLBACK_IMAP_PASSWORD (an app password, kept in the person's password manager);
-  CALLBACK_IMAP_HOST is optional for common providers (see PROVIDERS). The optional `keyring` package is used
-  when the environment has no value. Values are never written to files or printed.
-- Gmail API with an OAuth access token the person created (CALLBACK_GMAIL_TOKEN), scope gmail.readonly.
-- .eml files in a folder (me/inbox/), for testing or for people who forward mail.
+Sources (`callback connect email` sets one up; sign-ins are in the computer's password store, see keystore.py):
+- imap: any provider, opened read-only (EXAMINE, BODY.PEEK: nothing is marked read, moved or deleted), with an app password.
+- gmail: the Gmail API with the person's own Google sign-in, scope gmail.readonly.
+- outlook: Microsoft Graph with the person's own Microsoft sign-in, permission Mail.Read.
+- files: .eml or .json files in me/inbox/, for people who forward mail, and for mail that the AI tool's own connector read
+  in the chat (`callback inbox --add <file.json>`).
+Environment variables (CALLBACK_IMAP_USER, _PASSWORD, _HOST, CALLBACK_GMAIL_TOKEN) still work and come first.
+Kinds are decided by rules in mailsort.py. An email can never do more than change its own row in the tracker.
 
 classify_detail(msg) -> {kind, why}; kinds: confirmation, interview, request, assessment, offer, rejection,
-    auto_reply, otp, recruiter, other.
+    auto_reply, otp, recruiter, job_ad, other.
 classify(msg) -> the same, with request and auto_reply folded into "other" (older callers).
 match_detail(msg, rows) -> {row, why, evidence} or None. A row is matched only with clear evidence: the
     sender's own domain, an ATS sender whose display name names the employer, or the employer named in the
@@ -24,6 +25,7 @@ import imaplib
 import json
 import os
 import re
+import ssl
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -37,52 +39,13 @@ from .dedupe import norm_company, norm_title
 
 # ---------------------------------------------------------------- sorting
 
-# Sentences like "if your background matches, we will contact you to schedule an interview" sit inside
-# confirmations. They are removed before looking for interview, assessment or offer language.
-CONDITIONAL_RE = re.compile(
-    r"[^.!?\n]*\b(if (you|your|we|there)|should (you|your|we)|in the event|may (contact|reach)|"
-    r"will (be in touch|contact you|reach out)|we('ll| will) (review|be reviewing)|"
-    r"if selected|selected candidates|qualified candidates|shortlisted candidates)\b[^.!?\n]*[.!?]?", re.I)
+from . import mailsort  # noqa: E402  (the rules that decide what kind of email it is)
 
-KIND_PATTERNS = [
-    ("otp", r"\b(verification|security|one[- ]time|login|sign[- ]in|access|confirmation) (code|pin)\b|"
-            r"\bverify your (email|account|identity)\b|\bpasscode\b|\byour (pin|code) is\b"),
-    ("auto_reply", r"\b(out of (the )?office|automatic reply|auto(matic)?[- ]?reply|autoreply|"
-                   r"this (mailbox|inbox|email address) is not monitored|i am (currently )?away|"
-                   r"i('m| am) on (leave|vacation|holiday)|limited access to (my )?email)\b"),
-    ("rejection", r"\b(not (to )?(move|moving|proceed|proceeding) forward|unfortunately|other candidates|"
-                  r"not been selected|were not selected|decided to (pursue|proceed with) other|position has been filled|"
-                  r"will not be (progressing|moving|proceeding)|regret to inform|no longer under consideration|"
-                  r"decided not to proceed|pursue other (applicants|candidates))\b"),
-    ("offer", r"\b(offer letter|pleased to offer|extend (you )?an offer|employment offer|job offer|offer of employment)\b"),
-    ("interview", r"\b(interview|phone screen|schedule (a|an|some|your) (time|call|chat|conversation|meeting)|"
-                  r"availability for (a|an) (call|chat|conversation|meeting)|book a (time|slot)|calendly|"
-                  r"meet with (our|the) (team|hiring manager)|would (love|like) to (meet|speak|chat) with you|intro call)\b"),
-    ("assessment", r"\b(assessment|skills test|take-?home|coding challenge|hackerrank|codility|testgorilla|"
-                   r"criteria corp|questionnaire to complete|case study (exercise|assignment)|typing test)\b"),
-    ("request", r"\b(please (send|provide|submit|upload|complete|confirm)|could you (send|provide|share|confirm)|"
-                r"we need (a|an|your|the|some)|additional (information|documents?|details)|"
-                r"(copy of|provide) (your )?(references|transcripts?|certificat\w*|licen[cs]e|id)|"
-                r"reference (check|details)|background check (form|consent|authorization)|"
-                r"(salary|pay) expectations\?|are you (still )?(interested|available))\b"),
-    ("confirmation", r"\b(thank(s| you) for (applying|your application|your interest|submitting)|"
-                     r"application (was |has been )?(received|submitted)|(we('ve| have)? )?received your application|"
-                     r"application confirmation|confirmation of your application|successfully (applied|submitted)|"
-                     r"your application for .{1,80} (was|has been) (received|submitted))\b"),
-    ("recruiter", r"\b(recruiter|talent acquisition|came across your profile|reaching out about (a|an) (role|opportunity|position)|"
-                  r"staffing (agency|firm)|i have a (role|position|opportunity))\b"),
-]
-KINDS = [k for k, _ in KIND_PATTERNS] + ["other"]
-LEGACY = {"request": "other", "auto_reply": "other"}
-
-# Clear language needed before a reply moves status (a weak match only records reply_kind).
-STRICT = {
-    "interview": re.compile(r"\binterview\b|schedule (a|an|your) (call|chat|interview|conversation)|calendly\.com|phone screen", re.I),
-    "rejection": re.compile(r"not (to )?(move|moving|proceed) forward|other candidates|not been selected|were not selected|"
-                            r"position has been filled|regret to inform|no longer under consideration|decided not to proceed|"
-                            r"pursue other", re.I),
-    "offer": re.compile(r"offer letter|pleased to offer|offer of employment|extend (you )?an offer", re.I),
-}
+KINDS = ["otp", "auto_reply", "rejection", "offer", "interview", "assessment", "request", "confirmation", "recruiter", "job_ad", "other"]
+LEGACY = {"request": "other", "auto_reply": "other", "job_ad": "other"}
+# What a reply must say before it moves the status of an application.
+STRICT = {"interview": mailsort.INTERVIEW, "rejection": mailsort.REJECT, "offer": mailsort.OFFER}
+EMPLOYER_KINDS = ("offer", "interview", "request", "assessment", "rejection", "confirmation")
 
 REPLY_ACTIONS = {
     "offer": "Thank them, ask for it in writing, and say when you will reply. Run /offer before saying yes.",
@@ -94,9 +57,10 @@ REPLY_ACTIONS = {
     "confirmation": "Nothing to do: the row is now confirmed, with this email as proof.",
     "auto_reply": "Nothing to do: it is an automatic reply.",
     "otp": "Use the code on the page you opened; never send it to anyone.",
+    "job_ad": "Nothing to do: an advert or a job alert, not a reply.",
     "other": "Read it yourself; Callback is not sure what it is.",
 }
-SORT_ORDER = ["offer", "interview", "request", "assessment", "recruiter", "rejection", "confirmation", "auto_reply", "otp", "other"]
+SORT_ORDER = ["offer", "interview", "request", "assessment", "recruiter", "rejection", "confirmation", "auto_reply", "otp", "other", "job_ad"]
 
 OTP_RE = re.compile(r"(?<![\w-])(\d{6}|\d{4}|\d{8}|[A-Z0-9]{3}-[A-Z0-9]{3})(?![\w-])")
 
@@ -141,9 +105,10 @@ def parse_message(raw: bytes) -> dict:
         when = ""
     name, addr = parseaddr(_dec(m.get("From")))
     auto = (m.get("Auto-Submitted") or "").lower()
+    checked = str((m.get_all("Authentication-Results") or [""])[0]).lower()  # the first one is from the person's own provider
     return {"id": (m.get("Message-ID") or "").strip(), "from_name": name, "from": addr.lower(), "subject": _dec(m.get("Subject")),
             "date": when, "body": body[:20000], "auto_submitted": auto not in ("", "no"),
-            "list_id": bool(m.get("List-Id") or m.get("List-Unsubscribe"))}
+            "list_id": bool(m.get("List-Id") or m.get("List-Unsubscribe")), "auth_fail": "dmarc=fail" in checked}
 
 
 def msg_key(msg: dict) -> str:
@@ -151,28 +116,8 @@ def msg_key(msg: dict) -> str:
 
 
 def classify_detail(msg: dict) -> dict:
-    """{kind, why}: why is the phrase that decided it (empty for other)."""
-    subject, body = msg.get("subject", "") or "", (msg.get("body", "") or "")[:5000]
-    blob = f"{subject}\n{body}"
-    firm = CONDITIONAL_RE.sub(" ", blob)
-    for kind, rx in KIND_PATTERNS:
-        text = firm if kind in ("interview", "assessment", "offer", "request") else blob
-        hit = re.search(rx, text, re.I)
-        if not hit:
-            continue
-        if kind == "otp" and not OTP_RE.search(blob):
-            continue
-        if kind == "rejection" and re.search(r"\bunfortunately\b", hit.group(0), re.I):
-            # "unfortunately" alone is weak: needs another rejection phrase, or no interview language at all.
-            others = re.search(KIND_PATTERNS[2][1].replace("unfortunately|", ""), blob, re.I)
-            if not others and re.search(KIND_PATTERNS[4][1], firm, re.I):
-                continue
-        if kind == "request" and re.search(KIND_PATTERNS[7][1], blob, re.I) and not re.search(r"\?", body):
-            continue  # a confirmation that lists what they "need" is still a confirmation
-        return {"kind": kind, "why": hit.group(0).strip()}
-    if msg.get("auto_submitted") and re.search(KIND_PATTERNS[7][1], blob, re.I):
-        return {"kind": "confirmation", "why": "auto-submitted confirmation"}
-    return {"kind": "other", "why": ""}
+    """{kind, why, caution}: why is the phrase that decided it (empty for other)."""
+    return mailsort.detail(msg, ATS_SENDER_DOMAINS)
 
 
 def classify(msg: dict) -> str:
@@ -378,44 +323,100 @@ def imap_host_for(address: str) -> str | None:
 
 
 def secret(name: str) -> str | None:
-    """Environment first, then the OS keychain through the optional `keyring` package. Never logged."""
-    v = os.environ.get(name)
-    if v:
-        return v
+    """Environment first, then the computer's password store. Never logged."""
+    from . import keystore
+    return keystore.get(name)
+
+
+def _settings() -> dict:
+    """What `callback connect email` wrote down: address, server and route. Never a password."""
     try:
-        import keyring  # type: ignore
-        return keyring.get_password("callback", name)
-    except Exception:  # noqa: BLE001
-        return None
+        got = json.loads(paths.me("connect.json").read_text(encoding="utf-8")).get("email")
+        return got if isinstance(got, dict) else {}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+def from_json(f: Path) -> list[dict]:
+    """Messages that the AI tool's own mail connector read in the chat: a list of {from, from_name, subject, date, body, id}."""
+    data = json.loads(f.read_text(encoding="utf-8"))
+    out = []
+    for x in data if isinstance(data, list) else data.get("messages") or []:
+        if not isinstance(x, dict) or not (x.get("subject") or x.get("body")):
+            continue
+        name, addr = parseaddr(str(x.get("from") or ""))
+        try:
+            d = datetime.fromisoformat(str(x.get("date") or "").replace("Z", "+00:00"))
+            when = d.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        except ValueError:
+            try:
+                when = parsedate_to_datetime(str(x.get("date"))).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            except Exception:  # noqa: BLE001
+                when = ""
+        body = str(x.get("body") or "")
+        out.append({"id": str(x.get("id") or "")[:300], "from_name": str(x.get("from_name") or name)[:200], "from": addr.lower()[:200],
+                    "subject": str(x.get("subject") or "")[:500], "date": when, "body": (_strip_html(body) if "<html" in body.lower() else body)[:20000],
+                    "auto_submitted": False, "list_id": bool(x.get("bulk")), "auth_fail": False, "via": "chat"})
+    return out
 
 
 def from_eml_dir(folder: Path) -> list[dict]:
     if not folder.is_dir():
         return []
-    return [parse_message(p.read_bytes()) for p in sorted(folder.glob("*.eml"))]
+    out = [parse_message(p.read_bytes()) for p in sorted(folder.glob("*.eml"))]
+    for p in sorted(folder.glob("*.json")):
+        try:
+            out += from_json(p)
+        except (ValueError, OSError):
+            continue
+    return out
+
+
+def _this_computer(host: str) -> bool:
+    return host in ("127.0.0.1", "localhost", "::1")
+
+
+def open_imap(host: str, port: int, timeout: int = 60):
+    """A checked, encrypted connection. Only a mail program on this same computer (Proton Bridge) may use its own certificate."""
+    if _this_computer(host) and port != 993:
+        m = imaplib.IMAP4(host, port, timeout=timeout)
+        if "STARTTLS" in m.capabilities:
+            loose = ssl.create_default_context()
+            loose.check_hostname, loose.verify_mode = False, ssl.CERT_NONE
+            m.starttls(ssl_context=loose)
+        return m
+    if port == 993:
+        return imaplib.IMAP4_SSL(host, port, ssl_context=ssl.create_default_context(), timeout=timeout)
+    m = imaplib.IMAP4(host, port, timeout=timeout)
+    m.starttls(ssl_context=ssl.create_default_context())
+    return m
+
+
+def _imap_day(d: datetime) -> str:
+    """IMAP wants English month names whatever language the computer speaks."""
+    return f"{d.day:02d}-{('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec')[d.month - 1]}-{d.year}"
 
 
 def from_imap(days: int = 14, folder: str = "INBOX", limit: int = 300, imap_factory=None) -> list[dict]:
-    user, pw = secret("CALLBACK_IMAP_USER"), secret("CALLBACK_IMAP_PASSWORD")
-    host = secret("CALLBACK_IMAP_HOST") or imap_host_for(user or "")
+    st = _settings() if not os.environ.get("CALLBACK_IMAP_USER") else {}
+    user, pw = os.environ.get("CALLBACK_IMAP_USER") or st.get("address") or secret("CALLBACK_IMAP_USER"), secret("CALLBACK_IMAP_PASSWORD")
+    host = os.environ.get("CALLBACK_IMAP_HOST") or st.get("host") or secret("CALLBACK_IMAP_HOST") or imap_host_for(user or "")
     if not (host and user and pw):
-        raise RuntimeError("IMAP is not set up. Set CALLBACK_IMAP_USER and CALLBACK_IMAP_PASSWORD (an app password from "
-                           "your mail provider, kept in your password manager), and CALLBACK_IMAP_HOST if your provider "
-                           "is not a common one.")
-    port = int(os.environ.get("CALLBACK_IMAP_PORT") or (1143 if host == "127.0.0.1" else 993))
-    since = (datetime.now() - timedelta(days=days)).strftime("%d-%b-%Y")
-    if imap_factory:
-        m = imap_factory(host, port)
-    elif port == 993:
-        m = imaplib.IMAP4_SSL(host, port, timeout=60)
-    else:
-        m = imaplib.IMAP4(host, port, timeout=60)
-        m.starttls()
+        raise RuntimeError("IMAP is not set up: Callback has no sign-in for your email. Run: callback connect email")
+    port = int(os.environ.get("CALLBACK_IMAP_PORT") or st.get("port") or (1143 if host == "127.0.0.1" else 993))
+    since = _imap_day(datetime.now() - timedelta(days=days))
+    try:
+        m = imap_factory(host, port) if imap_factory else open_imap(host, port)
+    except ssl.SSLError as e:
+        raise RuntimeError(f"{host} did not show a valid certificate, so Callback did not sign in.") from e
+    except (OSError, imaplib.IMAP4.error) as e:
+        raise RuntimeError(f"Could not reach the mail server {host}.") from e
     try:
         try:
             m.login(user, pw)
         except imaplib.IMAP4.error as e:
-            raise RuntimeError("IMAP sign-in failed. Most providers need an app password, not your normal password.") from e
+            raise RuntimeError("IMAP sign-in failed. Most providers need an app password, not your normal password. Changing your "
+                               "main password also ends app passwords. To set it up again: callback connect email") from e
         typ, _ = m.select(folder, readonly=True)  # EXAMINE: nothing is marked read or changed
         if typ != "OK":
             raise RuntimeError(f"Could not open the folder {folder!r} read-only.")
@@ -423,7 +424,7 @@ def from_imap(days: int = 14, folder: str = "INBOX", limit: int = 300, imap_fact
         ids = (data[0] or b"").split()[-limit:] if data else []
         out = []
         for i in ids:
-            typ, msg = m.fetch(i, "(BODY.PEEK[])")
+            typ, msg = m.fetch(i, "(BODY.PEEK[]<0.300000>)")
             for part in msg or []:
                 if isinstance(part, tuple) and len(part) > 1:
                     out.append(parse_message(part[1]))
@@ -443,7 +444,7 @@ def _gmail_get(url: str, token: str, opener=None) -> dict:
             return json.load(r)
     except urllib.error.HTTPError as e:
         if e.code == 401:
-            raise RuntimeError("Gmail said the token is not valid or has expired. Make a new one with gmail.readonly scope.") from e
+            raise RuntimeError("Gmail said the token is not valid or has expired. Sign in again: callback connect email") from e
         if e.code in (403, 429):
             raise RuntimeError(f"Gmail refused the request ({e.code}). Stopped; try again later.") from e
         raise
@@ -451,9 +452,11 @@ def _gmail_get(url: str, token: str, opener=None) -> dict:
 
 def from_gmail(days: int = 14, limit: int = 200, query: str = "", opener=None) -> list[dict]:
     tok = secret("CALLBACK_GMAIL_TOKEN")
+    if not tok and _settings().get("route") == "google":
+        from . import oauth
+        tok = oauth.access_token("google", _settings())
     if not tok:
-        raise RuntimeError("Gmail API is not set up: set CALLBACK_GMAIL_TOKEN to an access token with gmail.readonly scope. "
-                           "An app password with IMAP (imap.gmail.com) works too.")
+        raise RuntimeError("Gmail API is not set up: Callback has no sign-in for your Gmail. Run: callback connect email")
     import base64
     q = urllib.parse.quote(f"newer_than:{days}d {query}".strip())
     base = "https://gmail.googleapis.com/gmail/v1/users/me/messages"
@@ -462,6 +465,33 @@ def from_gmail(days: int = 14, limit: int = 200, query: str = "", opener=None) -
     for it in ids[:limit]:
         raw = _gmail_get(f"{base}/{urllib.parse.quote(it['id'])}?format=raw", tok, opener).get("raw", "")
         out.append(parse_message(base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4))))
+    return out
+
+
+def from_outlook(days: int = 14, limit: int = 200, opener=None) -> list[dict]:
+    """Microsoft Graph, permission Mail.Read: it cannot change or send anything."""
+    from . import oauth
+    tok = oauth.access_token("microsoft", _settings())
+    since = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    base = "https://graph.microsoft.com/v1.0/me/messages"
+    q = urllib.parse.urlencode({"$filter": f"receivedDateTime ge {since}", "$orderby": "receivedDateTime desc", "$select": "id",
+                                "$top": min(limit, 100)})
+    url, ids, out = f"{base}?{q}", [], []
+    try:
+        while url and len(ids) < limit:
+            page = _gmail_get(url, tok, opener)
+            ids += [x["id"] for x in page.get("value") or []]
+            url = page.get("@odata.nextLink") or ""
+            if not url.startswith("https://graph.microsoft.com/"):
+                break
+        for i in ids[:limit]:
+            req = urllib.request.Request(f"{base}/{urllib.parse.quote(i, safe='')}/$value", headers={"Authorization": f"Bearer {tok}"})
+            with (opener or urllib.request.urlopen)(req, timeout=30) as r:
+                out.append(parse_message(r.read(300000)))
+    except RuntimeError as e:
+        raise RuntimeError(str(e).replace("Gmail", "Microsoft")) from e
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"Microsoft refused the request ({e.code}). Stopped; try again later.") from e
     return out
 
 
@@ -483,8 +513,12 @@ def _load_seen(p: Path) -> set:
         return set()
 
 
-def plan_update(row: dict, msg: dict, kind: str, follow_days: int = 7) -> dict:
-    """The tracker changes for one matched message. Status only moves forward, and only on clear language."""
+def plan_update(row: dict, msg: dict, kind: str, follow_days: int = 7, caution: str = "", sure: bool = True) -> dict:
+    """The tracker changes for one matched message. Status only moves forward, and only on clear language.
+    caution: a reason to distrust the email; then nothing moves and the person is asked to look.
+    sure: the sender's address belongs to the employer or to an application system. An offer needs that."""
+    if caution:
+        return {"needs_you": f"check an email that says it is from this employer: {caution}"} if kind in EMPLOYER_KINDS else {}
     status = row.get("status") or ""
     day = (msg.get("date") or datetime.now(timezone.utc).strftime("%Y-%m-%d"))[:10]
     proof = f"email {day} from {msg.get('from', '')}: {(msg.get('subject') or '')[:100]}"
@@ -501,7 +535,7 @@ def plan_update(row: dict, msg: dict, kind: str, follow_days: int = 7) -> dict:
         if not row.get("follow_up_at") and status not in _TERMINAL and "status" in sets:
             sets["follow_up_at"] = follow_up_date(row.get("submitted_at") or day, follow_days)
         return sets
-    if kind in ("other", "otp", "auto_reply", "recruiter"):
+    if kind in ("other", "otp", "auto_reply", "recruiter", "job_ad"):
         return sets
     sets.update(reply_at=msg.get("date", ""), reply_kind=kind)
     if kind == "rejection":
@@ -513,9 +547,10 @@ def plan_update(row: dict, msg: dict, kind: str, follow_days: int = 7) -> dict:
         sets["follow_up_at"] = follow_up_date(day, 1)
         sets["needs_you"] = f"reply to the {kind} email ({(msg.get('subject') or '')[:60]})"
     elif kind == "offer":
-        if status not in _TERMINAL and STRICT["offer"].search(text):
+        if status not in _TERMINAL and sure and STRICT["offer"].search(text):
             sets["status"] = "offer"
-        sets["needs_you"] = "offer received: run /offer before you answer"
+        sets["needs_you"] = ("offer received: run /offer before you answer" if sure else
+                             "an email says you have an offer, but its address is not the employer's own: check it before you answer")
     elif kind == "request":
         sets["follow_up_at"] = follow_up_date(day, 1)
         sets["needs_you"] = f"employer asked for something ({(msg.get('subject') or '')[:60]})"
@@ -528,28 +563,37 @@ def plan_update(row: dict, msg: dict, kind: str, follow_days: int = 7) -> dict:
     return sets
 
 
+SURE = ("domain", "ats_name")
+
+
 def sync(messages: list[dict], tracker, follow_days: int = 7, state_path: Path | None = None) -> list[dict]:
-    """Sort, match and update the tracker. Returns one result per job-related message. Each message applies once."""
+    """Sort, match and update the tracker. Returns one result per job-related message, never one for an advert. Each message
+    applies once."""
     rows = tracker.rows()
     sp = state_path or _state_path()
     seen = _load_seen(sp)
+    fresh = set()
     results = []
-    for msg in messages:
+    for msg in sorted(messages, key=lambda m: m.get("date") or ""):  # oldest first, so the last word wins
         d = classify_detail(msg)
-        kind = d["kind"]
+        kind, care = d["kind"], d["caution"]
+        if kind == "job_ad":
+            continue
         dom = (msg.get("from") or "").split("@")[-1]
         m = match_detail(msg, rows)
         if kind == "other" and not m and not is_ats_domain(dom):
             continue
         row = m["row"] if m else None
-        res = {"kind": kind, "why": d["why"], "subject": msg.get("subject"), "from": msg.get("from"), "date": msg.get("date"),
+        key = msg_key(msg)
+        res = {"kind": kind, "why": d["why"], "caution": care, "subject": msg.get("subject"), "from": msg.get("from"),
+               "from_name": msg.get("from_name"), "date": msg.get("date"), "key": key,
                "id": row.get("id") if row else None, "company": row.get("company") if row else None,
-               "match": m["evidence"] if m else "", "action": REPLY_ACTIONS[kind], "changed": {}}
+               "title": row.get("title") if row else None, "sure": bool(m and m["why"] in SURE), "new": key not in seen,
+               "match": m["evidence"] if m else "", "action": f"Take care: {care}." if care else REPLY_ACTIONS[kind], "changed": {}}
         if kind == "otp":
             res["code"] = otp_code(msg)
-        key = msg_key(msg)
         if row and key not in seen:
-            sets = plan_update(row, msg, kind, follow_days)
+            sets = plan_update(row, msg, kind, follow_days, care, res["sure"])
             if sets:
                 try:
                     updated = tracker.update(row["id"], **sets)
@@ -559,23 +603,127 @@ def sync(messages: list[dict], tracker, follow_days: int = 7, state_path: Path |
                     res["error"] = str(e)
             if kind not in ("otp",):
                 try:
-                    tracker.event(row["id"], f"email_{kind}", json.dumps(
+                    tracker.event(row["id"], f"email_{'caution' if care else kind}", json.dumps(
                         {"message": key[:200], "subject": (msg.get("subject") or "")[:150], "match": m["evidence"]})[:400])
                 except Exception:  # noqa: BLE001
                     pass
-            seen.add(key)
+        fresh.add(key)
         results.append(res)
-    if seen:
+    if fresh - seen:
         sp.parent.mkdir(parents=True, exist_ok=True)
-        sp.write_text(json.dumps(sorted(seen)[-5000:]))
+        sp.write_text(json.dumps((list(seen - fresh) + sorted(fresh))[-5000:]), encoding="utf-8")
     return results
+
+
+# ---------------------------------------------------------------- one sweep: read, sort, update, remember
+
+SOURCES = ("files", "imap", "gmail", "outlook")
+KEEP_DAYS = 60
+WHEN = re.compile(r"\b(mon|tues?|wed(nes)?|thu(rs)?|fri|sat(ur)?|sun)(day)?\b|\b(jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)[a-z]*\.? \d{1,2}\b|"
+                  r"\b\d{1,2} (jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)[a-z]*\b|\b\d{1,2}(:\d\d)? ?(am|pm|a\.m\.|p\.m\.)|\b(today|tomorrow|deadline|within \d+ (days|hours))\b", re.I)
+
+
+def quote(text: str, limit: int = 160) -> str:
+    """Words from an email, made harmless for a briefing: one line, no links, no addresses, no markup."""
+    t = re.sub(r"https?://\S+|www\.\S+", "(link)", text or "")
+    t = re.sub(r"\S+@\S+", "(address)", t)
+    t = re.sub(r"[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]", "", t)
+    t = " ".join(re.sub(r"[`*_#<>|\[\]{}\\]", " ", t).split())
+    return t[:limit].rsplit(" ", 1)[0] + "..." if len(t) > limit else t
+
+
+def when_lines(body: str, n: int = 2) -> list[str]:
+    """The sentences that hold a day, date or time, in the sender's own words."""
+    parts = re.split(r"(?<=[.!?])\s+|\n+", (body or "")[:4000])
+    return [quote(p) for p in parts if WHEN.search(p) and len(p.split()) > 2][:n]
+
+
+def mail_path() -> Path:
+    return paths.me("runs", "mail.json")
+
+
+def saved_mail() -> list[dict]:
+    try:
+        got = json.loads(mail_path().read_text(encoding="utf-8"))
+        return got if isinstance(got, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def remember(results: list[dict], messages: list[dict]) -> None:
+    """Keep job email only (never codes, adverts or private mail) for the briefing and the drafts."""
+    body = {msg_key(m): m.get("body") or "" for m in messages}
+    keep = {x["key"]: x for x in saved_mail() if isinstance(x, dict) and x.get("key")}
+    now = datetime.now().isoformat(timespec="seconds")
+    for r in results:
+        if r["kind"] == "otp" or (r["kind"] == "other" and not r.get("id")):
+            continue
+        old = keep.get(r["key"], {})
+        text = "" if r.get("caution") else body.get(r["key"], "")[:3000]
+        keep[r["key"]] = {**{k: r.get(k) for k in ("key", "kind", "why", "caution", "subject", "from", "from_name", "date", "id", "company", "title", "sure", "match")},
+                          "changed": r.get("changed") or old.get("changed") or {}, "seen_at": old.get("seen_at") or now, "text": text,
+                          "when": [] if r.get("caution") else when_lines(text)}
+    limit = (datetime.now(timezone.utc) - timedelta(days=KEEP_DAYS)).strftime("%Y-%m-%d")
+    rows = sorted((x for x in keep.values() if (x.get("date") or now) >= limit), key=lambda x: x.get("date") or "")
+    mail_path().parent.mkdir(parents=True, exist_ok=True)
+    paths.write_whole(mail_path(), json.dumps(rows[-400:], indent=1, ensure_ascii=False))
+
+
+def last_read() -> dict:
+    try:
+        got = json.loads(paths.me("runs", "inbox-last.json").read_text(encoding="utf-8"))
+        return got if isinstance(got, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def note_read(source: str, n: int, why: str = "") -> None:
+    """What the last read saw. `callback next` and the briefing use it to know that replies are really watched."""
+    p = paths.me("runs", "inbox-last.json")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    now = datetime.now().isoformat(timespec="seconds")
+    good = now if not why else last_read().get("last_good") or (last_read().get("at") if last_read().get("ok") else None)
+    paths.write_whole(p, json.dumps({"at": now, "source": source, "messages": n, "ok": not why, "why": why[:200], "last_good": good}))
+
+
+def days_to_read(default: int = 14) -> int:
+    """Back to the last good read and two days more, so that a computer that was off for a week misses nothing."""
+    try:
+        gap = (datetime.now() - datetime.fromisoformat(str(last_read().get("last_good")))).days
+    except ValueError:
+        return max(default, 30)
+    return min(max(gap + 2, 3), 45)
+
+
+def fetch(source: str, days: int = 14, folder: str = "INBOX", query: str = "", where: Path | None = None) -> list[dict]:
+    if source == "imap":
+        return from_imap(days, folder=folder)
+    if source == "gmail":
+        return from_gmail(days, query=query)
+    if source == "outlook":
+        return from_outlook(days)
+    return from_eml_dir(where or paths.me("inbox"))
+
+
+def sweep(tracker, source: str, days: int = 14, follow_days: int = 7, folder: str = "INBOX", query: str = "",
+          where: Path | None = None) -> tuple[list[dict], list[dict]]:
+    """(messages, results). Raises RuntimeError with plain words when the mail cannot be read."""
+    try:
+        msgs = fetch(source, days, folder, query, where)
+    except RuntimeError as e:
+        note_read(source, 0, str(e))
+        raise
+    res = sync(msgs, tracker, follow_days=follow_days)
+    remember(res, msgs)
+    note_read(source, len(msgs))
+    return msgs, res
 
 
 def confirmed_summary(results: list[dict]) -> dict:
     """Counts for the digest: confirmed, interviews, requests, offers, rejections, unmatched."""
     c = {"confirmed": 0, "interview": 0, "request": 0, "offer": 0, "rejection": 0, "assessment": 0, "unmatched": 0}
     for r in results:
-        if not r.get("id") and r["kind"] not in ("otp", "auto_reply"):
+        if not r.get("id") and r["kind"] not in ("otp", "auto_reply", "job_ad"):
             c["unmatched"] += 1
         if r.get("changed", {}).get("status") == "confirmed":
             c["confirmed"] += 1

@@ -143,7 +143,7 @@ def check_examples_and_emails() -> None:
         except UnicodeDecodeError:
             continue
         for dom in re.findall(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})", text):
-            if dom.lower() not in ALLOWED_EMAIL_DOMAINS:
+            if dom.lower() not in ALLOWED_EMAIL_DOMAINS and not dom.lower().endswith(".example"):  # .example is reserved: nobody can own it
                 fail(f"non-example email domain '{dom}' in {p.relative_to(ROOT)}")
 
 

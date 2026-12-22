@@ -1,3 +1,4 @@
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -7,6 +8,14 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 FIX = Path(__file__).parent / "fixtures"
+os.environ["CALLBACK_SECRETS"] = "none"  # no test ever reads or writes the real password store of the person running it
+
+
+@pytest.fixture(autouse=True)
+def _no_real_store(monkeypatch):
+    monkeypatch.setenv("CALLBACK_SECRETS", "none")
+    from callback import notify
+    monkeypatch.setitem(notify.SENDERS, "desktop", lambda title, text, opener=None: True)  # no real notifications from tests
 
 
 @pytest.fixture

@@ -219,7 +219,7 @@ def test_imap_read_only(monkeypatch):
     monkeypatch.delenv("CALLBACK_IMAP_HOST", raising=False)
     got = inbox.from_imap(imap_factory=lambda host, port: (fake.calls.append((host, port)), fake)[1])
     assert got[0]["subject"] == "Application received"
-    assert ("imap.example.com", 993) in fake.calls and ("select", True) in fake.calls and ("fetch", "(BODY.PEEK[])") in fake.calls
+    assert ("imap.example.com", 993) in fake.calls and ("select", True) in fake.calls and ("fetch", "(BODY.PEEK[]<0.300000>)") in fake.calls
     assert fake.calls[-1] == "logout"
 
 
@@ -227,7 +227,7 @@ def test_imap_not_set_up(monkeypatch):
     for k in ("CALLBACK_IMAP_USER", "CALLBACK_IMAP_PASSWORD", "CALLBACK_IMAP_HOST"):
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setattr(inbox, "secret", lambda n: None)
-    with pytest.raises(RuntimeError, match="app password"):
+    with pytest.raises(RuntimeError, match="connect email"):
         inbox.from_imap()
 
 
@@ -446,7 +446,7 @@ def test_run_never_fills(me, monkeypatch):
     with pytest.raises(ValueError):
         schedule.job_args("nope")
     monkeypatch.setenv("CALLBACK_INBOX_SOURCE", "imap; rm -rf /")
-    assert schedule.job_args("evening") == ["inbox", "--source", "files"]
+    assert schedule.job_args("evening") == ["daily", "--scheduled", "--evening"]
 
 
 def test_explain_levels(me):
