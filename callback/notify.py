@@ -1,7 +1,9 @@
 """Alerts and the daily digest. Everything here goes only to the person themselves.
 
-Channels (each optional; values come from the environment or the OS keychain via `keyring`, never from files):
+Channels (each optional; values come from the environment or the computer's password store, never from files;
+`callback connect alerts` sets one up):
 - file: me/digest/<date>.md, always written.
+- desktop: a notification on this computer.
 - ntfy: CALLBACK_NTFY_TOPIC, optional CALLBACK_NTFY_SERVER (default https://ntfy.sh) and CALLBACK_NTFY_TOKEN.
 - email: to themselves over SMTP. CALLBACK_SMTP_HOST, _USER, _PASSWORD, _TO, optional _PORT (465 SSL, 587 STARTTLS).
 - slack: CALLBACK_SLACK_WEBHOOK (an incoming-webhook URL).
@@ -15,7 +17,10 @@ from __future__ import annotations
 
 import json
 import os
+import platform
+import shutil
 import smtplib
+import subprocess
 import urllib.error
 import urllib.request
 from datetime import date, datetime, timedelta
@@ -24,23 +29,18 @@ from pathlib import Path
 
 from . import paths, pay as pay_words
 
-CHANNELS = ("file", "ntfy", "email", "slack", "discord", "telegram")
+CHANNELS = ("file", "desktop", "ntfy", "email", "slack", "discord", "telegram")
 ALIASES = {"push": "ntfy", "phone": "ntfy", "ntfy": "ntfy", "mail": "email", "email": "email", "e-mail": "email",
-           "slack": "slack", "discord": "discord", "telegram": "telegram", "file": "file", "chat": "file", "digest": "file"}
-LIMITS = {"ntfy": 4000, "slack": 39000, "discord": 1900, "telegram": 4000, "email": 200000}
+           "slack": "slack", "discord": "discord", "telegram": "telegram", "file": "file", "chat": "file", "digest": "file",
+           "desktop": "desktop", "computer": "desktop", "notification": "desktop", "notifications": "desktop"}
+LIMITS = {"desktop": 200, "ntfy": 4000, "slack": 39000, "discord": 1900, "telegram": 4000, "email": 200000}
 POSITIVE = ("interview", "offer", "assessment", "request")
 OPEN_STATUSES = ("submitted", "confirmed")
 
 
 def secret(name: str) -> str | None:
-    v = os.environ.get(name)
-    if v:
-        return v
-    try:
-        import keyring  # type: ignore
-        return keyring.get_password("callback", name)
-    except Exception:  # noqa: BLE001
-        return None
+    from . import keystore
+    return keystore.get(name)
 
 
 # ---------------------------------------------------------------- what is due
@@ -91,6 +91,12 @@ def channels_from(answers: dict | None) -> list[str]:
         if c and c not in out:
             out.append(c)
     return out
+
+
+def working_channels(answers: dict | None) -> list[str]:
+    """The chosen channels that are really set up; this computer when there are none, so an alert is never lost."""
+    st = setup_status()
+    return [c for c in channels_from(answers) if st.get(c) == "ready"] or ["desktop"]
 
 
 # ---------------------------------------------------------------- digest
@@ -251,7 +257,29 @@ def email_self(subject: str, text: str, smtp_factory=None) -> bool:
     return True
 
 
-SENDERS = {"ntfy": push_ntfy, "slack": post_slack, "discord": post_discord, "telegram": post_telegram}
+MAC_NOTE = "on run argv\ndisplay notification (item 2 of argv) with title (item 1 of argv)\nend run"
+WIN_NOTE = ("Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $n = New-Object Windows.Forms.NotifyIcon; "
+            "$n.Icon = [Drawing.SystemIcons]::Information; $n.Visible = $true; "
+            "$n.ShowBalloonTip(10000, $env:CB_TITLE, $env:CB_TEXT, 'Info'); Start-Sleep 8; $n.Dispose()")
+
+
+def desktop(title: str, message: str, opener=None, run=subprocess.run) -> bool:
+    """A notification on this computer. The words travel as arguments or environment, never inside a script."""
+    title, message = title[:80], " ".join(message.split())[:LIMITS["desktop"]]
+    osname, env = platform.system(), None
+    if osname == "Darwin":
+        cmd = ["/usr/bin/osascript", "-e", MAC_NOTE, title, message]
+    elif osname == "Windows":
+        cmd, env = ["powershell", "-NoProfile", "-STA", "-Command", WIN_NOTE], {**os.environ, "CB_TITLE": title, "CB_TEXT": message}
+    elif shutil.which("notify-send"):
+        from .keystore import _bus_env
+        cmd, env = ["notify-send", "--app-name=Callback", "--", title, message], _bus_env()
+    else:
+        return False
+    return run(cmd, capture_output=True, timeout=40, env=env).returncode == 0
+
+
+SENDERS = {"desktop": desktop, "ntfy": push_ntfy, "slack": post_slack, "discord": post_discord, "telegram": post_telegram}
 
 
 def in_quiet_hours(now: datetime, quiet: str | None) -> bool:
@@ -329,15 +357,17 @@ def setup_status() -> dict:
     need = {"ntfy": ["CALLBACK_NTFY_TOPIC"], "email": ["CALLBACK_SMTP_HOST", "CALLBACK_SMTP_USER", "CALLBACK_SMTP_PASSWORD", "CALLBACK_SMTP_TO"],
             "slack": ["CALLBACK_SLACK_WEBHOOK"], "discord": ["CALLBACK_DISCORD_WEBHOOK"],
             "telegram": ["CALLBACK_TELEGRAM_TOKEN", "CALLBACK_TELEGRAM_CHAT_ID"]}
-    return {c: ("ready" if all(secret(k) for k in ks) else "missing " + ", ".join(k for k in ks if not secret(k)))
-            for c, ks in need.items()}
+    out = {"desktop": "ready" if platform.system() in ("Darwin", "Windows") or shutil.which("notify-send") else "missing notify-send"}
+    return {**out, **{c: ("ready" if all(secret(k) for k in ks) else "missing " + ", ".join(k for k in ks if not secret(k)))
+            for c, ks in need.items()}}
 
 
 def alert_replies(results: list[dict], channels: list[str], quiet: str | None = None, opener=None, now: datetime | None = None) -> dict | None:
     """Push right away when the inbox sweep found a positive reply (interview, offer, assessment, request)."""
-    good = [r for r in results if r.get("kind") in POSITIVE and r.get("id")]
+    good = [r for r in results if r.get("kind") in POSITIVE and r.get("id") and not r.get("caution") and r.get("new", True)]
     if not good:
         return None
-    lines = [f"- {r['kind']}: {r.get('company') or r.get('from')} ({(r.get('subject') or '')[:80]})" for r in good]
-    return send(f"Callback: {len(good)} repl{'y' if len(good) == 1 else 'ies'} need you", "\n".join(lines), channels,
+    # the employer's name from the person's own list; never words from the email, which anyone can write
+    lines = [f"- {r['kind']}: {r.get('company') or 'an employer'}" for r in good]
+    return send(f"Callback: {len(good)} repl{'y' if len(good) == 1 else 'ies'} need{'s' if len(good) == 1 else ''} you", "\n".join(lines), channels,
                 quiet=quiet, urgent=any(r["kind"] in ("interview", "offer") for r in good), opener=opener, now=now)

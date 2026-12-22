@@ -16,9 +16,9 @@ preferences:
   resume_style:              # auto | classic | modern | compact
   paper:                     # auto | letter | A4
   resume_pages:              # 1 unless you choose 2
-  alert_channel:             # phone push (ntfy), email to myself, slack, discord, telegram, digest file
+  alert_channel:             # desktop (this computer), phone push (ntfy), email to myself, slack, discord, telegram, digest file
   quiet_hours:               # e.g. 21:00-07:00; urgent replies still come through
-  inbox_source:              # files | imap | gmail
+  inbox_source:              # files | imap | gmail | outlook (callback connect email sets it)
   daily_check_time:
   apply_days:
   follow_up_days:

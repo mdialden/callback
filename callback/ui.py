@@ -102,7 +102,7 @@ def detect_capabilities(env: dict | None = None, find_browser=None, me: Path | N
         except Exception:  # noqa: BLE001
             find_browser = lambda: None  # noqa: E731
     email = bool(env.get("CALLBACK_GMAIL_TOKEN") or (env.get("CALLBACK_IMAP_HOST") and env.get("CALLBACK_IMAP_USER")))
-    if me is not None and (Path(me) / "inbox").is_dir():
+    if me is not None and ((Path(me) / "inbox").is_dir() or (Path(me) / "connect.json").is_file()):
         email = True
     timers = platform.system() in ("Darwin", "Windows") or bool(shutil.which("systemctl") or shutil.which("crontab"))
     return {"files": True, "web": True, "run code": True, "email": email, "browser": bool(find_browser()), "timers": timers}

@@ -20,6 +20,7 @@ def plan(delete_me: bool = False) -> list[str]:
     todo.append(f"The private Python, job scraper, browser and logs ({paths.ENGINE})")
     if i.get("mode") == "download":
         todo.append(f"The Callback files that were downloaded into {paths.ROOT}")
+    todo.append("Sign-ins that Callback keeps in the password store, and its entry in your other AI tools, if there are any")
     if delete_me:
         todo.append(f"YOUR OWN FILES: record, answers, applications and tracker ({paths.me_dir()}). This cannot be undone")
     return todo
@@ -93,6 +94,14 @@ def run(delete_me: bool = False) -> list[str]:
             said.append("The daily timer is off and removed.")
     except Exception as e:  # noqa: BLE001
         said.append(f"The daily timer could not be removed ({e}). Run: callback schedule remove")
+    try:
+        from . import aitools, connect
+        said += [x for x in connect.remove() if "was removed" in x or "end it" in x or x.startswith("Alerts")]
+        for t in aitools.found():
+            if t["tool"] != "claude-code" and t["added"] and aitools.points_here(t["tool"]):
+                said.append(aitools.change(t["tool"], remove=True))
+    except Exception as e:  # noqa: BLE001
+        said.append(f"A sign-in or an AI tool entry could not be removed ({e}). Run: callback connect --remove")
     shim = Path(i["shim"]) if i.get("shim") else None
     if shim and shim.is_file() and os.name != "nt":
         try:
