@@ -46,7 +46,22 @@ Status: building. Branch `v1`. Supersedes PLAN.md principle 7 ("scripts are opti
 
 **Pass when:** on the benchmark, recall is at least 90% and precision of picks at least 80%; no pick is closed to the person's country; and a live run for each persona gives at least 3 times the relevant local openings of the 2026-12-21 baseline, or reports why that market is thin.
 
-## Workstream C: a screen instead of a terminal (after A and B)
-- `callback open`: a page on this computer only, showing setup progress, today's jobs, what needs the person, and source health, with buttons for the same commands. Starts from a desktop icon.
+## The aim (corrected 2026-12-21)
+A person drops this repo into their AI tool (Claude first) and talks. The AI sets up everything on their computer and then runs the job search with them: the scrapers, the morning run, the briefing, email, follow-ups, and applications filled in up to Submit. The AI is the interface. There is no separate app or page in v1.
 
-**Pass when:** someone who never opens a terminal after installing can do a full day's loop.
+## Workstream C: connections and automation
+- The AI connects email with the person: the easiest safe route for their provider, secrets typed by the person where the AI cannot see them and kept in the computer's own password store. A live read proves it.
+- Callback is an MCP server on this computer, so any AI tool that speaks MCP gets the same tools.
+- The morning run does the whole job by itself: search, score, read job email, update the tracker, draft follow-ups and replies, prepare documents for the best roles, and write a briefing with the person's own AI. It sends a phone or desktop alert if they want one.
+- "Good morning" in the AI tool opens that briefing and works through it with them.
+
+**Pass when:** from a plain request in the AI tool, a person gets email connected, a morning run on the computer's own timer, and a briefing that is right about new roles, replies and follow-ups due.
+
+## Workstream D: applications, end to end
+- "Apply to these" takes roles from picked to filled in: documents, answers, browser, form, read back, and a short list of what the person must check. They press Submit.
+- Many roles in one go, able to carry on after a crash, with proof of submission read from the page or email.
+
+**Pass when:** in a test on copies of the main form systems, a batch of 10 roles reaches "Just Submit" or an honest "Needs you" with no wrong answer and nothing submitted.
+
+## Workstream E: proof in a real AI tool
+- Real Claude Code sessions in a fresh copy, with a made-up person who answers in plain words. Every place where the AI stalls, guesses, skips or claims something untrue becomes a fix and a repeatable test.
