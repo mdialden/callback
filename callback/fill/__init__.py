@@ -24,7 +24,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .. import paths
-from ..build import find_chrome
+from ..build import Tied, find_chrome
 from . import forms  # noqa: F401
 from .cdp import Browser, CDPError  # noqa: F401
 from .progress import Progress
@@ -42,49 +42,6 @@ def profile_port(profile_dir: Path | None = None) -> int | None:
             return int(port) if json.load(r).get("webSocketDebuggerUrl", "").endswith(address) else None
     except (OSError, ValueError):
         return None
-
-
-# A small helper that holds a headless browser: it closes the browser when its input ends, which happens however the program that
-# started it stops, also when that one is killed. It is the browser's parent, so it can never stop another program by mistake.
-KEEPER = """
-import os, signal, subprocess, sys, threading
-p = subprocess.Popen(sys.argv[1:], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-def end():
-    sys.stdin.buffer.read()
-    p.terminate()
-    try:
-        p.wait(8)
-    except subprocess.TimeoutExpired:
-        p.kill()
-threading.Thread(target=end, daemon=True).start()
-code = p.wait()
-if os.name != "nt":
-    try:
-        os.killpg(p.pid, signal.SIGKILL)  # a part of the browser can stay behind, busy, after the browser itself has ended
-    except OSError:
-        pass
-sys.exit(code)
-"""
-
-
-class Tied(subprocess.Popen):
-    """A headless browser that ends with this program. Nobody can see its forms, so there is nothing to keep open."""
-
-    def __init__(self, args):
-        own = {"creationflags": 0x00000208} if os.name == "nt" else {"start_new_session": True}  # Ctrl+C reaches us, not the helper
-        super().__init__([sys.executable, "-I", "-c", KEEPER, *args], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **own)
-
-    def terminate(self) -> None:
-        try:
-            self.stdin.close()
-        except OSError:
-            pass
-        try:
-            self.wait(30)
-        except subprocess.TimeoutExpired:
-            pass
-
-    kill = terminate
 
 
 def _start(prof: Path, port: int, headless: bool, url: str = "") -> subprocess.Popen:

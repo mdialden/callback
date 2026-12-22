@@ -197,3 +197,21 @@ def test_real_message_boxes(tmp_path):
     finally:
         proc.terminate()
     assert proc.poll() is not None and fill.profile_port(tmp_path / "profile") is None
+
+
+@posix
+def test_the_pdf_browser_ends_when_callback_is_killed(tmp_path):
+    """Seen in the bench: `callback apply` was killed while it made a resume, and that browser went on for half an hour."""
+    fake = tmp_path / "chrome"
+    fake.write_text(f"#!{sys.executable}\nimport sys\nsys.argv = ['x', {str(tmp_path / 'pid')!r}]\n{STAND_IN}\n")
+    fake.chmod(0o755)
+    code = (f"import sys\nfrom pathlib import Path\nsys.path.insert(0, {str(ROOT)!r})\nfrom callback import build\n"
+            f"build._print_page({str(fake)!r}, Path({str(tmp_path / 'a.html')!r}), Path({str(tmp_path / 'a.pdf')!r}))")
+    p = subprocess.Popen([sys.executable, "-c", code], stderr=subprocess.DEVNULL)
+    try:
+        pid = pid_in(tmp_path / "pid")
+        p.kill()
+        p.wait(30)
+        assert gone(pid)
+    finally:
+        p.kill()
