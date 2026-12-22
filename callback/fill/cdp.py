@@ -178,7 +178,10 @@ class Browser:
 
     def __init__(self, port: int, host: str = "127.0.0.1", transport: str | None = None):
         self.base = f"http://{host}:{port}"
-        info = json.load(urllib.request.urlopen(self.base + "/json/version", timeout=20))
+        try:
+            info = json.load(urllib.request.urlopen(self.base + "/json/version", timeout=20))
+        except (TimeoutError, socket.timeout) as e:  # the browser on this computer, not the internet
+            raise CDPError("the job-search browser is open but does not answer; the computer may be very busy. Try again in a minute") from e
         self.ws = connect(info["webSocketDebuggerUrl"], transport)
         self.mid = 0
         self.events: list[dict] = []

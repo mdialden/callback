@@ -125,6 +125,16 @@ def pack_ready(pk: Path, row: dict, stamp: str) -> bool:
     return True
 
 
+def _around(text: str, m) -> str:
+    """The matched words with whole words around them."""
+    a, b = max(0, m.start() - 40), min(len(text), m.end() + 20)
+    while a and not text[a - 1].isspace():
+        a -= 1
+    while b < len(text) and not text[b].isspace():
+        b += 1
+    return " ".join(text[a:b].split())
+
+
 def posting_closed(row: dict, me_dir: Path) -> str:
     """'' or why the posting is over, from one plain read of its page. A page that cannot be read says nothing."""
     from .. import http
@@ -137,7 +147,7 @@ def posting_closed(row: dict, me_dir: Path) -> str:
             return f"the posting is gone (the site answers {r.status})"
         text = re.sub(r"<(script|style)\b.*?</\1>|<[^>]+>", " ", r.text or "", flags=re.S | re.I)
         m = CLOSED_RE.search(text[:6000])
-        return f"the posting is closed: \"{' '.join(text[max(0, m.start() - 30): m.end() + 20].split())}\"" if m else ""
+        return f"the posting is closed: \"{_around(text, m)}\"" if m else ""
     except Exception:  # noqa: BLE001  (offline or a site that refuses plain reads: the tab will tell)
         return ""
 
@@ -210,7 +220,7 @@ def look(tab, q: dict) -> tuple[str, str, str] | None:
     text = str(pg.get("text") or "")
     m = CLOSED_RE.search(text[:3000])
     if m and len(rows) < 3:
-        return "Blocked", f"the posting is closed: \"{' '.join(text[max(0, m.start() - 40): m.end() + 20].split())}\"", "closed"
+        return "Blocked", f"the posting is closed: \"{_around(text, m)}\"", "closed"
     return forms.assess(pg, q)
 
 

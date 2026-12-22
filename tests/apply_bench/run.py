@@ -165,6 +165,12 @@ def play_person(me: Path, site, roles: dict, ids: dict, only: list[str]) -> None
         d = tab.eval("""(() => { const b = [...document.querySelectorAll('button[type=submit]')].find(x => x.offsetParent); if (!b) return null; b.scrollIntoView({block: 'center'}); const r = b.getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2}; })()""")
         if d:
             tab.mouse(d["x"], d["y"])
+        else:  # the form sits in another site's frame
+            from callback.fill import tabs
+            for fr in tabs.frames(tab)[1:]:
+                d = fr.eval("(() => { const b = document.querySelector('button[type=submit]'); if (!b) return null; b.scrollIntoView({block: 'center'}); const r = b.getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2}; })()")
+                if d:
+                    tab.mouse(*fr.at(d["x"], d["y"]))
     time.sleep(2)
     b.close()
 
