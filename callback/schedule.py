@@ -78,6 +78,7 @@ def _timer_env() -> dict[str, str]:
            "PLAYWRIGHT_BROWSERS_PATH": str(paths.ENGINE / "browsers")}
     if PREFIX != "com.callback":
         env["CALLBACK_TIMER_PREFIX"] = PREFIX
+        env.update({k: os.environ[k] for k in ("HOME", "CALLBACK_SCREEN", "CALLBACK_CHROME") if os.environ.get(k)})  # a test stays in its own home
     env.update({k: os.environ[k] for k in ("CALLBACK_KEYCHAIN", "CALLBACK_SECRETS", "CALLBACK_AI") if os.environ.get(k)})
     return env
 

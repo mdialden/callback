@@ -10,6 +10,7 @@ Provider steps were checked on the providers' own help pages on 2026-12-21; each
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import urllib.request
@@ -285,8 +286,8 @@ def email_app_password(address: str, host: str = "", port: int = 0, terminal: bo
     rule = APP_PASSWORD.get(p["key"]) or {}
     if p["key"] == "outlook":
         raise ConnectError("Outlook.com ended app passwords in September 2024, so this route cannot work. Run: callback connect email " + address)
-    host = host or p.get("host") or ""
-    port = port or rule.get("port") or 993
+    host = host or os.environ.get("CALLBACK_IMAP_HOST") or p.get("host") or ""
+    port = port or int(os.environ.get("CALLBACK_IMAP_PORT") or 0) or rule.get("port") or 993
     if not host:
         raise ConnectError("Which mail server? Add --host <server name>. Your provider's help calls it the IMAP server.")
     store = need_store()

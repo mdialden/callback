@@ -267,7 +267,9 @@ def desktop(title: str, message: str, opener=None, run=subprocess.run) -> bool:
     """A notification on this computer. The words travel as arguments or environment, never inside a script."""
     title, message = title[:80], " ".join(message.split())[:LIMITS["desktop"]]
     osname, env = platform.system(), None
-    if osname == "Darwin":
+    if os.environ.get("CALLBACK_SCREEN"):  # tests: see hidden.py
+        cmd = [os.environ["CALLBACK_SCREEN"], "note", title, message]
+    elif osname == "Darwin":
         cmd = ["/usr/bin/osascript", "-e", MAC_NOTE, title, message]
     elif osname == "Windows":
         cmd, env = ["powershell", "-NoProfile", "-STA", "-Command", WIN_NOTE], {**os.environ, "CB_TITLE": title, "CB_TEXT": message}

@@ -2,6 +2,8 @@
 
 ask(title, text) returns the typed value, None when they closed the window, and raises NoScreen when there is no way to ask.
 Only Callback's own process receives the value, over a pipe. It is never printed.
+
+CALLBACK_SCREEN (tests) names a program that stands in for every window and note, so that nothing opens on a real screen.
 """
 from __future__ import annotations
 
@@ -55,6 +57,8 @@ def _env(title: str, text: str, ask: bool) -> dict:
 def _commands(title: str, text: str, ask: bool) -> list[tuple[list[str], dict | None, str]]:
     """(command, environment, kind) for this computer, best first."""
     osname = platform.system()
+    if os.environ.get("CALLBACK_SCREEN"):
+        return [([os.environ["CALLBACK_SCREEN"], "ask" if ask else "tell", title, text], None, "marked")]
     if osname == "Darwin":
         return [(["/usr/bin/osascript", "-e", MAC if ask else MAC_TELL, title, text], None, "marked")]
     if osname == "Windows":
