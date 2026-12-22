@@ -174,6 +174,8 @@ def test_readback_pass_and_failures():
     msgs = " ".join(bad["problems"])
     assert not bad["ok"] and "out of order: Ana Diaz" in msgs and "employer missing: Hotel" in msgs
     assert "heading out of order" in msgs and "2 pages" in msgs
+    said = TEXT.replace("Reliable. ", "Tools and skills: till, education. ", 1)  # the same words in the summary are not the headings
+    assert ats.readback(said, [], [], ["Summary", "Experience", "Education", "Skills"])["ok"]
     merged = ats.readback(TEXT + " Coordinatedloadingbayschedulesacrossshifts", pages=1)
     assert any("merged" in p for p in merged["problems"])
     assert ats.readback(TEXT.replace("Diaz", "Diaz ﬁne"), ["Ana Diaz fine"])["warnings"]
@@ -289,6 +291,11 @@ def test_cover_letter_html_and_lab_school_claim(tmp_path, monkeypatch):
 def test_paper_size(tmp_path):
     assert build.paper_for(persona(tmp_path, "marketing")) == "letter"
     assert build.paper_for(persona(tmp_path, "warehouse")) == "A4"
+    from callback.profile import Profile
+    for cc, paper in (("US", "letter"), ("GB", "A4")):  # no address yet: the country they want to work in
+        p = Profile.__new__(Profile)
+        p.answers, p.search = {"places": {"countries": [cc]}}, {}
+        assert build.paper_for(p) == paper
 
 
 @pytest.mark.skipif(not CAN_PDF, reason="needs a PDF maker and pdftotext")

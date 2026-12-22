@@ -459,7 +459,8 @@ def paper_for(prof: Profile) -> str:
     country = ""
     if addrs and isinstance(addrs, list) and isinstance(addrs[0], dict):
         country = str(addrs[0].get("country") or "")
-    country = country or str((prof.search or {}).get("country") or "")
+    countries = (prof.answers.get("places") or {}).get("countries") or []
+    country = country or str((prof.search or {}).get("country") or "") or str(countries[0] if isinstance(countries, list) and countries else "")
     return "letter" if country.strip().lower() in ("us", "usa", "united states", "ca", "canada") else "A4"
 
 

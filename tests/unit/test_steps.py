@@ -446,3 +446,9 @@ def test_timer_needs_a_yes_and_respects_a_no(new, monkeypatch, capsys):
 def test_me_flag_picks_the_folder(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("CALLBACK_ME", str(tmp_path / "none"))
     assert cli.main(["--me", str(ROOT / "examples" / "demo-persona-lab"), "track"]) == 0
+
+
+def test_the_time_of_the_timer_is_read_back_from_every_kind():
+    for h, m in ((6, 45), (23, 5)):
+        for text in (schedule.launchd_plist(h, m), schedule.cron_line(h, m), schedule.systemd_units(h, m)["service"], schedule.task_xml(h, m)):
+            assert schedule._set_time(text) == (h, m)

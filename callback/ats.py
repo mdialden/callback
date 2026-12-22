@@ -478,11 +478,9 @@ def readback(text: str, expect: list[str] | None = None, jobs: list[dict] | None
             problems.append(f"missing: {item}")
     last = -1
     for h in section_heads or []:
-        i = flat.find(_norm(h))
+        i = flat.find(_norm(h), last + 1)  # the word may also stand in the text above, as in "tools and skills: ..."
         if i < 0:
-            problems.append(f"heading missing: {h}")
-        elif i < last:
-            problems.append(f"heading out of order: {h}")
+            problems.append(f"heading {'out of order' if _norm(h) in flat else 'missing'}: {h}")
         else:
             last = i
     cur = 0

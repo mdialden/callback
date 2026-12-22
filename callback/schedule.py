@@ -407,7 +407,7 @@ def _registered(kind: str, home: Path, runner) -> str:
 
 
 def _set_time(text: str) -> tuple[int, int] | None:
-    m = re.search(r"--at\W+(?:string>)?\W*(\d\d):(\d\d)", text)
+    m = re.search(r"--at(?:</?string>|\W)+(\d\d):(\d\d)", text)
     return (int(m.group(1)), int(m.group(2))) if m else None
 
 
