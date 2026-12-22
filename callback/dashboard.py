@@ -17,16 +17,17 @@ from .notify import due_follow_ups
 from .tools import reply_rates, status_counts, weekly_counts
 
 PIPELINE = ["found", "shortlisted", "packed", "filled", "ready", "needs_you", "submitted", "confirmed", "replied",
-            "interview", "offer", "accepted", "rejected", "withdrawn", "skipped", "blocked", "closed"]
+            "interview", "offer", "accepted", "rejected", "withdrawn", "skipped", "blocked", "closed", "outside_area"]
 STATUS_ORDER = ["needs_you", "ready", "packed", "submitted", "confirmed", "interview", "offer", "found", "blocked",
                 "rejected", "withdrawn", "closed"]
 LABEL = {"found": "Found", "shortlisted": "Shortlisted", "packed": "Pack made", "filled": "Form filled",
          "ready": "Ready to send", "needs_you": "Needs you", "submitted": "Sent", "confirmed": "Confirmed",
          "replied": "Replied", "interview": "Interview", "offer": "Offer", "accepted": "Accepted",
-         "rejected": "Not this time", "withdrawn": "Withdrawn", "skipped": "Skipped", "blocked": "Blocked", "closed": "Closed"}
+         "rejected": "Not this time", "withdrawn": "Withdrawn", "skipped": "Skipped", "blocked": "Blocked", "closed": "Closed",
+         "outside_area": "Outside your area"}
 TONE = {"needs_you": "warn", "blocked": "warn", "ready": "go", "confirmed": "good", "interview": "good", "offer": "good",
-        "accepted": "good", "rejected": "mute", "withdrawn": "mute", "skipped": "mute", "closed": "mute"}
-ENDED = ("rejected", "withdrawn", "skipped", "closed", "accepted")
+        "accepted": "good", "rejected": "mute", "withdrawn": "mute", "skipped": "mute", "closed": "mute", "outside_area": "mute"}
+ENDED = ("rejected", "withdrawn", "skipped", "closed", "accepted", "outside_area")
 
 CSS = """
 :root{--bg:#f5f6f8;--card:#fff;--ink:#17202b;--soft:#5a6575;--line:#e2e6eb;--brand:#173a5e;--accent:#2563a8;
@@ -273,6 +274,8 @@ def write(rows: list[dict], matches: list[dict] | None = None, name: str = "", p
     return p
 
 
-def latest_matches() -> list[dict]:
+def latest_matches(rows: list[dict] | None = None) -> list[dict]:
+    """The newest picks. With the tracker rows given, without the ones set aside because the search moved."""
+    from .area import open_only
     runs = sorted(paths.me("runs").glob("*/selected.json")) if paths.me("runs").is_dir() else []
-    return json.loads(runs[-1].read_text()) if runs else []
+    return open_only(json.loads(runs[-1].read_text()), rows or []) if runs else []

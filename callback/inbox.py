@@ -182,7 +182,7 @@ COMMON_WORD_COMPANIES = {
 APP_WORDS_RE = re.compile(r"\b(application|applied|applying|interview|position|role|candidacy|candidate|opportunity|job|posting|"
                           r"vacancy|requisition|shift)\b", re.I)
 _TITLE_STOP = {"and", "of", "the", "for", "with", "to", "in", "a", "an", "senior", "junior", "lead", "i", "ii", "iii"}
-_ALLOWED_PREV = {"", "found", "packed", "ready", "needs_you", "blocked", "submitted"}  # statuses a confirmation may move
+_ALLOWED_PREV = {"", "found", "packed", "ready", "needs_you", "blocked", "submitted", "outside_area"}  # statuses a confirmation may move
 
 
 def _root(domain: str) -> str:

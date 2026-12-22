@@ -1,7 +1,7 @@
 import pytest
 
 from callback import titles, where
-from callback.score import effective_policy, score_job
+from callback.score import PLACE_DOUBT, effective_policy, score_job
 
 
 def tier(title, wanted, level=None, text="", **kw):
@@ -87,3 +87,70 @@ def test_benchmark_floor():
         assert r["recall"] >= 0.90, (split, r)
         assert r["precision"] >= 0.80, (split, r)
         assert r["wrong_country"] == 0, (split, r)
+
+
+# ---------------------------------------------------------------- a field that names two places
+
+def _place_policy(center="Phoenix, AZ"):
+    return effective_policy({}, {"families": [{"titles": ["Front Desk Agent"]}], "places": [{"label": center, "center": center, "country": "US"}]},
+                            {"places": {"countries": ["US"], "modes": ["onsite"]}})
+
+
+def _at_place(location, center="Phoenix, AZ", **kw):
+    s, why, _ = score_job({"title": "Front Desk Agent", "company": "Example Hotel", "location": location, "country": "US", **kw}, _place_policy(center))
+    return ("dropped" if s < 0 else "doubt" if why[0].startswith(PLACE_DOUBT) else "kept"), why
+
+
+@pytest.mark.parametrize("location,expect", [
+    ("Kauai, HI (Example Resort, Phoenix, AZ)", "dropped"),  # an island is not a town on the map: its state still says it is far
+    ("Lihue, HI (Phoenix, AZ)", "dropped"),
+    ("Kauai, Hawaii (Phoenix, Arizona)", "dropped"),
+    ("Kauai, HI (Phoenix, AZ", "dropped"),  # cut off by the job site
+    ("Unknownville, ME (Phoenix, AZ)", "dropped"),  # not about Hawaii
+    ("Phoenix, NY", "dropped"),  # the same name in another state
+    ("Phoenix, AZ or Tempe, AZ", "kept"),
+    ("Seattle, WA; Phoenix, AZ", "kept"),
+    ("Seattle, WA | Phoenix, AZ", "kept"),
+    ("Seattle, WA / Phoenix, AZ", "kept"),
+    ("Seattle, WA and Phoenix, AZ", "kept"),
+    ("Kauai, HI (Phoenix, AZ); Tempe, AZ", "kept"),
+    ("Multiple locations (Seattle, WA; Phoenix, AZ)", "kept"),
+    ("Seattle, WA (also Phoenix, AZ)", "kept"),
+    ("Phoenix, AZ (Lihue, HI)", "kept"),  # the main place decides here too
+    ("Hybrid (Phoenix, AZ)", "kept"),
+    ("Arizona (Phoenix)", "kept"),
+    ("Phoenix (AZ)", "kept"),
+    ("Surprise (Phoenix, AZ)", "kept"),
+    ("Saint Example Hospital (Phoenix, AZ)", "kept"),
+    ("Kauai, HI - Phoenix, AZ", "doubt"),
+    ("Lihue, HI - Phoenix, AZ", "doubt"),
+    ("Seattle (Phoenix, AZ)", "doubt"),
+    ("Unknownville, AZ (Phoenix, AZ)", "doubt"),
+])
+def test_two_places_in_one_field(location, expect):
+    got, why = _at_place(location)
+    assert got == expect, why
+    if expect == "doubt":
+        assert location in why[0]
+
+
+def test_an_unknown_town_just_over_the_state_line_is_a_doubt():
+    assert _at_place("Unknownville, KS (Kansas City, MO)", "Kansas City, MO")[0] == "doubt"
+    assert _at_place("Unknownville, HI (Kansas City, MO)", "Kansas City, MO")[0] == "dropped"
+
+
+def test_a_town_is_not_added_to_a_place_in_another_state():
+    from callback.sources import settle_places
+    rows = [{"location": "Phoenix, AZ", "country": "US"} for _ in range(12)] + [{"location": "Kauai, HI", "country": "US"},
+                                                                               {"location": "Saint Example Hospital", "country": "US"}]
+    settle_places(rows)
+    assert rows[-2]["location"] == "Kauai, HI" and _at_place("Kauai, HI")[0] == "dropped"
+    assert rows[-1]["location"] == "Saint Example Hospital (Phoenix, AZ)"
+    got, why = _at_place(rows[-1]["location"], place_guess=rows[-1]["place_guess"])
+    assert got == "kept" and any("Saint Example Hospital" in w and PLACE_DOUBT in w for w in why)  # a guess of ours is said out loud
+
+
+def test_a_lane_written_by_hand_reads_the_whole_field():
+    from callback.score import pick_lane
+    lane = {"name": "valley", "re": r"\bArizona\b", "pts": 3}
+    assert pick_lane({"location": "Phoenix, AZ (Arizona)"}, [lane]) == lane

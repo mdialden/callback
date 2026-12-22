@@ -382,17 +382,70 @@ def _place_lanes(search: dict, cities, countries: list) -> list[dict]:
     return out
 
 
-def _near(job: dict, lane: dict) -> float | None:
-    """Kilometres from the lane's centre to the job's nearest place, or None when a place cannot be found."""
-    if not lane.get("at"):
-        return None
-    cc = norm_country(lane.get("country"))
-    jc = norm_country(job.get("country"))
-    if jc and cc and jc != cc:
-        return 99999.0
-    spots = [where.find(part, cc, tuple(lane["at"])) for part in re.split(r";|\bor\b", str(job.get("location") or ""))]
-    dist = [where.km(tuple(lane["at"]), s) for s in spots if s]
-    return min(dist) if dist else None
+_ALSO = re.compile(r"^\W*(also|or|and|plus|other|additional|multiple|more)\b|^\s*[+&]|\balso\b", re.I)
+_AFTER_CODE = re.compile(r"(?<=[\s,][A-Z]{2})\s*[,–-]\s*")  # "Lihue, HI - Phoenix, AZ": two places, and nothing says how they relate
+
+
+def _place_fit(job: dict, lane: dict) -> tuple[str, float | None]:
+    """("near" | "doubt" | "far" | "unknown", kilometres) for a job and one of the person's places.
+
+    A field can list several places ("Seattle, WA; Phoenix, AZ"): one near is enough. A place in brackets after another
+    place ("Kauai, HI (Phoenix, AZ)") is not on that list: the main place decides. "doubt": the field does not tell."""
+    cc, jc = norm_country(lane.get("country")), norm_country(job.get("country"))
+    at = tuple(lane["at"]) if lane.get("at") else None
+    if at and jc and cc and jc != cc:
+        return "far", 99999.0
+    limit = float(lane.get("km") or 40) + 1
+    name = rx(lane["re"]) if lane.get("re") and _ok_re(lane["re"]) else None
+    home = where.region_of(str(lane.get("near") or ""), cc or "")
+
+    if not at and not home:  # a pattern written by hand in policy.yaml, or a country without a map: it reads the whole field
+        return ("near" if name and name.search(str(job.get("location") or "")) else "unknown"), None
+
+    def away(region: str) -> bool:
+        return bool(at and region != home and not where.region_within(at, region, cc, limit + 25))
+
+    def one(text: str) -> tuple[str, float | None]:
+        spot = where.find(text, cc, at) if at else None
+        if spot:
+            d = where.km(at, spot)
+            if d <= limit:
+                return "near", d
+            rest = [where.find(x, cc, at) for x in _AFTER_CODE.split(text)[1:]]
+            return ("doubt", None) if any(x and where.km(at, x) <= limit for x in rest) else ("far", d)
+        if name and name.search(text):
+            others = where.regions_in(text, cc or "") - {home}
+            if home and any(away(r) for r in others):  # the name of the person's town, next to a state that is far away
+                return ("doubt" if home in where.regions_in(text, cc or "") else "far"), None
+            return "near", None
+        return "unknown", None
+
+    def part(main: str, aside: str) -> list[tuple[str, float | None]]:
+        inner = [one(m) for m, _ in where.split_places(aside)] if aside else []
+        if not any(v in ("near", "far", "doubt") for v, _ in inner):  # "Mississauga (ON)", "Denver (Hybrid)"
+            return [one(f"{main}, {aside}" if aside else main)]
+        if _ALSO.search(aside):
+            return [one(main)] + inner
+        region = where.region_of(main, cc or "")
+        got = one(main)
+        hope = any(v in ("near", "doubt") for v, _ in inner)
+        if got[0] == "far" and not region and where.region_of(aside, cc or ""):  # "Surprise (Phoenix, AZ)": the state is said once
+            got = one(f"{main}, {where.region_of(aside, cc or '')}")
+            return [got if got[0] == "near" else ("doubt", None) if hope else ("far", None)]
+        if got[0] != "unknown":
+            return [got]
+        if region and away(region):
+            return [("far", None)]
+        if not region or region == home and "," not in main:  # "Hybrid (...)", "Saint Example Hospital (...)", "Arizona (...)"
+            return inner
+        return [("doubt", None) if hope else ("far", None)]
+
+    got = [x for main, aside in where.split_places(str(job.get("location") or "")) for x in part(main, aside)]
+    for want in ("near", "doubt", "far"):
+        hits = [d for v, d in got if v == want]
+        if hits:
+            return want, min((d for d in hits if d is not None), default=None)
+    return "unknown", None
 
 
 def _city_names(entries) -> list[str]:
@@ -433,7 +486,7 @@ def _yearly_pay(pay: dict) -> dict:
 def pick_lane(job: dict, lanes: list[dict]) -> dict | None:
     loc = str(job.get("location") or "")
     remote = bool(job.get("remote")) or bool(re.search(r"\b(remote|work from home|wfh)\b", loc, re.I))
-    closed = None
+    closed = doubt = None
     for lane in lanes:
         if lane.get("not_re") and _ok_re(lane["not_re"]) and rx(lane["not_re"]).search(loc):
             continue
@@ -448,14 +501,12 @@ def pick_lane(job: dict, lanes: list[dict]) -> dict | None:
                 if not (want and re.search(_COUNTRY_WORDS.get(want, "$^"), loc, re.I)):
                     continue
             return lane
-        d = _near(job, lane)
-        if d is not None:
-            if d <= float(lane.get("km") or 40) + 1:
-                return {**lane, "distance": round(d)}
-            continue
-        if lane.get("re") and rx(lane["re"]).search(loc):
-            return lane
-    return closed or _unplaced(job, lanes, loc)  # a remote role closed to the person: score_job says so
+        fit, d = _place_fit(job, lane)
+        if fit == "near":
+            return lane if d is None else {**lane, "distance": round(d)}
+        if fit == "doubt" and not doubt:
+            doubt = {**lane, "pts": 0, "doubt": f"{PLACE_DOUBT}: the posting says \"{loc[:80]}\", so it may not be near {lane.get('place') or 'your place'}"}
+    return doubt or closed or _unplaced(job, lanes, loc)  # a remote role closed to the person: score_job says so
 
 
 def _unplaced(job: dict, lanes: list[dict], loc: str) -> dict | None:
@@ -618,6 +669,7 @@ def fit_checks(blob: str, fit: dict) -> tuple[float, list[str]]:
 
 UNCLEAR = "remote, country not clear"
 UNPLACED = "distance not known"
+PLACE_DOUBT = "check where the work is"
 TIER_PTS = {"exact": 10, "close": 8, "stretch": 5}  # out of 10; pack families are "close" or "stretch"
 
 
@@ -708,8 +760,13 @@ def score_job(job: dict, pol: dict, now: datetime | None = None) -> tuple[float,
         else:
             raw += n(lane.get("pts"))
             d = lane.get("distance")
-            reasons.append(lane.get("name", "in your places") if d is None else
-                           (f"in {lane.get('place')}" if d < 3 else f"{d} km from {lane.get('place')}"))
+            if lane.get("doubt"):
+                reasons.insert(0, lane["doubt"])  # first, so that a short list of reasons still shows it
+            else:
+                reasons.append(lane.get("name", "in your places") if d is None else
+                               (f"in {lane.get('place')}" if d < 3 else f"{d} km from {lane.get('place')}"))
+            if job.get("place_guess"):
+                reasons.append(f"{PLACE_DOUBT}: the posting says only \"{str(job['place_guess'])[:40]}\", the town is from the employer's other jobs")
     blob = f"{title} {desc}".lower()
     hits, sk = [], 0.0
     for skill, pts in (sc.get("must_have_skills") or {}).items():

@@ -16,7 +16,7 @@ One place that shows every application, its proof and its next step, in the tool
    - **Chat artifact:** a table built from JSON; give them a copy of the JSON to save.
    - **Table in chat (phone):** a short table; reprint on /status.
 2. **Write rows** safely: look up by `dedupe_key` (employer + title, normalized) before adding; update instead of duplicating.
-3. **Statuses:** found, shortlisted, packed, filled, ready, needs_you, submitted, confirmed, replied, interview, offer, accepted; or rejected, withdrawn, skipped, blocked, closed. Applied and sent mean submitted. Confirmed needs proof (a confirmation email or page).
+3. **Statuses:** found, shortlisted, packed, filled, ready, needs_you, submitted, confirmed, replied, interview, offer, accepted; or rejected, withdrawn, skipped, blocked, closed, outside_area. The engine sets `outside_area` by itself on untouched picks when the search moves to another place, and opens them again when it moves back; anything the person worked on stays. `callback track --status outside_area` shows them with the reason. Applied and sent mean submitted. Confirmed needs proof (a confirmation email or page).
 4. **Events:** log every change as an event (time, kind, detail).
 5. **Follow-up date:** set 7 days after submitting (or their chosen gap).
 6. **/status** prints every open item in one table, nothing dropped, each with its exact next step: Needs you, Due (follow-ups, interviews, offers, closing dates, sent with no proof), Ready to send, Approve (outreach drafts), Setup (first-run steps left), Running. Use `templates/status-table.md`; the engine prints the same table (`callback status`).
