@@ -110,7 +110,10 @@ def select_jobs(scored: list[dict], policy: dict, tracker_rows: list[dict], prio
     weekly = _int(sel.get("weekly_target") or policy.get("weekly_target"), 0)
     daily = _int(sel.get("daily_cap"), 0)
     reselect = timedelta(days=_int(sel.get("reselect_days"), 14))
-    prior = list(prior_picks or [])
+    # picks set aside when the search moved: they do not use up the limits, and the same role may be picked in the new area
+    aside = {role_key(r.get("dedupe_key") or dkey(r.get("company", ""), r.get("title", ""))) for r in tracker_rows if r.get("status") == "outside_area"}
+    tracker_rows = [r for r in tracker_rows if r.get("status") != "outside_area"]
+    prior = [p for p in prior_picks or [] if role_key(p.get("dedupe_key") or dkey(p.get("company", ""), p.get("title", ""))) not in aside]
     # tracker rows with a selected_at count as earlier picks too
     prior += [r for r in tracker_rows if r.get("selected_at")]
 

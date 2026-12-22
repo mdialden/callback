@@ -249,7 +249,8 @@ def cmd_status(a) -> int:
     except Exception:  # noqa: BLE001  (status never fails on the measure line)
         line = ""
     from .sources import grow, health
-    more = "\n".join(x for x in (health.lines(paths.me_dir()), grow.lines(paths.me_dir())) if x)
+    from . import area
+    more = "\n".join(x for x in (area.line(rows), health.lines(paths.me_dir()), grow.lines(paths.me_dir())) if x)
     out(text + (f"\n\n{line}" if line else "") + (f"\n\n{more}" if more else ""))
     return 0
 
@@ -588,6 +589,10 @@ def cmd_score(a) -> int:
     if a.show_dropped and (dropped or rejected):
         out("\nDropped:\n" + md_table(dropped[:30], [("Employer", "company"), ("Role", "title"), ("Why", "fit_reasons")]))
         out("\nPassed over:\n" + md_table(rejected[:30], [("Employer", "company"), ("Role", "title"), ("Why", "reject_reason")]))
+    from . import area
+    aside = area.line(tr.rows())
+    if aside:
+        out("\n" + aside)
     out("\nNext: python3 -m callback tailor <#>   (one role at a time)")
     return 0
 
@@ -740,16 +745,32 @@ def cmd_track(a) -> int:
         out(tr.note)
     if a.action == "list":
         rows = tr.rows()
-        if a.status:
-            rows = [r for r in rows if r.get("status") == T.normalize_status(a.status)]
-        out(md_table(rows, [("#", "id"), ("Employer", "company"), ("Role", "title"), ("Fit", "fit_score"),
-                            ("Status", "status"), ("Proof", "evidence_ref")]) if rows else "No rows yet.")
+        from . import area
+        aside = area.line(rows)
+        want = T.normalize_status(a.status) if a.status else ""
+        rows = [r for r in rows if r.get("status") == want] if want else [r for r in rows if r.get("status") != T.OUTSIDE]
+        cols = [("#", "id"), ("Employer", "company"), ("Role", "title"), ("Fit", "fit_score"), ("Status", "status"), ("Proof", "evidence_ref")]
+        if want == T.OUTSIDE:
+            why = {e["application_id"]: e["detail"] for e in tr.events() if e["kind"] == "area"}
+            rows = [{**r, "why": why.get(r["id"], "")} for r in rows]
+            cols = cols[:4] + [("Place", "location"), ("Why", "why")]
+        out(md_table(rows, cols) if rows else "No rows yet." if not aside else "No open rows.")
+        if aside:
+            out("\n" + aside)
         return 0
     if a.action == "add":
         if not (a.company and a.title):
             out("Give at least --company and --title.")
             return 1
+        was = {r["id"]: r["status"] for r in tr.rows()}
         added = tr.add([{"company": a.company, "title": a.title, "url": a.url or "", "source": a.source or "manual"}])
+        if not added:
+            from .dedupe import key as dkey
+            old = tr.find(dkey(a.company, a.title)) or {}
+            if was.get(old.get("id")) == T.OUTSIDE:
+                tr.update(old["id"], status="found")  # their own word counts more than the area
+                out(f"Already tracked as #{old['id']}. It was set aside; it is open again.")
+                return 0
         out(f"Added #{added[0]['id']}." if added else "Already tracked.")
         return 0
     if a.action == "sync":
@@ -803,7 +824,7 @@ def cmd_dashboard(a) -> int:
     prof = _profile()
     tr = open_tracker(prof.answers.get("tracker"))
     rows = tr.rows()
-    p = dashboard.write(rows, dashboard.latest_matches(), prof.name, todo=_open_items(prof, rows), events=tr.events(),
+    p = dashboard.write(rows, dashboard.latest_matches(rows), prof.name, todo=_open_items(prof, rows), events=tr.events(),
                         **dashboard.settings_from(prof.answers, prof.policy))
     out(f"Dashboard: {p}")
     if a.open:
@@ -819,7 +840,8 @@ def cmd_digest(a) -> int:
     from .tracker import open_tracker
     prof = _profile()
     fd = int((prof.answers.get("preferences") or {}).get("follow_up_days") or 7)
-    text = notify.digest(open_tracker(prof.answers.get("tracker")).rows(), dashboard.latest_matches(),
+    rows = open_tracker(prof.answers.get("tracker")).rows()
+    text = notify.digest(rows, dashboard.latest_matches(rows),
                          follow_days=fd, guidance=prof.guidance, blanks=prof.answers.get("needs_you") or [])
     p = notify.write_digest(text)
     out(text if a.print else f"Digest: {p}")
@@ -1557,6 +1579,18 @@ def build_parser() -> argparse.ArgumentParser:
     return ap
 
 
+READS_PICKS = ("next", "status", "track", "score", "daily", "dashboard", "digest", "briefing", "apply", "notify")
+
+
+def _follow_area() -> None:
+    """The places may have changed in a file since the last command, so every command that shows picks looks first."""
+    from . import area
+    try:
+        area.follow()
+    except Exception:  # noqa: BLE001  (a damaged file is reported by the command itself)
+        pass
+
+
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if sys.stdout is not None and sys.stdout.isatty():
@@ -1584,7 +1618,12 @@ def main(argv=None) -> int:
         return 1
     fn = globals()["cmd_" + a.cmd]
     try:
-        return fn(a) or 0
+        if a.cmd in READS_PICKS:
+            _follow_area()
+        code = fn(a) or 0
+        if a.cmd == "essentials" and not code:  # the search may have moved just now
+            _follow_area()
+        return code
     except KeyboardInterrupt:
         out("Stopped.")
         return 130

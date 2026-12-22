@@ -165,7 +165,8 @@ def _follow_days(prof) -> int:
 def _write(prof, parts: dict, use_ai: bool = True) -> dict:
     from . import briefing, dashboard
     from .tracker import open_tracker
-    return briefing.write(prof, open_tracker(prof.answers.get("tracker")).rows(), dashboard.latest_matches(), parts, use_ai, follow_days=_follow_days(prof))
+    rows = open_tracker(prof.answers.get("tracker")).rows()
+    return briefing.write(prof, rows, dashboard.latest_matches(rows), parts, use_ai, follow_days=_follow_days(prof))
 
 
 def cmd_briefing(a, prof, out, tailor) -> int:

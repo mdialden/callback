@@ -80,6 +80,8 @@ class ToolError(Exception):
 def _rows():
     from . import profile
     from .tracker import open_tracker
+    from .cli import _follow_area
+    _follow_area()
     prof = profile.load(paths.me_dir())
     return prof, open_tracker(prof.answers.get("tracker"))
 
@@ -152,7 +154,7 @@ def t_search_status() -> str:
 
 def _picked() -> list[dict]:
     from .dashboard import latest_matches
-    return latest_matches()
+    return latest_matches(_rows()[1].rows())
 
 
 def t_todays_jobs(limit: int = 10) -> str:

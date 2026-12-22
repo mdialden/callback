@@ -43,7 +43,8 @@ LEGACY_EVENT_COLUMNS = ["at", "id", "event", "detail"]
 
 # Pipeline order (PLAN section 5) plus the working states the CLI uses (ready, needs_you, closed).
 STATUSES = ("found", "shortlisted", "packed", "filled", "ready", "needs_you", "submitted", "confirmed", "replied",
-            "interview", "offer", "accepted", "rejected", "withdrawn", "skipped", "blocked", "closed")
+            "interview", "offer", "accepted", "rejected", "withdrawn", "skipped", "blocked", "closed", "outside_area")
+OUTSIDE = "outside_area"  # an untouched pick from before the search moved (area.py); it comes back with the search
 ACTIVE = ("found", "shortlisted", "packed", "filled", "ready", "needs_you", "submitted", "confirmed", "replied",
           "interview", "offer")
 SENT = ("submitted", "confirmed", "replied", "interview", "offer", "accepted", "rejected")
@@ -221,6 +222,12 @@ class Tracker:
                 continue
             changes = {}
             if protect:
+                if cur.get("status") == OUTSIDE and new.get("source") != "manual":  # the same role, found again inside the area
+                    events.append({"application_id": cur["id"], "at": now(), "kind": "area", "detail":
+                                   f"open again: found in {new.get('location')}; before, {cur.get('location')}, {cur.get('url')}"[:500]})
+                    cur.update({c: new.get(c, "") for c in (*IDENTITY, *REFRESH, "notes")}, status="found")
+                    res["updated"].append(cur)
+                    continue
                 for c in IDENTITY:
                     if new.get(c) and not cur.get(c):
                         changes[c] = new[c]
@@ -235,8 +242,8 @@ class Tracker:
             if changes:
                 cur.update(changes)
                 res["updated"].append(cur)
-                events.append({"application_id": cur["id"], "at": now(), "kind": "update",
-                               "detail": json.dumps(changes, ensure_ascii=False)[:500]})
+                events.append({"application_id": cur["id"], "at": now(), "kind": "update",  # "search:" tells it from an edit (area.py)
+                               "detail": (("search: " if protect else "") + json.dumps(changes, ensure_ascii=False))[:500]})
             else:
                 res["unchanged"].append(cur)
         if res["inserted"] or res["updated"]:
@@ -269,6 +276,8 @@ class Tracker:
         cur = next((r for r in rows if r.get("id") == str(rid)), None)
         if cur is None:
             raise KeyError(f"no tracker row with id {rid}")
+        if cur.get("status") == OUTSIDE:
+            changes.setdefault("status", "found")  # somebody works on it: it is open again, wherever it is
         if "status" in changes:
             changes["status"] = normalize_status(changes["status"])
             if changes["status"] == "submitted" and not (changes.get("submitted_at") or cur.get("submitted_at")):
@@ -281,6 +290,15 @@ class Tracker:
             "verified" if changes.get("verified") == "yes" else "update")
         self.event(cur["id"], kind, json.dumps(changes, ensure_ascii=False)[:500])
         return cur
+
+    def set_area(self, change: dict[str, tuple[str, str]]) -> None:
+        """Set picks aside or bring them back: {id: (status, why)}. Nothing else in the row changes (area.py)."""
+        rows = self.rows()
+        for r in rows:
+            if r["id"] in change:
+                r["status"] = change[r["id"]][0]
+        self._save_rows(rows)
+        self._append_events([{"application_id": i, "at": now(), "kind": "area", "detail": why[:500]} for i, (_, why) in change.items()])
 
     def mark_verified(self, rid: str, evidence_ref: str, evidence_kind: str = "email") -> dict:
         return self.update(rid, status="confirmed", evidence_ref=evidence_ref, evidence_kind=evidence_kind)

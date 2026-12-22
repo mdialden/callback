@@ -67,6 +67,12 @@ class Context:
         return self._rows
 
     @property
+    def open_rows(self) -> list[dict]:
+        """Without the picks set aside because the search moved (area.py)."""
+        from .tracker import OUTSIDE
+        return [r for r in self.rows if r.get("status") != OUTSIDE]
+
+    @property
     def level(self) -> str:
         from .ui import level
         try:
@@ -212,7 +218,7 @@ def _one_run(c: Context, d: Path | None) -> Check:
         go.command, go.minutes, go.say = "callback score", 1, "Now I sort them so the best ones come first."
         return go
     picked = _json(d / "selected.json", [])
-    tracked = len(c.rows)
+    tracked = len(c.open_rows)
     return Check(True, f"{len(real)} openings from {len(read)} job sites on {d.parent.name if d.name == EARLIER else d.name}, {max(len(picked), tracked)} picked for you")
 
 
@@ -359,7 +365,7 @@ def _apply_step(c: Context, ck: Check) -> Check | None:
     from .build import find_chrome
     from .fill.apply import SENT_V, practice_memo
     level = (c.prof.answers.get("permissions") or {}).get("L4")
-    if not c.rows or not find_chrome() or level is False or str(level).strip().lower() in ("no", "false"):
+    if not c.open_rows or not find_chrome() or level is False or str(level).strip().lower() in ("no", "false"):
         return None
     ck.read = "playbooks/08-tab-fill.md"
     if not practice_memo(c.me):
@@ -410,7 +416,7 @@ def check_application(c: Context) -> Check:
         r = fix[0]
         ck.problem = f"The resume for {r.get('title')} at {r.get('company')} did not pass its check. See me/packs/{r.get('id')}/claims.md."
         ck.command, ck.say, ck.read = f"callback tailor {r.get('id')}", "One line needs fixing before the resume can go out.", "playbooks/04-tailor.md"
-    elif c.rows:
+    elif c.open_rows:
         ck.kind, ck.read = "ask", "playbooks/04-tailor.md"
         ck.questions = ["Which of these jobs should we apply to first?"]
         ck.say, ck.command = "Pick one job. I will make a resume and cover letter for it.", "callback tailor <number of the job>"
@@ -694,12 +700,13 @@ def open_items(v: dict) -> list[tuple[str, str]]:
 # ---------------------------------------------------------------- a person alone in a terminal
 
 def top_jobs(c: Context, n: int = 5) -> list[dict]:
+    from .area import open_only
     for d in _runs(c):
-        got = _json(d / "selected.json", [])
+        got = open_only(_json(d / "selected.json", []), c.rows)
         if got:
             return got[:n]
     for d in _runs(c):
-        got = _json(d / "scored.json", [])
+        got = open_only(_json(d / "scored.json", []), c.rows)
         if got:
             return sorted(got, key=lambda j: -(j.get("fit_score") or 0))[:n]
     return []
