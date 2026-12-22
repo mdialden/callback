@@ -278,3 +278,9 @@ def test_a_long_message_is_words_and_not_a_file_name(me):
     assert cli._file_or_text(long) == long and cli._file_or_text("Hi,\n\nthanks") == "Hi,\n\nthanks"
     paths.me("t.txt").write_text("from a file")
     assert cli._file_or_text(str(paths.me("t.txt"))) == "from a file"
+
+
+def test_a_link_in_a_table_is_whole():
+    from callback import ui
+    link = "https://jobs.example/" + "a" * 200
+    assert link in ui.cols_table([{"u": link, "t": "x" * 300}], [("Link", "u"), ("Text", "t")], width=90) and "x" * 100 not in ui.cols_table([{"t": "x" * 300}], [("Text", "t")], width=90)

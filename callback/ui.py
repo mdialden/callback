@@ -29,7 +29,8 @@ def cell(v, width: int = 80) -> str:
     if isinstance(v, (list, tuple)):
         v = "; ".join(str(x) for x in v)
     s = " ".join(str(v).split()).replace("|", "/")
-    return s if len(s) <= width else s[: width - 3].rstrip() + "..."
+    # A link is never cut: an AI that reads half a link may complete it from its own head, and the person gets a dead page.
+    return s if len(s) <= width or re.match(r"https?://\S+$", s) else s[: width - 3].rstrip() + "..."
 
 
 def table(headers: list[str], rows: list, empty: str = "", width: int = 80) -> str:
