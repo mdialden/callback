@@ -62,6 +62,38 @@ def region_of(text: str, cc: str) -> str | None:
     return next((code for name, code in FULL_REGIONS.get(cc, {}).items() if f" {name} " in low), None)
 
 
+def regions_in(text: str, cc: str) -> set[str]:
+    """Every state or province a place text names. Codes count first: "Kansas City, MO" is not in Kansas."""
+    codes = {m for m in re.findall(r"(?<![A-Za-z])[A-Z]{2,3}(?![A-Za-z])", text or "") if m in CODES.get(cc, ())}
+    one = region_of(text, cc)
+    return codes or ({one} if one else set())
+
+
+@lru_cache(maxsize=2000)
+def region_within(at: tuple[float, float], region: str, cc: str, limit: float) -> bool:
+    """Is any town of this state or province within `limit` km? Says whether an unknown town there could be near."""
+    return any(r == region and km(at, (la, lo)) <= limit for hits in _towns(cc).values() for r, la, lo, _ in hits)
+
+
+# "Phoenix, AZ or Tempe, AZ", "Seattle, WA; Phoenix, AZ", "Seattle, WA | Phoenix, AZ", "Seattle, WA / Phoenix, AZ"
+_LIST = re.compile(r";|\||\bor\b|(?<=[\s,][A-Z]{2})\s*(?:/|&|\band\b)\s*")
+_ASIDE = re.compile(r"[(\[]([^)\]]*)(?:[)\]]|$)")
+
+
+def split_places(text: str) -> list[tuple[str, str]]:
+    """The places a field lists, each as (main place, what stands in brackets after it). A separator inside brackets
+    does not split the list."""
+    text = text or ""
+    masked = _ASIDE.sub(lambda m: "\0" * len(m.group(0)), text)
+    cuts = [m.span() for m in _LIST.finditer(masked)]
+    parts, start = [], 0
+    for a, b in cuts + [(len(text), len(text))]:
+        parts.append(text[start:a])
+        start = b
+    return [(" ".join(_ASIDE.sub(" ", p).split()).strip(" ,"), "; ".join(x.strip() for x in _ASIDE.findall(p) if x.strip()))
+            for p in parts if p.strip(" ,")]
+
+
 @lru_cache(maxsize=20000)
 def find(text: str, cc: str | None, near: tuple[float, float] | None = None) -> tuple[float, float] | None:
     """Position of the first town named in a place text. `near` settles a tie when no region is given."""

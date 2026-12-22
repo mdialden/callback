@@ -289,7 +289,8 @@ class _Status(Exception):
 
 def settle_places(rows: list[dict]) -> None:
     """An employer whose other openings are all in one area: a site name such as "Saint Joseph Hospital" gets that
-    area's town in brackets, so distance can be judged."""
+    area's town in brackets, so distance can be judged. A place that names another state is not at that town
+    ("Kauai, HI" from an employer in Phoenix): it stays as the posting wrote it. `place_guess` keeps the posting's words."""
     at = [(r, where.find(r.get("location") or "", r.get("country"))) for r in rows]
     known = [(r, a) for r, a in at if a]
     if len(known) < 3 or len(known) == len(at):
@@ -298,7 +299,12 @@ def settle_places(rows: list[dict]) -> None:
     if sum(where.km(spot, a) <= 40 for _, a in known) >= 0.9 * len(known):
         for r, a in at:
             loc = str(r.get("location") or "")
+            cc = r.get("country") or known[0][0].get("country") or ""
+            own, theirs = where.region_of(loc, cc), where.region_of(town, cc)
+            if own and theirs and own != theirs:
+                continue
             if not a and not r.get("remote") and not re.search(r"\d+ locations?", loc, re.I):
+                r["place_guess"] = loc or "no town"
                 r["location"] = f"{loc} ({town})" if loc else town
                 r["country"] = r.get("country") or known[0][0].get("country")
 
