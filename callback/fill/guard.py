@@ -55,6 +55,18 @@ CONSENT_Q_RE = re.compile(
     r"\b(privacy|terms|consent|acknowledg|certify|certifi|attest|i agree|agree to|gdpr|data processing|"
     r"processing of (my |your )?personal|arbitrat|e-?signature|electronic signature|signature|truthful|"
     r"accurate and complete|true and (complete|correct)|ai (use )?polic|recording)", re.I)
+# "Do you hold an EPA 608 certification?" asks for a fact. "I certify that my answers are true" is the person's own act.
+HOLDS_RE = re.compile(r"^\W*(do|did) you (currently |already )?(hold|have|possess)\b[^?.!\n]*\?", re.I)
+
+
+def consent_question(q: str) -> bool:
+    """A question whose yes is the person's own act. Whether they hold a named certificate is not one."""
+    q = q or ""
+    if HOLDS_RE.match(q):
+        q = re.sub(r"\bcertifi(cations?|cates?|ed)\b", "", q, flags=re.I)
+    return bool(CONSENT_Q_RE.search(q))
+
+
 NEGATIVE_RE = re.compile(r"^\s*(no|no,|decline|i decline|do not|don't|i do not|opt out|not now)\b", re.I)
 SIGN_TEXT_RE = re.compile(r"\b(signature|sign your (full )?name|type your (full )?name to sign|initials|e-?sign|electronic(ally)? sign)\b", re.I)
 REVIEW_TEXT_RE = re.compile(r"review (your|the) application|please review|review and submit|review your (answers|details)|before you submit", re.I)
@@ -69,7 +81,7 @@ def check_answer(question: str, kind: str, choice: str = "") -> None:
             raise SubmitRefused("Signatures are yours: Callback never types one.")
         return
     if kind in ("checkbox", "radio", "pill", "combo", "select", "listbox"):
-        if (CONSENT_Q_RE.search(q) or LEGAL_RE.search(choice or "")) and not NEGATIVE_RE.search(choice or ""):
+        if (consent_question(q) or LEGAL_RE.search(choice or "")) and not NEGATIVE_RE.search(choice or ""):
             raise SubmitRefused(f"'{q[:70]}' is a consent, terms or attestation question: you answer it.")
 
 

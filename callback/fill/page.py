@@ -23,6 +23,7 @@ from pathlib import Path
 
 from .. import ai
 from .. import answers as bank
+from ..build import expired
 from . import forms, guard, live, tabs
 from .cdp import CDPError
 from .guard import SubmitRefused
@@ -127,12 +128,14 @@ def _history(row: dict, rec) -> tuple[str | None, str] | None:
 
 
 def _held(q: str, rec) -> str:
-    """The certification in the record that the question names: a shared number or name, not just a shared common word."""
+    """The certification in the record (confirmed, not expired) that the question names: a shared number or name, not just a shared common word."""
     common = {"certification", "certifications", "certificate", "certified", "certificates", "license", "licence", "licensed", "card", "section", "training", "course", "level", "class", "current",
               "valid", "active", "state", "national", "professional", "safety", "basic", "first"}
     asked = {w for w in re.findall(r"[a-z0-9+#]+", q.lower()) if (len(w) > 3 or w.isdigit()) and w not in common} | {w.lower() for w in re.findall(r"\b[A-Z][A-Z0-9]{2,}\b", q)}
     for c in getattr(rec, "certs", None) or []:
-        name = str((c.get("name") if isinstance(c, dict) else getattr(c, "name", None)) or c)
+        if not isinstance(c, dict) or expired(c) or "unverified" in str(c.get("status") or "").lower():
+            continue
+        name = str(c.get("name") or "")
         if asked & set(re.findall(r"[a-z0-9+#]+", name.lower())):
             return name
     return ""
@@ -184,11 +187,15 @@ def decide(row: dict, answers: dict, ctx: dict, rec=None, files: dict | None = N
             st, why = "answered", "your record: your current job"
     if keep and has:
         return {"do": "keep", "why": "already filled"}
-    if r.get("key") == "credential" and kind in CHOICE and guard.CONSENT_Q_RE.search(q):  # the guard cannot tell "certification" from "I certify"
-        if has:
-            return {"do": "keep", "why": "already filled"}
+    if r.get("key") == "credential" and kind in CHOICE and not has:
         held = _held(q, rec)
-        return {"do": "click" if need else "skip", "why": "a certification question: your click", "hint": f"your record lists {held}" if held else "nothing by that name is in your record"}
+        hint = f"your record lists {held}" if held else "nothing by that name is in your record"
+        if guard.consent_question(q):  # not a plain "do you hold ...?"
+            return {"do": "click" if need else "skip", "why": "a certification question: your click", "hint": hint}
+        if held:
+            return {"do": "fill", "value": "yes", "why": hint}
+        if st != "answered":
+            return {"do": "ask" if need else "skip", "why": hint}
     if st == "ignore":
         return {"do": "skip", "why": "not a question for you"}
     if st == "never_tick":
@@ -529,7 +536,7 @@ class Filler:
                 if r.get("kind") in ("combobox", "listbox") and not r.get("options"):
                     if prev and prev.get("options") is not None:
                         r["options"] = prev["options"] or None
-                    elif not r.get("value") and not guard.CONSENT_Q_RE.search(question(r)):
+                    elif not r.get("value") and not guard.consent_question(question(r)):
                         r["options"] = open_list(self.tab, r, self.sleep) or None
                 if prev and prev["do"] in ("ask", "skip", "click", "keep", "untick") and prev.get("ai_tried"):
                     continue

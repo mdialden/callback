@@ -250,6 +250,25 @@ def test_fit_real_pdf_to_one_page(tmp_path):
     assert r["pages"] == 1 and "base" not in r["fit"][-1] and r["ats_pass"], r
 
 
+@pytest.mark.skipif(not build.pdf_engine(), reason="needs a PDF maker")
+@pytest.mark.parametrize("style", ["classic", "modern", "compact"])
+def test_the_pdf_reads_back_without_poppler(tmp_path, monkeypatch, style):
+    """Seen in a real session: wide letter spacing made "E X P E R I E N C E" for Callback's own reader, and every resume failed its check."""
+    pytest.importorskip("pypdf")
+    real = ats.shutil.which
+    monkeypatch.setattr(ats.shutil, "which", lambda n, *a, **k: None if n in ("pdftotext", "pdfinfo") else real(n, *a, **k))
+    for who in ("warehouse", "marketing"):
+        r = build.tailor(persona(tmp_path / who, who), WAREHOUSE_JOB, tmp_path / who / "p", style=style)
+        assert "heading missing" not in (tmp_path / who / "p" / "ats.txt").read_text(), r
+
+
+def test_headings_are_not_spaced_out():
+    import re
+    for p in [*(ROOT / "templates").glob("*.html"), *(ROOT / "templates" / "resume").glob("*.html")]:
+        for wide in re.findall(r"text-transform: uppercase; letter-spacing: ([\d.]+)pt", p.read_text()):
+            assert float(wide) <= 0.8, f"{p.name}: the PDF reader that the installer brings reads this as single letters"
+
+
 # ---------------------------------------------------------------- tailor, claims, cover
 
 def test_tailor_warehouse_pack(tmp_path, monkeypatch):
