@@ -852,7 +852,7 @@ def main(a, out=print, asker=None, mode=None, store=None) -> int:
         return answer(run.report())
     if not a.practice and not a.submitted and not prof.permission("L4") and not a.yes:
         return no("Filling forms in a browser is level L4, and it is off. Ask the person: may Callback open a browser window and fill application forms for you? You check and press Submit every time. "
-                  "On a yes, add --yes, or save the permission.", "ask", "callback apply --yes " + " ".join(a.ids))
+                  "On a yes, add --yes, or save the permission.", "ask", ("callback apply --yes " + " ".join([*a.ids, *(["--top", str(a.top)] if a.top else [])])).strip())
     try:
         with one_at_a_time(me_dir):
             return _main(a, run, answer, no)

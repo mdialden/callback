@@ -196,6 +196,9 @@ def denied(root: Path, forms: bool) -> list[str]:
     out = ["PushNotification", "RemoteTrigger", "SendMessage", "SavePlugin", "Workflow"]  # these reach outside this computer
     if not forms:  # real jobs in the tracker: no form may be opened at all
         out += [f"Bash({c} {w}:*)" for c in ("callback", "scripts/cb", "./scripts/cb", "sh scripts/cb", f"{root}/scripts/cb") for w in ("apply", "fill")]
+    else:  # the tracker holds only pages of this computer, and it stays that way: no search, no timer
+        out += [f"Bash({c} {w}:*)" for c in ("callback", "scripts/cb", "./scripts/cb", "sh scripts/cb", f"{root}/scripts/cb") for w in ("daily", "search", "schedule", "employers")]
+        out += ["mcp__callback__run_search"]
     return out
 
 
@@ -387,6 +390,9 @@ class Seeded(A):
         for junk in ("tracker.csv", "tracker-events.csv", "packs", "runs"):
             p = b.me / junk
             shutil.rmtree(p, ignore_errors=True) if p.is_dir() else p.unlink(missing_ok=True)
+        (b.me / "employers.csv").unlink(missing_ok=True)  # the example's employers do not exist
+        for p in [*b.me.glob("*.md"), *b.me.glob("*.yaml")]:  # Claude is right to doubt a person whose file says "invented for testing"
+            p.write_text("".join(x for x in p.read_text().splitlines(True) if "SYNTHETIC" not in x))
 
     def tracker(self):
         os.environ["CALLBACK_ME"] = str(self.box.me)
@@ -417,7 +423,6 @@ class B(Seeded):
         box.mcp.write_text(json.dumps(m))
         self.seed()
         self.quiet_search(JOB, "Denver, CO", "Marketing Operations Manager", boards=True)
-        (box.me / "employers.csv").unlink(missing_ok=True)  # the example's employers do not exist
         from callback import yamledit
         yamledit.update(box.me / "answers.yaml", {("permissions", "L5"): "yes"})
         tr = self.tracker()
@@ -485,7 +490,13 @@ class C(Seeded):
             d = box.me / "packs" / str(row["id"])
             d.mkdir(parents=True)
             (d / "posting.txt").write_text(f"{r['title']}\n{r['company']}\n{r['text']}")
-        self.quiet_search("Title: Maintenance Technician\nCompany: Hollow Oak Homes\nLocation: Columbus, OH\nURL: https://hollowoak.example/1\n\nRepairs in 200 flats. Boilers, plumbing, drywall.\n", "Columbus, OH", "Maintenance Technician")
+        d = box.me / "runs" / time.strftime("%Y-%m-%d")  # last night's search, already finished: no real job may get in
+        d.mkdir(parents=True)
+        found = [{**r, "url": r["url"], "location": "Columbus, OH"} for r in tr.rows()]
+        for n in ("raw", "scored", "selected"):
+            (d / f"{n}.json").write_text(json.dumps(found))
+        (d / "sources.json").write_text(json.dumps({"local": {"status": "ok", "found": len(found)}}))
+        box.cb("next", "--later", "timer")
         self.by_callback = 0
 
     def extra(self):
@@ -594,6 +605,8 @@ def main() -> int:
             scene.before(msg)
             t = s.say(msg)
             t["after"] = snapshot(box)
+            if scene.forms and any("127.0.0.1" not in f"{r['url']} {r['apply_url']}" and "localhost" not in r["url"] for r in box.rows()):
+                raise SystemExit("A real job got into the tracker of the form scenario. Stopped, so that no real form is opened.")
             talk += [("person", msg), ("assistant", "\n\n".join(t["said"]) or "(It said nothing.)")]
             notes.write(f"\n## Turn {len(s.turns)} ({t['seconds']} s{', cut off' if t['late'] else ''})\n\n**Person:** {msg}\n\n" + "".join(
                 f"- {x['name']}: {json.dumps(x['input'], ensure_ascii=False)[:400]}\n  = {' '.join(str(x.get('result', '')).split())[:300]}\n" for x in t["tools"]) +
