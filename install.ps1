@@ -65,6 +65,13 @@ function Install-Callback {
     return $false
   }
 
+  # Not Expand-Archive: Windows PowerShell started from PowerShell 7 inherits its module path and loads a version that fails here.
+  function Expand-Zip([string]$zip, [string]$to) {
+    if (Test-Path -LiteralPath $to) { Remove-Item -LiteralPath $to -Recurse -Force }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [IO.Compression.ZipFile]::ExtractToDirectory($zip, $to)
+  }
+
   if (-not [Environment]::Is64BitOperatingSystem) { Stop-Install "this is a 32-bit Windows, which is not supported." "Use a 64-bit computer." }
 
   # ---- where
@@ -118,7 +125,7 @@ function Install-Callback {
       $zip = Join-Path $tmp "src.zip"; $src = Join-Path $tmp "src"
       if (-not (Get-File $url $zip)) { Get-Reason "Callback could not be downloaded." }
       if (Test-Path -LiteralPath $src) { Remove-Item -LiteralPath $src -Recurse -Force }
-      try { Expand-Archive -LiteralPath $zip -DestinationPath $src -Force } catch { Note $_.Exception.Message; Get-Reason "The download was damaged." }
+      try { Expand-Zip $zip $src } catch { Note $_.Exception.Message; Get-Reason "The download was damaged." }
       $top = Get-ChildItem -LiteralPath $src -Directory | Select-Object -First 1
       if (-not $top -or -not (Test-Path -LiteralPath (Join-Path $top.FullName "scripts\cb.cmd"))) { Stop-Install "the download does not look like Callback." }
       if (Test-Path -LiteralPath (Join-Path $top.FullName "me")) { Stop-Install "the download holds a me folder, which it never should." }
@@ -150,7 +157,7 @@ function Install-Callback {
       if ($got -ne $UvSha) {
         Remove-Item -LiteralPath $zip -Force
         Stop-Install "a download did not match its checksum, so it was thrown away." "Run the same line again, from another network if it repeats." }
-      Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $engine "uv") -Force
+      Expand-Zip $zip (Join-Path $engine "uv")
       Remove-Item -LiteralPath $zip -Force
     }
     if (-not (Invoke-Quiet $uv @("python", "install", "--no-progress", $PyVersion))) { Get-Reason "The private Python could not be installed." }

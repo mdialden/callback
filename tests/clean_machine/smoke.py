@@ -27,6 +27,8 @@ ROOT = Path(__file__).resolve().parents[2]
 WIN = os.name == "nt"
 JOBS = [("Warehouse Associate", "a1"), ("Forklift Operator", "a2"), ("Payroll Accountant", "a3")]
 START = time.time()
+if WIN:  # the console there cannot print every character of a log
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 
 def say(text: str) -> None:

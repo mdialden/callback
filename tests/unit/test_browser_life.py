@@ -61,7 +61,7 @@ def test_no_part_of_the_browser_stays_behind(tmp_path):
 
 
 @posix
-@pytest.mark.parametrize("how", [signal.SIGKILL, signal.SIGINT, signal.SIGTERM])
+@pytest.mark.parametrize("how", ["SIGKILL", "SIGINT", "SIGTERM"])
 def test_a_headless_browser_ends_with_the_program_that_started_it(tmp_path, how):
     """Also when that program is killed and cannot clean up."""
     # a shell that starts a job in the background makes it ignore Ctrl+C, and that is passed on: set it back
@@ -69,7 +69,7 @@ def test_a_headless_browser_ends_with_the_program_that_started_it(tmp_path, how)
     p = subprocess.Popen([sys.executable, "-c", code], stderr=subprocess.DEVNULL)
     try:
         pid = pid_in(tmp_path / "pid")
-        p.send_signal(how)
+        p.send_signal(getattr(signal, how))
         p.wait(30)
         assert gone(pid)
     finally:

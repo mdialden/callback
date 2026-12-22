@@ -38,6 +38,8 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
+    env:
+      PYTHONUTF8: "1"   # as scripts/cb.cmd starts it
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
