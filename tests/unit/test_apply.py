@@ -253,6 +253,23 @@ def test_posting_closed(me, monkeypatch, status, text, closed):
     assert bool(apply.posting_closed({"url": "https://example.com/1"}, me)) is closed
 
 
+def test_a_blocked_form_is_named_when_nothing_else_is_open(run):
+    run.state.set("4", company="Company 4", verdict="Blocked", reasons=["bot check on the page"])
+    n = run.report()["next"]
+    assert n["kind"] == "done" and "#4 Company 4" in n["say"] and "bot check" in n["say"]
+
+
+def test_one_yes_holds_for_the_next_command(me, capsys):
+    import re
+    from callback import cli
+    from callback.fill.apply import State
+    (me / "answers.yaml").write_text(re.sub(r"(?m)^(\s+L4:).*$", r"\1", (me / "answers.yaml").read_text()))
+    State(me).set("1", company="Company 1", verdict="Waiting")
+    for extra, want in ((["--yes"], "callback apply --yes"), ([], "callback apply")):
+        cli.main(["apply", "--status", "--json", *extra])
+        assert json.loads(capsys.readouterr().out)["next"]["command"] == want
+
+
 def test_no_permission_asks_first(me, capsys, monkeypatch):
     from callback import cli
     y = (me / "answers.yaml").read_text()

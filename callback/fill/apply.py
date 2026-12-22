@@ -704,6 +704,9 @@ class Run:
             return {"kind": "person", "say": f"#{yours[0]['id']} {yours[0]['company']}: {'; '.join(yours[0]['reasons'])[:300]}", "command": f"callback apply {yours[0]['id']}"}
         if n.get(WAITING):
             return {"kind": "command", "say": "Roles are waiting for a tab.", "command": "callback apply"}
+        left = [f"#{i} {r.get('company')} ({'; '.join(r.get('reasons') or [])[:160]})" for i, r in self.state.roles.items() if r.get("verdict") == BLOCKED]
+        if left:
+            return {"kind": "done", "say": f"No form is waiting in the browser. Callback cannot finish {', '.join(left)}: the person does it in their own browser, or leaves it.", "command": "callback next"}
         return {"kind": "done", "say": "Nothing is open. Pick more roles, or look for replies.", "command": "callback next"}
 
 
