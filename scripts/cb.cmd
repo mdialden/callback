@@ -16,6 +16,10 @@ set "PLAYWRIGHT_BROWSERS_PATH=%CB_ROOT%\.engine\browsers"
 "%CB_PY%" -m callback %*
 exit /b %ERRORLEVEL%
 :missing
+if /i "%~1"=="mcp" (
+  powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0mcp-wait.ps1"
+  exit /b
+)
 if /i "%~1"=="repair" goto repair
 echo Callback is not installed here yet, or its folder was moved.
 echo Next: powershell -ExecutionPolicy Bypass -File "%CB_ROOT%\install.ps1"

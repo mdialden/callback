@@ -13,6 +13,7 @@ if [ -z "$PY" ] && [ -f "$engine/install.json" ]; then
   done
 fi
 
+if [ -z "$PY" ] && [ "${1:-}" = "mcp" ]; then exec sh "$here/scripts/mcp-wait.sh"; fi
 if [ -z "$PY" ]; then # not installed, half installed, or the folder was moved
   why="Callback is not installed on this computer yet."
   [ -d "$engine" ] && why="Callback needs a repair here. The install was not finished, or the folder was moved."
