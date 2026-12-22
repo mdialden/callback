@@ -561,6 +561,7 @@ def main() -> int:
         return 2
     out = Path(a.out or tempfile.mkdtemp(prefix="callback-session-out-")).resolve()
     out.mkdir(parents=True, exist_ok=True)
+    commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     box, code = Box(out), 1
     talk, notes = [], (out / "transcript.md").open("w", encoding="utf-8")
     t0 = time.time()
@@ -599,7 +600,7 @@ def main() -> int:
                 print("Claude Code stopped with an error:", t["said"][-1:], flush=True)
                 break
         checks = [{"check": c, "ok": bool(ok), "seen": str(why)[:600]} for c, ok, why in scene.grade(s)]
-        got = {"scene": a.scene, "person": name, "model": a.model, "commit": subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip(),
+        got = {"scene": a.scene, "person": name, "model": a.model, "commit": commit,
                "checks": checks, **measure(s), "minutes the person was away": round(away / 60, 1), "claims without evidence": claims(s, box.root),
                "stages": {x["key"]: x["state"] for x in box.next().get("stages", [])}, "cost": round(sum(t.get("cost") or 0 for t in s.turns[-1:]), 2)}
         (out / "result.json").write_text(json.dumps(got, indent=1, ensure_ascii=False))
