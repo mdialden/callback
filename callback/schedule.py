@@ -262,7 +262,7 @@ def explain(p: dict, guidance: str = "some_help") -> str:
     text = (f"Your computer will run Callback by itself every day ({jobs}). It searches, scores, reads job email if you "
             f"connected it, drafts follow-ups, prepares documents for the best roles and writes a briefing; in the evening it looks for "
             f"replies again. It never fills forms, never presses Submit and "
-            f"never sends anything you did not approve. To pause everything, say /schedule stop "
+            f"never sends anything you did not approve. To pause everything, say: stop everything "
             f"(it makes the file {paths.kill_switch()}). Each run writes a line to {log_path()}.")
     if guidance == "step_by_step":
         text += (" If your computer is asleep or off at that time, the run happens when you next use it. It must be on and "
@@ -309,7 +309,7 @@ def install(hour: int = 7, minute: int = 0, evening: tuple[int, int] | None = No
         if getattr(r, "returncode", 0) != 0:
             return f"crontab refused it: {(r.stderr or '').strip()[:200]}"
     when = ", ".join(f"{j} {h:02d}:{m:02d}" for j, h, m in _jobs(hour, minute, evening, outreach))
-    return f"Installed ({p['kind']}): {when} every day. Log: {log_path()}. Pause any time with /schedule stop."
+    return f"Installed ({p['kind']}): {when} every day. Log: {log_path()}. To pause it, the person says: stop everything."
 
 
 NO_TIMER = "This computer has no timer service (cron or systemd), so nothing was installed. Run callback daily yourself each day."

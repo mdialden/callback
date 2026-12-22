@@ -265,7 +265,7 @@ def notes(f: dict, prof, ask=None) -> tuple[dict[str, str], str]:
 def _draft_lines(d: dict | None) -> list[str]:
     if not d:
         return []
-    how = f"to send it: approve draft {d['outreach']}" if d.get("outreach") else f"to paste into your reply; saved in {d.get('file')}"
+    how = f"draft {d['outreach']}; after your yes it opens in your own mail, and you press Send" if d.get("outreach") else f"to paste into your reply; saved in {d.get('file')}"
     out = [f"  Draft ({how}):", "", *("  > " + ln if ln else "  >" for ln in d["body"].splitlines()), ""]
     return out
 

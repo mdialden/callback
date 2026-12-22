@@ -2,6 +2,7 @@
 
 me/outreach.json holds the queue. Each item: {id, to, channel, kind, subject, body, status, job_id, created_at,
 approved_at, approved_hash, sent_at, note}. Status: draft -> approved -> sent, or dropped / skipped.
+Without a mail server of their own (most people), an approved draft opens in the person's own mail and they press Send.
 
 Rules enforced here, in this order, every time:
 - the kill switch (me/CALLBACK-OFF) or the outreach stop file (policy outreach.kill_switch_file, default
@@ -28,6 +29,7 @@ import smtplib
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 from pathlib import Path
+from urllib.parse import quote
 
 from . import paths
 
@@ -98,8 +100,8 @@ def _hash(item: dict) -> str:
 
 # ---------------------------------------------------------------- queue
 
-def add_draft(to: str, subject: str, body: str, channel: str = "email", job_id: str = "", kind: str = "message") -> dict:
-    if not to:
+def add_draft(to: str, subject: str, body: str, channel: str = "email", job_id: str = "", kind: str = "message", no_address: bool = False) -> dict:
+    if not to and not no_address:
         raise ValueError("a draft needs a recipient")
     items = load()
     item = {"id": str(max([int(i["id"]) for i in items if str(i.get("id", "")).isdigit()] + [0]) + 1), "to": to,
@@ -241,6 +243,52 @@ def linkedin_allowed(answers: dict | None, caps: dict) -> bool:
     return perm in ("yes", "true", "i accept the linkedin account risk") and int(caps.get("linkedin", 0) or 0) > 0
 
 
+# ---------------------------------------------------------------- the usual way: the person's own mail, filled in, and they press Send
+
+def can_send() -> bool:
+    return all(os.environ.get(k) for k in ("CALLBACK_SMTP_HOST", "CALLBACK_SMTP_USER", "CALLBACK_SMTP_PASSWORD"))
+
+
+def compose_link(item: dict, own: str = "") -> str:
+    """A page of the person's own mail with the message filled in. Their mail program when the provider has no such page."""
+    dom = own.rsplit("@", 1)[-1].lower()
+    to, su, body = (quote(str(item.get(k) or ""), safe="@") for k in ("to", "subject", "body"))
+    if dom in ("gmail.com", "googlemail.com"):
+        return f"https://mail.google.com/mail/?view=cm&fs=1&authuser={quote(own)}&to={to}&su={su}&body={body}"
+    if re.match(r"(outlook|hotmail|live|msn)\.", dom):
+        return f"https://outlook.live.com/mail/0/deeplink/compose?to={to}&subject={su}&body={body}"
+    return f"mailto:{to}?subject={su}&body={body}"
+
+
+def open_in_mail(ids: list[str] | None = None, own: str = "", opener=None, policy: dict | None = None) -> str:
+    """Open one approved draft in the person's own mail. Nothing is sent: they press Send."""
+    stopped = is_stopped(policy)
+    if stopped:
+        return f"Stopped: {stopped}. Nothing was opened."
+    want = [str(x) for x in ids or []]
+    ready = [i for i in load() if i["status"] == "approved" and i["channel"] == "email" and i.get("approved_hash") == _hash(i) and (not want or i["id"] in want)]
+    if not ready:
+        return "No approved draft to open. Show the person the draft; after their yes: callback outreach approve <#>."
+    i = ready[0]
+    if opener is None:
+        from .connect import open_page as opener
+    if not opener(compose_link(i, own)):
+        return f"Their mail could not be opened from here. Show them the text of #{i['id']}, to copy into a new email" + (f" to {i['to']}." if i["to"] else ".")
+    more = f" {len(ready) - 1} more after this one: callback outreach open." if len(ready) > 1 else ""
+    return (f"NOT SENT YET. #{i['id']} is open in the person's own mail, filled in" + (f", to {i['to']}" if i["to"] else ", without an address: Callback does not know one, so they fill in To")
+            + f". They read it and press Send there. When they say that they did: callback outreach sent {i['id']}.{more}")
+
+
+def sent_by_person(ids: list[str]) -> list[dict]:
+    """The person says that they pressed Send."""
+    items = load()
+    hit = [i for i in items if i["id"] in [str(x) for x in ids] and i["status"] == "approved"]
+    for i in hit:
+        i.update(status="sent", sent_at=now().isoformat(), note="sent by the person, on their word")
+    save(items)
+    return hit
+
+
 # ---------------------------------------------------------------- sending
 
 def send_one(item: dict, smtp_factory=None) -> None:
@@ -311,6 +359,9 @@ def run(policy: dict | None = None, answers: dict | None = None, dry_run: bool =
         if sent_today(items, ch, today=today) >= int(caps.get(ch, 0) or 0) or (
                 cap_kind is not None and sent_today(items, ch, kind, today=today) >= int(cap_kind)):
             held.append(f"#{i['id']} ({ch} daily cap reached)")
+            continue
+        if not i.get("to"):
+            held.append(f"#{i['id']} (no address: callback outreach open {i['id']})")
             continue
         person = _person_ok(items, i, at)
         if person:

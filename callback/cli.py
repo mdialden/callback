@@ -11,12 +11,13 @@ from __future__ import annotations
 import argparse
 import json
 import platform
+import os
 import re
 import shlex
 import shutil
 import subprocess
 import sys
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from . import __version__, hidden, paths
@@ -572,7 +573,7 @@ def cmd_score(a) -> int:
     out(f"Scored {len(kept)}, dropped {len(dropped)} (deal breakers, blocklist, off-area or under your pay floor). "
         f"Picked {len(picked)}; {len(added)} new in the tracker; {len(rejected)} passed over (see rejected.json).\n")
     out(md_table(picked, [("#", "id"), ("Fit", "fit_score"), ("Tier", "tier"), ("Employer", "company"), ("Role", "title"),
-                          ("Place", "location"), ("Pay", "pay"), ("Posted", "posted_at"), ("Why", "fit_reasons")]))
+                          ("Place", "location"), ("Pay", "pay"), ("Posted", "posted_at"), ("Link", "url"), ("Why", "fit_reasons")]))
     if a.show_dropped and (dropped or rejected):
         out("\nDropped:\n" + md_table(dropped[:30], [("Employer", "company"), ("Role", "title"), ("Why", "fit_reasons")]))
         out("\nPassed over:\n" + md_table(rejected[:30], [("Employer", "company"), ("Role", "title"), ("Why", "reject_reason")]))
@@ -1219,7 +1220,26 @@ def cmd_outreach(a) -> int:
         s = outreach.summary()
         out(", ".join(f"{v} {k}" for k, v in s.items()) or "No drafts yet.")
     elif a.action == "approve":
-        out(f"Approved: {', '.join(i['id'] for i in outreach.approve(a.ids)) or 'none (only drafts can be approved)'}")
+        ok = [i["id"] for i in outreach.approve(a.ids)]
+        out(f"Approved: {', '.join(ok) or 'none (only drafts without open [slots] can be approved)'}")
+        if ok and not outreach.can_send():
+            out("Nothing is sent yet. Next: callback outreach open")
+    elif a.action == "sent":
+        from .tracker import open_tracker
+        hit = outreach.sent_by_person(a.ids)
+        tr = open_tracker(prof.answers.get("tracker"))
+        rows = {str(r["id"]): r for r in tr.rows()}
+        for i in hit:
+            r = rows.get(str(i.get("job_id")))
+            if r and i.get("kind") == "follow_up":
+                tr.update(r["id"], follow_up_at=(datetime.now() + timedelta(days=7)).strftime("%Y-%m-%d"))
+            elif r and str(r.get("needs_you") or "").startswith(("reply to", "employer asked")):
+                tr.update(r["id"], needs_you="")
+        out(f"Written down as sent by the person: {', '.join(i['id'] for i in hit)}." if hit else "Which one? Only an approved draft can be marked: callback outreach sent <#>")
+    elif a.action == "open" or a.go and not outreach.can_send() and not os.environ.get("CALLBACK_SCHEDULED"):
+        from . import connect
+        own = (connect.load().get("email") or {}).get("address") or (prof.answers.get("identity") or {}).get("email") or ""
+        out(outreach.open_in_mail(a.ids, str(own), policy=prof.policy))
     else:
         for line in outreach.run(prof.policy, prof.answers, dry_run=not a.go):
             out(line)
@@ -1485,7 +1505,7 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--yes", action="store_true")
     c.add_argument("--dry-run", action="store_true", help="install: show the files and commands; change nothing")
     o = p["outreach"]
-    o.add_argument("action", choices=["list", "draft", "edit", "approve", "drop", "summary", "send"], nargs="?", default="list")
+    o.add_argument("action", choices=["list", "draft", "edit", "approve", "open", "sent", "drop", "summary", "send"], nargs="?", default="list")
     o.add_argument("ids", nargs="*")
     o.add_argument("--to")
     o.add_argument("--subject", default="")

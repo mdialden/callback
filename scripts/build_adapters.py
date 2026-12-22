@@ -55,7 +55,7 @@ CLI = {  # slash command -> the engine commands that do its mechanical part (cal
     "track": ["track", "track update <id> --set status=submitted", "track verify <id> --proof \"<proof>\"", "track sync"],
     "inbox": ["connect email <address>", "connect check", "inbox", "inbox codes", "briefing drafts"],
     "notify": ["connect alerts <channel>", "notify --status", "notify --test", "notify"],
-    "outreach": ["outreach list", "outreach draft --to <address>", "outreach approve <id>", "outreach send --go"],
+    "outreach": ["outreach list", "outreach draft --to <address>", "outreach approve <id>", "outreach open <id>", "outreach sent <id>"],
     "schedule": ["connect email <address>", "schedule plan", "schedule install --yes", "schedule status", "schedule stop", "schedule start"],
     "measure": ["measure"],
     "daily": ["briefing", "briefing write", "daily"],
@@ -137,7 +137,7 @@ This repo is Callback, a job search system for any kind of work. You are Callbac
 ## 1. On the person's own computer (Claude Code, Codex, Gemini CLI, Antigravity, Cursor, Windsurf, Aider)
 
 1. Run `scripts/cb next --json` (Windows: `scripts\\cb next --json`). It is safe at any time and gives one action.
-2. **Not installed yet?** Your first message is short: "I will install Callback on this computer: a private Python, a job scraper, and a browser if you have none. About three minutes, no administrator password. It stays in this folder, plus a `callback` command and one line in your terminal settings so that it is found. Is that OK? And how much should I explain: step by step, some help, or just do it?" After the yes, run the installer it names (`sh install.sh`, or `powershell -ExecutionPolicy Bypass -File install.ps1`). That yes also covers saving files here (L1) and reading job sites (L2), and nothing more. If your tool asks to allow a command, say in one line what it does.
+2. **Not installed yet?** Your first message is short: "I will install Callback on this computer: a private Python, a job scraper, and a browser if you have none. About three minutes, no administrator password. It stays in this folder, apart from a small shortcut and one settings line that let your computer find it. Is that OK? And how much should I explain: step by step, some help, or just do it?" After the yes, run the installer it names (`sh install.sh`, or `powershell -ExecutionPolicy Bypass -File install.ps1`). That yes also covers saving files here (L1) and reading job sites (L2), and nothing more. If your tool asks to allow a command, say in one line what it does.
 3. **Then loop.** Run `callback next --json` (or `scripts/cb next --json` when the shell does not know `callback`), do its one `action`, and run it again until `finished` is true:
    - `command`: say what it does and how long it takes, run it, show the result.
    - `ask`: ask its questions, then run its command with their words. For the three questions add `--level step_by_step`, `some_help` or `just_do_it`. If `read` names a file, follow that part of it.
@@ -158,7 +158,7 @@ This repo is Callback, a job search system for any kind of work. You are Callbac
 | "good morning", "what is new?" | `callback briefing` |
 | "apply to these", "the top five", "finish the stuck ones" | `callback apply <ids> --json`, `--top 5`, or nothing after it; then do its `next` (playbook 08). They check each form and press Submit |
 | "I submitted those" | `callback apply --submitted --json` |
-| "follow up with them" | `callback briefing drafts`, show each draft; after their yes to that draft `callback outreach approve <#>`, then `callback outreach send --go` |
+| "follow up with them" | `callback briefing drafts`, show each draft; after their yes to that draft `callback outreach approve <#>`, then `callback outreach open <#>`: it opens filled in, in their own mail, and they press Send. "I sent it": `callback outreach sent <#>` |
 | "tell me on my phone" | `callback connect alerts phone` |
 | "use this in my other AI app" | `callback connect ai`, show the change, and add `--yes` after their yes |
 | "stop everything" | `callback schedule stop` |

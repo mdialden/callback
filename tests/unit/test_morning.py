@@ -88,10 +88,33 @@ def test_drafts_once_from_the_record_and_never_approved(world):
     assert {(d["company"], d["kind"]) for d in new} == {("Oakridge Logistics", "interview"), ("Quiet Co", "follow_up")}
     assert not drafts.make(world.rows(), inbox.saved_mail(), prof, use_ai=False)
     q = outreach.load()
-    assert all(i["status"] == "draft" for i in q) and [i["to"] for i in q] == ["priya@oakridge.example"]
-    assert not outreach.approve([q[0]["id"]])  # an open slot cannot be approved
+    assert all(i["status"] == "draft" for i in q) and {i["to"] for i in q} == {"priya@oakridge.example", ""}
+    assert not outreach.approve([next(i["id"] for i in q if i["to"])])  # an open slot cannot be approved
     f = next(d for d in new if d["kind"] == "follow_up")
-    assert (paths.me("drafts") / f["file"].rsplit("/", 1)[-1]).is_file() and "[" not in f["body"]
+    assert "[" not in f["body"]
+
+
+def test_an_approved_draft_opens_in_their_own_mail_and_they_send_it(world):
+    from urllib.parse import parse_qs, urlparse
+    a = outreach.add_draft("hr@quiet.example", "Dock job & more", "Hello,\n\nstill interested.", "email", "1", kind="follow_up")["id"]
+    opened = []
+    go = lambda own="": outreach.open_in_mail([a], own, opener=lambda u: opened.append(u) or True)  # noqa: E731
+    assert "No approved draft" in go() and not opened
+    outreach.approve([a])
+    assert go("pat@gmail.com").startswith("NOT SENT YET")
+    q = parse_qs(urlparse(opened[0]).query)
+    assert q["to"] == ["hr@quiet.example"] and q["su"] == ["Dock job & more"] and q["body"] == ["Hello,\n\nstill interested."]
+    go("pat@work.example")
+    assert opened[1].startswith("mailto:hr@quiet.example?")
+    assert [i["status"] for i in outreach.load() if i["id"] == a] == ["approved"]  # opened is not sent
+    assert outreach.sent_by_person([a]) and not outreach.sent_by_person([a])
+
+
+def test_a_draft_without_an_address_is_never_sent_by_itself(world):
+    a = outreach.add_draft("", "Hi", "Text", "email", no_address=True)["id"]
+    outreach.approve([a])
+    out = outreach.run({"outreach": {"days": list(outreach.DAY_NAMES), "hours": "00:00-23:59"}}, {}, dry_run=False, sender=lambda i: pytest.fail("sent"))
+    assert "no address" in out[0]
 
 
 @pytest.mark.parametrize("bad", ["I also led a team of 40 people at Google for the role, which grew revenue.", "See https://x.example", "I am available on Monday at 9."])

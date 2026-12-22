@@ -3,8 +3,8 @@
     make(tracker rows, saved mail, profile) -> list of new drafts
     pending() -> drafts that still wait for the person
 
-A draft with an address goes to the outreach queue as "draft"; it can only leave after `callback outreach approve`. A draft
-without one is a text file in me/drafts/, to paste. One draft per application and reason: running twice makes nothing new.
+A draft goes to the outreach queue as "draft"; it can only leave after `callback outreach approve`. When no address is known,
+the person fills it in. One draft per application and reason: running twice makes nothing new.
 The words come from templates, the tracker and the person's own record. The person's AI may improve them, and its version is
 kept only when code can trace every claim to the record.
 """
@@ -182,13 +182,7 @@ def make(rows: list[dict], mail: list[dict], prof, follow_days: int = 7, use_ai:
         to = _address(r.get("contact") or "") or (_address(m.get("from") or "") if m and m.get("sure") else "")
         d = {"job": str(r["id"]), "kind": kind, "company": r.get("company"), "title": r.get("title"), "subject": subject, "body": body, "by": who,
              "slots": SLOT.findall(body), "to": to, "at": datetime.now().isoformat(timespec="seconds")}
-        if to:
-            d["outreach"] = outreach.add_draft(to, subject, body, "email", str(r["id"]), kind=kind)["id"]
-        else:
-            p = paths.me("drafts", f"{re.sub(r'[^0-9A-Za-z_-]', '', str(r['id']))}-{kind}.md")
-            p.parent.mkdir(parents=True, exist_ok=True)
-            paths.write_whole(p, f"Subject: {subject}\n\n{body}\n")
-            d["file"] = f"me/drafts/{p.name}"
+        d["outreach"] = outreach.add_draft(to, subject, body, "email", str(r["id"]), kind=kind, no_address=not to)["id"]
         st[key] = d
         new.append(d)
     _state_file().parent.mkdir(parents=True, exist_ok=True)
