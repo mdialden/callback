@@ -839,6 +839,9 @@ def main(a, out=print, asker=None, mode=None, store=None) -> int:
     line = (lambda s: None) if a.json else out
 
     def answer(rep: dict, code: int = 0) -> int:
+        nxt = rep.get("next") or {}
+        if a.yes and not prof.permission("L4") and re.match(r"callback apply(?! --(yes|submitted|status))", str(nxt.get("command") or "")):
+            nxt["command"] = nxt["command"].replace("callback apply", "callback apply --yes", 1)  # the same yes, for the rest of this round
         out(json.dumps(rep, indent=1, ensure_ascii=False, default=str) if a.json else render(rep))
         return code
 
