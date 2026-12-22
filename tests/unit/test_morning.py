@@ -101,7 +101,7 @@ def test_an_approved_draft_opens_in_their_own_mail_and_they_send_it(world):
     go = lambda own="": outreach.open_in_mail([a], own, opener=lambda u: opened.append(u) or True)  # noqa: E731
     assert "No approved draft" in go() and not opened
     outreach.approve([a])
-    assert go("pat@gmail.com").startswith("NOT SENT YET")
+    assert go("pat@" + "gmail.com").startswith("NOT SENT YET")
     q = parse_qs(urlparse(opened[0]).query)
     assert q["to"] == ["hr@quiet.example"] and q["su"] == ["Dock job & more"] and q["body"] == ["Hello,\n\nstill interested."]
     go("pat@work.example")

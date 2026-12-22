@@ -10,7 +10,7 @@ Connect the person's email once, then prove applications, catch replies fast, fe
 **Engine.** `callback connect email <address>` works out the provider and gives the best way with its exact steps; the command it names then opens a window for the secret, signs in read-only and reads two weeks of mail. `callback inbox` reads new mail, matches it to tracker rows with evidence and moves a status forward on clear language only. `callback connect` shows what is connected; `connect check` tests it; `connect --remove` takes it out. If Callback cannot run here, do the steps below by hand; the result is the same files.
 
 1. **Connect.** Ask only: "Which address do you use for applications?" Run `callback connect email <address>`. Tell them the first way in your own words, one step at a time at their guidance level. Then run its command (allow ten minutes: it waits for them). A window opens on their computer.
-2. **Secrets never go through the chat.** Not the password, not an app password, not a client secret. They type it in the window. If no window can open, give them the command for their own terminal. If they paste a secret anyway: do not use it, ask them to delete it at the provider and make a new one.
+2. **Secrets never go through the chat.** Not the password, not an app password, not a client secret. They type it in the window. If no window can open, give them the command for their own terminal. If they paste a secret anyway: do not use it, ask them to change or delete it at the provider (Google: https://myaccount.google.com/security) and make a new one.
 3. **What to expect.**
 
 | Address | Best way | Time | On the timer |

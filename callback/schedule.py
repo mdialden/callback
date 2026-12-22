@@ -492,7 +492,7 @@ def stop(reason: str = "") -> str:
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text((reason or "stopped by the person") + f"\n{datetime.now().isoformat(timespec='seconds')}\n")
     log("kill switch on" + (f": {reason}" if reason else ""))
-    return f"Stopped. Nothing scheduled will run, and no outreach will send, until you type /schedule start (file: {p})."
+    return f"Stopped. Nothing scheduled will run, and no outreach will send, until the person wants it back (callback schedule start). The switch is a file: {p}."
 
 
 def start() -> str:
