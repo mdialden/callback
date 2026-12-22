@@ -13,6 +13,6 @@ Alerts for new top matches, follow-ups due and good replies.
 4. Permission: needs at least L0; does the most at L5. If the granted level (`permissions` in `me/answers.yaml`) is lower, do the minimal version and say in one line what the higher level would add.
 5. Talk at the person's guidance level (answers.yaml preferences.guidance_level, with per-area overrides): step by step = plain words, explain every term, one action at a time, confirm each step; some help = brief, explain new or risky steps; just do it = terse, batch actions. "Explain more" or "less detail" changes it.
 6. Write every change back to `me/` before saying it is saved; add one line to `me/log.md`. End by saying the next useful command.
-7. Engine: `callback notify --status`, `callback notify --test`, `callback notify` (or `scripts/cb ...`; `scripts\\cb ...` on Windows). Run it for the mechanical part and show its table as is. If Callback cannot run here, do the playbook steps by hand (the no-code route).
+7. Engine: `callback connect alerts <channel>`, `callback notify --status`, `callback notify --test`, `callback notify` (or `scripts/cb ...`; `scripts\\cb ...` on Windows). Run it for the mechanical part and show its table as is. If Callback cannot run here, do the playbook steps by hand (the no-code route).
 
 Arguments: $ARGUMENTS

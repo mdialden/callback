@@ -7,7 +7,7 @@ Every reply is sorted, answered on time, and logged.
 - Replies (pasted, or from /inbox). Tracker. Calendar access if granted.
 
 ## Steps
-**Engine.** `callback replies` sorts job email by what to do next; `replies draft <id> --kind <kind>` prints a reply skeleton with blanks for the person's words. The person sends. If Callback cannot run here, do the steps below by hand; the result is the same files.
+**Engine.** `callback inbox` reads new mail and sorts it; `callback briefing drafts` writes a draft for every interview request, question, test and offer, and for follow-ups that are due; `replies draft <id> --kind <kind>` prints a reply skeleton for any other case. The person approves each one. If Callback cannot run here, do the steps below by hand; the result is the same files.
 
 1. Sort: interview request, request for information or documents, assessment or test, rejection, auto-reply, other.
 2. Interview requests: offer times from their availability; book into their calendar only after they confirm; start /interview.
@@ -25,4 +25,5 @@ Every reply is sorted, answered on time, and logged.
 
 ## Rules that apply
 - Sends: drafts only until they say send.
+- An email with a caution gets no draft. Show the caution, not its links.
 - Talk at the person's guidance level (ONBOARDING.md).

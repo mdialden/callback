@@ -31,12 +31,12 @@ Type any of these at the start of a message. Type /help to see this list again w
 /answers - Fill the answer bank and answer screening questions
 /fill - Prepare each application: apply sheet, call script, walk-in kit, or filled browser tab
 /track - Set up and update the tracker
-/inbox - Read job email: confirmations, replies, login codes; draft follow-ups
+/inbox - Connect and read job email: confirmations, replies, login codes; draft follow-ups
 /notify - Alerts for new top matches, follow-ups due and good replies
 /outreach - Messages to hiring managers and recruiters from an approved queue
-/schedule - Run search and scoring on a timer, with a kill switch
+/schedule - Run the whole morning on a timer: search, email, drafts, briefing; with a kill switch
 /measure - Reply and interview rates by resume, route, source and lane; what to grow or cut
-/daily - Run today's loop: new roles, packs, follow-ups, confirmations
+/daily - Go through today's briefing: replies, new roles, follow-ups, dates
 /interview - Interview prep, practice and a one-page cheat sheet
 /replies - Sort replies and draft responses
 /offer - Compare offers and prepare a negotiation

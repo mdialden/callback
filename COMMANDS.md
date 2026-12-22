@@ -16,12 +16,12 @@ One registry for every harness. The adapters and the self-install read this tabl
 | /answers | playbooks/07-answers.md | Fill the answer bank and answer screening questions | L0 | L0 |
 | /fill | playbooks/08-tab-fill.md | Prepare each application: apply sheet, call script, walk-in kit, or filled browser tab | L0 | L4 |
 | /track | playbooks/09-tracker.md | Set up and update the tracker | L0 | L1 |
-| /inbox | playbooks/10-email.md | Read job email: confirmations, replies, login codes; draft follow-ups | L3 | L3 |
+| /inbox | playbooks/10-email.md | Connect and read job email: confirmations, replies, login codes; draft follow-ups | L3 | L3 |
 | /notify | playbooks/11-notify.md | Alerts for new top matches, follow-ups due and good replies | L0 | L5 |
 | /outreach | playbooks/12-outreach.md | Messages to hiring managers and recruiters from an approved queue | L0 | L5 |
-| /schedule | playbooks/13-schedule.md | Run search and scoring on a timer, with a kill switch | L5 | L5 |
+| /schedule | playbooks/13-schedule.md | Run the whole morning on a timer: search, email, drafts, briefing; with a kill switch | L5 | L5 |
 | /measure | playbooks/14-measure.md | Reply and interview rates by resume, route, source and lane; what to grow or cut | L0 | L1 |
-| /daily | playbooks/15-daily-loop.md | Run today's loop: new roles, packs, follow-ups, confirmations | L0 | L5 |
+| /daily | playbooks/15-daily-loop.md | Go through today's briefing: replies, new roles, follow-ups, dates | L0 | L5 |
 | /interview | playbooks/16-interview.md | Interview prep, practice and a one-page cheat sheet | L0 | L2 |
 | /replies | playbooks/17-replies.md | Sort replies and draft responses | L0 | L3 |
 | /offer | playbooks/18-offer.md | Compare offers and prepare a negotiation | L0 | L2 |
@@ -36,7 +36,7 @@ The slash commands run these for the mechanical work: `callback <command>`. If t
 | Slash command | Engine |
 |---|---|
 | /onboard | `next [--json] [--all] [--guide] [--later STEP] [--now STEP]` (tests every setup step for real and gives the one thing to do); `essentials --work "..." --place "..." --mode onsite\|hybrid\|remote\|any [--country] [--level]` (the three questions; without options it asks them in the terminal); `setup` (the whole list); `init` (make `me/`) |
-| /help | `card [--level step_by_step\|some_help\|just_do_it]` (capability card and your permission levels), `repair [--check] [--offline] [--json]` (test every part, fix what can be fixed, explain the rest); `doctor` (what works here, keys set or not, PDF maker, password manager), `packs [show <id>]`, `sources [--country CC]` |
+| /help | `connect` (what is connected), `connect ai [claude-desktop\|codex\|gemini\|cursor] [--yes]` (add Callback to another AI tool), `mcp` (the tools for AI tools; started by the AI tool itself through .mcp.json); `card [--level step_by_step\|some_help\|just_do_it]` (capability card and your permission levels), `repair [--check] [--offline] [--json]` (test every part, fix what can be fixed, explain the rest); `doctor` (what works here, keys set or not, PDF maker, password manager), `packs [show <id>]`, `sources [--country CC]` |
 | /status | `status [--level ...]` (every open item with the exact next step: needs you, due, ready to send, approvals, setup left), `dashboard [--open]`, `digest [--print]` |
 | /search | `search [--broaden] [--tiers core,near,wide] [--min-kept N] [--only a,b] [--workers N] [--details N]`; `sources`; `employers build\|pull\|check [--csv me/employers.csv]`; `employers pull --browser` (Dayforce portals, read only); `employers signals [--days N]` (funding, new-office and growth signals; no posting yet) |
 | /score | `score [--limit N] [--show-dropped]` (writes selected.json, rejected.json, dropped.json) |
@@ -45,11 +45,11 @@ The slash commands run these for the mechanical work: `callback <command>`. If t
 | /answers | `answers "<question>" [--kind] [--options "a\|b"] [--country] [--region] [--lane] [--company] [--pay] [--referrer]` |
 | /fill | `fill kit <id> [--route online\|email\|phone\|walk_in\|paper\|agency]`; `fill [run] [ids] [--max N] [--yes]` (L4); `fill status`; `fill refill`; `fill done <id>`; `fill accounts`; tabs method (L4): `fill tab <id> [--port P] [--no-live]`, `fill dump`, `fill set <id> <actions>`, `fill file`, `fill text`, `fill secret <name>`, `fill nav`, `fill opts`, `fill indeed-check`; `fill live <id> [--answers F]` (questions still empty, answered from your record by your own AI; with no headless AI it writes a questions file for the agent); `fill next <id>` (carry on in the open tab: Workday page by page up to Review); `fill run --max-tabs N --retries N` (open-tab cap, crash recovery); `fill route [ids] [--url U]` (how each role is applied to by its form system, and why; `fill run` routes on its own); `fill jobbank [ids]` (Job Bank at 20 s+ a page: how-to-apply emails become email drafts, one Direct Apply staged) |
 | /track | `track [list\|add\|update\|verify\|sync\|export\|import]`; `track update <id> --set status=submitted`; `track verify <id> --proof "..." [--kind email\|page\|screenshot]` |
-| /inbox | `inbox [--source files\|imap\|gmail] [--days N] [--follow-days N]`; `inbox codes [--minutes 15] [--sender ats]`. Each message applies once (me/runs/inbox-seen.json); kinds include request and auto-reply |
-| /notify | `notify [--channel ...]`, `notify --dry-run` (what would go where; sends nothing), `notify --test`, `notify --status` (setting names only) |
+| /inbox | `connect email <address> [--route app-password\|google\|microsoft\|chat]` (the steps for their provider, then a window asks for the secret; proved by a read-only sign-in), `connect check`, `connect --remove`; `inbox [--source files\|imap\|gmail\|outlook] [--days N] [--follow-days N]`; `inbox codes [--minutes 15] [--sender ats]`. Each message applies once (me/runs/inbox-seen.json); kinds include request, auto-reply and job_ad (adverts from job sites, never counted as a reply); `inbox --add <file.json>` (emails that your own mail connector read in the chat) |
+| /notify | `connect alerts desktop\|phone\|slack\|discord\|telegram`; `notify [--channel ...]`, `notify --dry-run` (what would go where; sends nothing), `notify --test`, `notify --status` (setting names only) |
 | /outreach | `outreach list\|draft\|edit\|approve\|drop\|summary\|send [--go]` (`--kind message\|follow_up\|connect`) |
 | /schedule | `schedule plan\|install [--dry-run\|--yes] [--hour H] [--minute M]\|status\|remove\|stop\|start [--evening HH:MM] [--outreach HH:MM] [--kind launchd\|systemd\|cron\|schtasks]` |
-| /daily | `daily [--packs N]` |
+| /daily | `briefing [show\|write\|drafts\|documents] [--no-ai]` (today's briefing in me/briefing/; the word drafts writes follow-ups and replies as drafts); `daily [--packs N]` (search and score now); on the timer `daily --scheduled` does everything, `daily --scheduled --evening` only email, drafts and the briefing |
 | /interview | `interview <id> [--format phone\|video\|in_person\|working\|panel\|skills_test]` |
 | /replies | `replies`; `replies draft <id> --kind interview\|assessment\|offer\|rejection\|recruiter\|follow_up\|reschedule\|withdraw\|accept\|decline` |
 | /offer | `offer <file.yaml> [--counter <name>] [--ask N]` |
@@ -60,7 +60,7 @@ The slash commands run these for the mechanical work: `callback <command>`. If t
 
 Live answers use the person's own AI command line, never a service of Callback's: `CALLBACK_AI` (claude, codex, gemini, agent, off; default the first one installed, else agent), or `CALLBACK_AI_CMD` (any command; the prompt goes to its stdin), `CALLBACK_AI_MODEL`.
 
-Optional free keys widen the search (environment variables, never in files): `ADZUNA_APP_ID` + `ADZUNA_APP_KEY`, `JOOBLE_API_KEY`, `USAJOBS_API_KEY` + `USAJOBS_EMAIL`. Alerts and mail read their settings from `CALLBACK_*` variables or the OS keychain (playbooks 10 and 11).
+Optional free keys widen the search (environment variables, never in files): `ADZUNA_APP_ID` + `ADZUNA_APP_KEY`, `JOOBLE_API_KEY`, `USAJOBS_API_KEY` + `USAJOBS_EMAIL`. Alerts and mail keep their secrets in the password store of the computer (`callback connect`); `CALLBACK_*` variables still work and come first (playbooks 10 and 11).
 
 ## Talking style
 

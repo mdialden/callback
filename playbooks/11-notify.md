@@ -4,17 +4,18 @@
 Tell the person what matters, when it matters, in the place they look.
 
 ## Inputs
-- Alert channel from onboarding: chat, email, phone push (such as ntfy), Slack, Telegram, WhatsApp, or SMS.
-- Tracker, scored list, inbox results.
+- Alert channel: this computer (the default), phone (the free app ntfy), Slack, Discord, Telegram, or email to themselves.
+- The briefing, inbox results.
 
 ## Steps
-**Engine.** `callback notify --status` shows which channels are set up (setting names only); `notify --test` sends a test; `notify` sends the latest digest from `callback digest`. If Callback cannot run here, do the steps below by hand; the result is the same files.
+**Engine.** `callback connect alerts` lists the channels; `callback connect alerts <channel>` sets one up and sends a test. `callback notify --status` shows which channels are set up (setting names only); `notify --test` sends a test; `notify` sends the latest digest. If Callback cannot run here, do the steps below by hand; the result is the same files.
 
-1. Set up the channel at their guidance level. Send one test message.
-2. Alert on: new A-tier matches, follow-ups due, closing dates within 3 days, any positive reply (interview, request), applications waiting on them.
-3. Morning digest: one message with counts and links, never a stream.
-4. Positive replies: alert within minutes if the inbox is connected.
-5. Quiet hours: none outside the hours they chose.
+1. With a timer and no choice made, alerts show on this computer. Nothing to set up.
+2. "Tell me on my phone": `callback connect alerts phone`. A window on their computer shows the topic to type in the app. Slack, Discord and Telegram ask for an address or token in a window. None of it goes through the chat.
+3. Ask if the test arrived. Only then say that alerts work.
+4. In the morning: one alert with counts, never a stream. In the evening: only when an employer needs an answer.
+5. Alerts hold numbers only. No names from emails, no email text: phones show them on a locked screen.
+6. Quiet hours (`preferences.quiet_hours`): nothing, except an interview or offer.
 
 ## Outputs
 - Alerts and a daily digest.

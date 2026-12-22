@@ -23,7 +23,6 @@ What is not built or not proven yet. Remove a line when it is fixed.
 - The starter employer list comes from employers seen on Indeed in 38 cities, so smaller towns start with fewer. The list grows from the person's own searches.
 - Many employers use systems with no public feed (Taleo, SuccessFactors, Dayforce, Paycom, Avature). They are remembered as "none" and seen only through job boards.
 - No engine command to write one answer into me/ files; agents edit the YAML with their file tools.
-- Gmail sign-in (the person supplies a token or an IMAP app password).
 - Calendar booking.
 - Shadow DOM fields, and out-of-process iframes nested inside another out-of-process iframe (one level is handled).
 - The answer bank reads a phone "Country" code dropdown as an address question (it is usually preset; the dump shows its value).
