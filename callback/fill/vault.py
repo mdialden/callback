@@ -104,14 +104,21 @@ class Store:
             finally:
                 Path(tmp).unlink(missing_ok=True)
         elif b == "keychain":
-            # `security` takes the value as an argument; it is visible to other local processes for a moment.
-            r = self.run(["security", "add-generic-password", "-U", "-s", name, "-a", SERVICE, "-l", name, "-w", value])
+            r = self.run(["security", "-i"], stdin=_keychain_line(name, value))
+            if r.returncode == 0 and self._read_back(name) != value:  # in this mode `security` can fail and still end with 0
+                raise SecretError(f"the macOS Keychain did not keep {name}. If the Mac is locked, unlock it and try again")
         elif b == "secret-tool":
             r = self.run(["secret-tool", "store", "--label", name, "service", SERVICE, "name", name], stdin=value)
         else:
             r = self.run(_cmd() + ["set", name], stdin=value + "\n")
         if r.returncode != 0:
             raise SecretError(f"could not save {name} to {b}: " + _scrub(r.stderr, value))
+
+    def _read_back(self, name: str) -> str:
+        try:
+            return self.get(name)
+        except SecretError:
+            return ""
 
     def create(self, name: str, username: str = "", url: str = "") -> str:
         """Generate, save and verify a new password. Returns the password for the filler only; never print it."""
@@ -124,6 +131,19 @@ class Store:
         return pw
 
 
+def _keychain_line(name: str, value: str) -> str:
+    """The one line `security -i` reads from its input, so that the password (as hex) is never in the list of running programs.
+    The name goes in double quotes; characters that could end them, or start a second command, are refused."""
+    if not name or any(c in '"\\' or ord(c) < 32 or 127 <= ord(c) < 160 or c in "\u2028\u2029" for c in name):
+        raise SecretError("this name cannot be used in the macOS Keychain: leave out quotes, backslashes and line breaks")
+    if not value or not (value.isascii() and value.isprintable()):  # `security` gives other characters back as hex
+        raise SecretError(f"the password for {name} has characters the macOS Keychain tool does not give back as they are")
+    line = f'add-generic-password -U -s "{name}" -a {SERVICE} -l "{name}" -X {value.encode().hex()}\n'
+    if len(line.encode()) > 4000:  # it reads 4096 bytes at a time: the rest would count as a second command
+        raise SecretError(f"the name or password for {name[:40]} is too long for the macOS Keychain tool")
+    return line
+
+
 def _cmd() -> list[str]:
     c = os.environ.get("CALLBACK_SECRET_CMD", "").strip()
     if not c:
@@ -132,7 +152,7 @@ def _cmd() -> list[str]:
 
 
 def _scrub(text: str, value: str) -> str:
-    return (text or "").replace(value, "***")[:200]
+    return (text or "").replace(value, "***").replace(value.encode().hex(), "***")[:200]
 
 
 def available() -> list[str]:
