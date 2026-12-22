@@ -101,13 +101,15 @@ def test_dayforce_headless_pull(tmp_path):
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     port = free_port()
     proc = fill.launch(port, tmp_path / "p", headless=True)
-    b = Browser(port)
+    b = None
     try:
+        b = Browser(port)
         url = f"http://127.0.0.1:{srv.server_port}/en-US/examplehealth/CANDIDATEPORTAL"
         rows = dayforce.pull("examplehealth", "CANDIDATEPORTAL", "Example Health", browser=b, url=url, sleep=lambda s: None)
         assert [r["title"] for r in rows] == ["Marketing Coordinator", "Digital Marketing Specialist", "Events Assistant"]
     finally:
-        b.close()
+        if b:
+            b.close()
         if proc:
             proc.terminate()
         srv.shutdown()

@@ -56,22 +56,26 @@ def test_fill_real_form_never_submits(prof, tmp_path):
     pdf.write_bytes(b"%PDF-1.4\n" + b"0" * 2000)
     port = free_port()
     proc = fill.launch(port, tmp_path / "profile", headless=True)
-    b = Browser(port)
+    b = None
     try:
+        b = Browser(port)
         item = {"id": "1", "company": "Test", "title": "T", "url": (FIX / "form.html").resolve().as_uri(), "country": "US",
                 "files": {"resume": str(pdf)}}
         r = fill.fill_one(b, item, prof.answers, tmp_path / "log.jsonl")
         assert r["verdict"] == "Needs you" and r["filled"] >= 6
-        tabs = json.load(__import__("urllib.request").request.urlopen("http://127.0.0.1:9466/json"))
+        tabs = json.load(__import__("urllib.request").request.urlopen(f"http://127.0.0.1:{port}/json"))
         t = [x for x in tabs if x["type"] == "page" and "form.html" in x["url"]][0]
         from callback.fill.cdp import Tab
         tab = Tab(b, t["id"], b.call("Target.attachToTarget", {"targetId": t["id"], "flatten": True})["sessionId"])
         st = json.loads(tab.eval("JSON.stringify({p: document.querySelector('[name=privacy]').checked, n: document.querySelector('[name=news]').checked, s: !!window.__submitted, sp: (document.querySelector('input[name=spons]:checked')||{}).value})"))
         assert st == {"p": False, "n": False, "s": False, "sp": "n"}
-        with pytest.raises(Exception):
+        assert tab.eval("window.__callbackHandedOver") is True  # the person's own Submit works from here on
+        tab.eval("window.__callbackHandedOver = false")  # as while Callback works on the page
+        with pytest.raises(Exception, match="guard|script failed"):
             tab.eval("document.getElementById('app').submit()")
         assert (tmp_path / "log.jsonl").read_text().strip()
     finally:
-        b.close()
+        if b:
+            b.close()
         if proc:
             proc.terminate()

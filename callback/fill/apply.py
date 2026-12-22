@@ -223,6 +223,7 @@ def fill_role(tab, item: dict, prof, me_dir: Path, role: dict, asker=None, mode=
     f = page.Filler(tab, item, prof, me_dir, asker=asker, mode=mode, given=role.get("given"), told=role.get("told"), before=role.get("filled_before"),
                     keep=bool(role.get("handed")), sleep=sleep)
     res = {"verdict": NEEDS, "reasons": [], "kind": "", "secret": None, "steps": 0}
+    tab.b.ours.add(tab.session)
     tab.eval(forms.GUARD_JS)
     tab.eval("window.__callbackHandedOver = false")
 
@@ -285,7 +286,7 @@ def fill_role(tab, item: dict, prof, me_dir: Path, role: dict, asker=None, mode=
                 done = True
                 break
     s = page.summary(list(f.fields.values()))
-    res.update(asks=s["asks"], clicks=s["clicks"], read_first=s["read_first"], notes=f.notes, ai_calls=f.asked_ai)
+    res.update(asks=s["asks"], clicks=s["clicks"], read_first=s["read_first"], notes=f.notes + s["check"], ai_calls=f.asked_ai)
     open_items = [f"{a['question'][:110]}: {a['why'] or 'not in your record'}" for a in s["asks"]] + s["failed"]
     if res["verdict"] != BLOCKED:
         if open_items:
@@ -301,6 +302,7 @@ def fill_role(tab, item: dict, prof, me_dir: Path, role: dict, asker=None, mode=
     res["notes"] += [n for n in forms.submit_notes(pg, q) if n not in res["notes"]]
     res["ats"] = q.get("ats") or ""
     tab.eval("window.__callbackHandedOver = true")
+    tab.b.ours.discard(tab.session)
     with contextlib.suppress(CDPError):
         tab.set_title_prefix(f"[{res['verdict']}]")
     return res
@@ -456,6 +458,7 @@ class Run:
                     tid = tabs.new_page(self.b)
                     role = self.state.set(rid, tab=tid, stage="filling", handed=False, company=row.get("company"), title=row.get("title"), verdict=None)
                     tab = self.b.attach(tid)
+                    self.b.ours.add(tab.session)
                     self._goto(tab, item)
                 role = self.state.set(rid, stage="filling")
                 if role.get("handed"):

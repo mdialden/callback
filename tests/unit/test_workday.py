@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import free_port
+from conftest import free_port, headless
 from callback import build
 from callback.fill import workday
 
@@ -53,14 +53,8 @@ def test_rows_from_record(prof):
 def browser(tmp_path_factory):
     if not build.find_chrome():
         pytest.skip("needs Chrome")
-    from callback import fill
-    from callback.fill.cdp import Browser
-    proc = fill.launch(PORT, tmp_path_factory.mktemp("profile"), headless=True)
-    b = Browser(PORT)
-    yield b
-    b.close()
-    if proc:
-        proc.terminate()
+    with headless(tmp_path_factory.mktemp("profile"), PORT) as b:
+        yield b
 
 
 def _open(b, name):

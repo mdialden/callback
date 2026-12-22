@@ -44,6 +44,43 @@ def profile_port(profile_dir: Path | None = None) -> int | None:
         return None
 
 
+# A small helper that holds a headless browser: it closes the browser when its input ends, which happens however the program that
+# started it stops, also when that one is killed. It is the browser's parent, so it can never stop another program by mistake.
+KEEPER = """
+import subprocess, sys, threading
+p = subprocess.Popen(sys.argv[1:], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+def end():
+    sys.stdin.buffer.read()
+    p.terminate()
+    try:
+        p.wait(8)
+    except subprocess.TimeoutExpired:
+        p.kill()
+threading.Thread(target=end, daemon=True).start()
+sys.exit(p.wait())
+"""
+
+
+class Tied(subprocess.Popen):
+    """A headless browser that ends with this program. Nobody can see its forms, so there is nothing to keep open."""
+
+    def __init__(self, args):
+        own = {"creationflags": 0x00000208} if os.name == "nt" else {"start_new_session": True}  # Ctrl+C reaches us, not the helper
+        super().__init__([sys.executable, "-I", "-c", KEEPER, *args], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **own)
+
+    def terminate(self) -> None:
+        try:
+            self.stdin.close()
+        except OSError:
+            pass
+        try:
+            self.wait(30)
+        except subprocess.TimeoutExpired:
+            pass
+
+    kill = terminate
+
+
 def _start(prof: Path, port: int, headless: bool, url: str = "") -> subprocess.Popen:
     chrome = find_chrome()
     if not chrome:
@@ -57,7 +94,9 @@ def _start(prof: Path, port: int, headless: bool, url: str = "") -> subprocess.P
     if sys.platform.startswith("linux") and hasattr(os, "geteuid") and os.geteuid() == 0:
         args.append("--no-sandbox")
     args.append(url or "about:blank")
-    # On its own, so that stopping Callback (or closing the terminal) leaves the person's filled tabs open.
+    if headless:
+        return Tied(args)
+    # On its own, so that stopping Callback (or closing the terminal) leaves the person's filled forms open.
     own = {"creationflags": 0x00000208} if os.name == "nt" else {"start_new_session": True}
     return subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **own)
 
@@ -81,6 +120,8 @@ def open_browser(port: int | None = None, headless: bool = False, profile_dir: P
         if proc.poll() is not None and proc.returncode:
             break
         time.sleep(0.25)
+    if proc.poll() is None:
+        proc.terminate()  # it never opened its port, so no form is in it
     raise RuntimeError("the browser did not start. Is another window open on Callback's browser profile? Close it and try again")
 
 
@@ -92,13 +133,15 @@ def launch(port: int, profile_dir: Path | None = None, headless: bool = False) -
     except Exception:  # noqa: BLE001
         pass
     proc = _start(Path(profile_dir or paths.me("browser-profile")), port, headless)
-    for _ in range(160):
+    end = time.monotonic() + 150  # a busy or old computer needs more than a few seconds
+    while time.monotonic() < end and not (proc.poll() is not None and proc.returncode):
         try:
             Browser(port).close()
             return proc
         except Exception:  # noqa: BLE001
             time.sleep(0.25)
-    proc.terminate()
+    if proc.poll() is None:
+        proc.terminate()
     raise RuntimeError("the browser did not open its debugging port")
 
 

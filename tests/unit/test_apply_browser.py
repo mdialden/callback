@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from conftest import headless
 from callback import build
 
 BENCH = Path(__file__).parents[1] / "apply_bench"
@@ -23,17 +24,8 @@ def fake_ai(prompt):
 
 @pytest.fixture(scope="module")
 def chrome(tmp_path_factory):
-    from callback import fill
-    from callback.fill.cdp import Browser
-    port, proc = fill.open_browser(None, True, tmp_path_factory.mktemp("profile"))
-    b = Browser(port)
-    yield b
-    try:
-        b.call("Browser.close", timeout=5)
-    except Exception:  # noqa: BLE001
-        pass
-    if proc:
-        proc.wait(20)
+    with headless(tmp_path_factory.mktemp("profile")) as b:
+        yield b
 
 
 @pytest.fixture

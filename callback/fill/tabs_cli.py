@@ -60,11 +60,14 @@ def run(action: str, ids: list[str], a, out=print) -> int:
     b = _browser(a, out)
     if not b:
         return 1
+    tab = None
     try:
         if action == "tab":
             return _tab(b, prog, ids, a, out)
         ref = None if a.page else (ids.pop(0) if ids else None)
         tab = _tab_for(b, prog, ref, a.page)
+        b.ours.add(tab.session)
+        tab.eval("window.__callbackHandedOver = false")  # while a command works on the page, no script may send the form
         mem = _memory(prog)
         if action == "dump":
             rows = tabs.dump(tab)
@@ -130,6 +133,11 @@ def run(action: str, ids: list[str], a, out=print) -> int:
         out(f"Stopped: {e}")
         return 1
     finally:
+        if tab is not None:
+            try:
+                tab.eval("window.__callbackHandedOver = true", timeout=5)
+            except (CDPError, OSError):
+                pass
         b.close()
 
 

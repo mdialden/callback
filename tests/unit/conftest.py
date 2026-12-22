@@ -1,3 +1,4 @@
+import contextlib
 import shutil
 import socket
 import sys
@@ -15,6 +16,24 @@ def free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         return s.getsockname()[1]
+
+
+@contextlib.contextmanager
+def headless(profile, port=None):
+    """A browser for one test or one file, closed at the end, also when connecting to it or the test fails."""
+    from callback import fill
+    from callback.fill.cdp import Browser
+    port, proc = (port, fill.launch(port, profile, headless=True)) if port else fill.open_browser(None, True, profile)
+    try:
+        b = Browser(port)
+        try:
+            yield b
+        finally:
+            b.close()
+    finally:
+        if proc:
+            proc.terminate()
+            assert proc.poll() is not None, "the test browser is still running"
 
 
 @pytest.fixture

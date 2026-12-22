@@ -57,6 +57,36 @@ def test_place_needs_city_and_region():
     assert page.place_option(["Columbus, Ohio, United States", "Columbus, Ohio (metro)"], "Columbus, OH") is None  # two results: the person picks
 
 
+def test_repeated_job_blocks(prof):
+    """A block numbered 2 is the second job; a block that already names a job of the record is that job, wherever it stands."""
+    def block(sec, company="", nth=0):
+        a, b = row("Job Title", section=sec, nth=nth), row("Company", section=sec, nth=nth)
+        b["value"] = company
+        return [a, b]
+    from callback.fill import workday
+    jobs = workday.experience_rows(prof.record)
+    want = [j["title"] for j in jobs[:2]]
+    title = lambda r: page.decide(r, prof.answers, {}, prof.record)["value"]  # noqa: E731
+    rows = block("Work Experience 1") + block("Work Experience 2")
+    page.number_blocks(rows, prof.record)
+    assert [title(rows[0]), title(rows[2])] == want
+    rows = block("Work Experience") + block("Work Experience", nth=1)
+    page.number_blocks(rows, prof.record)
+    assert [title(rows[0]), title(rows[2])] == want
+    rows = block("Work Experience 1", jobs[1]["company"]) + block("Work Experience 2")  # a parser put the second job first
+    page.number_blocks(rows, prof.record)
+    assert [title(rows[0]), title(rows[2])] == want[::-1]
+
+
+def test_certification_questions_are_the_person_s_click_with_a_hint():
+    from callback.profile import load
+    from pathlib import Path
+    p = load(Path(__file__).parents[2] / "examples" / "demo-persona-trades")
+    yes = page.decide(row("Do you hold an EPA Section 608 certification?", "radio", ["Yes", "No"]), p.answers, {"country": "US"}, p.record)
+    no = page.decide(row("Do you have an active CPR certification?", "radio", ["Yes", "No"]), p.answers, {"country": "US"}, p.record)
+    assert yes["do"] == no["do"] == "click" and "EPA Section 608 Universal" in yes["hint"] and "nothing by that name" in no["hint"]
+
+
 # ---------------------------------------------------------------- the run
 
 class NoBrowser(apply.Run):

@@ -54,13 +54,45 @@ def read(tab, frs: list | None = None) -> list[dict]:
     return rows
 
 
+def number_blocks(rows: list[dict], rec) -> None:
+    """Which job (or school) of the record each repeated block on the page is about: row["block"]. "Work Experience 2" is the second one,
+    unless the block already names a job of the record, as after a resume parser: then it is that one."""
+    from . import workday
+    if not rec:
+        return
+    for rx, mine, name in ((JOB_SECTION, workday.experience_rows(rec), ("company", r"\b(company|employer|organi[sz]ation)\b")), (EDU_SECTION, workday.education_rows(rec), ("school", r"\b(school|university|college|institution)\b"))):
+        blocks: dict[tuple, list[dict]] = {}
+        for r in rows:
+            sec = str(r.get("section") or "")
+            if rx.search(sec):
+                blocks.setdefault((sec, r.get("nth") or 0), []).append(r)
+        named = {}
+        for b, rs in blocks.items():
+            for r in rs:
+                v = bank.norm(str(r.get("value") or ""))
+                if v and re.search(name[1], bank.norm(question(r))):
+                    hit = [i for i, m in enumerate(mine) if bank.norm(str(m.get(name[0]) or "")) == v]
+                    if len(hit) == 1:
+                        named[b] = hit[0]
+        used = set(named.values())
+        for b, rs in blocks.items():
+            m = re.search(r"(\d+)\W*$", b[0])
+            n = named.get(b, int(m.group(1)) - 1 if m and 0 < int(m.group(1)) < 30 else b[1])
+            if b not in named and n in used:  # another block is that job already
+                n = next(i for i in range(len(used) + 1) if i not in used)
+            used.add(n)
+            for r in rs:
+                r["block"] = n
+
+
 # ------------------------------------------------------------------ deciding (pure)
 
 def _history(row: dict, rec) -> tuple[str | None, str] | None:
     """Boxes inside a repeated job or school block: answered from that row of the record, never from the person as a whole.
     None when the box is not in such a block. (None, why) when it is and the record does not say."""
     from . import workday
-    sec, q, n = str(row.get("section") or ""), bank.norm(question(row)), int(row.get("nth") or 0)
+    sec, q = str(row.get("section") or ""), bank.norm(question(row))
+    n = int(row["block"] if row.get("block") is not None else row.get("nth") or 0)
     job, edu = bool(JOB_SECTION.search(sec)), bool(EDU_SECTION.search(sec))
     if not job and not edu or not rec:
         return None
@@ -144,6 +176,12 @@ def decide(row: dict, answers: dict, ctx: dict, rec=None, files: dict | None = N
     bkind = "radio" if kind == "pills" else "select" if kind in ("listbox", "combobox") else kind
     r = bank.answer(q, answers, ctx, bkind, opts)
     st, why, v = r["status"], r.get("why") or "", r.get("value")
+    if st == "needs_you" and r.get("key") in ("current_company", "current_title") and rec:
+        from . import workday
+        now = [x for x in workday.experience_rows(rec) if x.get("current")]
+        v = now[0].get("company" if r["key"] == "current_company" else "title") if len(now) == 1 else None
+        if v:
+            st, why = "answered", "your record: your current job"
     if keep and has:
         return {"do": "keep", "why": "already filled"}
     if r.get("key") == "credential" and kind in CHOICE and guard.CONSENT_Q_RE.search(q):  # the guard cannot tell "certification" from "I certify"
@@ -289,7 +327,7 @@ def pick(tab, row: dict, value, sleep=time.sleep) -> str:
         return "no option matches: " + " | ".join(o["text"] for o in got[:8])
     o = next(o for o in fr.lib("options", sel) if o["text"] == hit)  # read again: the list may have moved
     guard.check_answer(question(row), "combo", hit)
-    tab.mouse(fr.ox + o["x"], fr.oy + o["y"])
+    tab.mouse(*fr.at(o["x"], o["y"]))
     sleep(0.25)
     row["picked"] = hit
     return "ok"
@@ -465,6 +503,14 @@ class Filler:
 
     def page(self, tab=None) -> dict:
         """Fill the page that is open now. Returns what is still missing on it."""
+        got = self._rounds()
+        for _ in range(2):
+            if all(k in self.fields for k in got["rows"]):
+                break
+            got = self._rounds()  # a question that appeared after the last look
+        return got
+
+    def _rounds(self) -> dict:
         now: list[tuple] = []
         met: set = set()  # every question this page showed, even one that went away again
         for _ in range(5):
@@ -472,6 +518,7 @@ class Filler:
             st = tabs.page_state(self.tab, frs)
             ctx = self.ctx(st)
             rows = read(self.tab, frs)
+            number_blocks(rows, self.rec)
             rows.sort(key=lambda r: r.get("kind") != "file")  # uploads first: resume parsers rewrite other boxes
             now, todo, changed = [], [], 0
             for r in rows:
@@ -513,7 +560,8 @@ class Filler:
 
     def _check(self, now: list[tuple]) -> dict:
         """Read the page again and compare every field with what was meant to be there."""
-        self.sleep(0.3)
+        picked = any(self.fields[k]["do"] == "fill" and self.fields[k].get("kind") in CHOICE for k in now if k in self.fields)
+        self.sleep(0.9 if picked else 0.3)  # a choice can open another question, and some pages take their time
         for last in (False, True):
             rows = {key_of(r): r for r in read(self.tab)}
             wrong = []
@@ -563,7 +611,7 @@ def state(f: dict) -> str:
 
 def summary(fields: list[dict]) -> dict:
     """The person's part of a filled form: questions to answer, clicks that are theirs, what an AI wrote."""
-    asks, clicks, read_first, failed = [], [], [], []
+    asks, clicks, read_first, failed, check = [], [], [], [], []
     for f in fields:
         if f.get("gone"):
             continue
@@ -577,6 +625,8 @@ def summary(fields: list[dict]) -> dict:
         elif s == "failed" and (f.get("required") or f.get("do") == "file"):
             refused = str(f.get("result") or "").startswith("refused")
             failed.append(f"{f['label'][:80]}: {'yours to choose' if refused else 'the page did not keep it'}; the answer is '{str(f.get('value'))[:80]}'")
+        if s == "kept" and "the site filled this in" in (f.get("why") or "") and f.get("shown"):
+            check.append(f"{f['label'][:70]}: the site put '{str(f['shown'])[:60]}' there and your record does not say; check it")
         if f.get("ai") and s == "ok" and len(str(f.get("value"))) > 60:
             read_first.append(f["label"])
-    return {"asks": asks, "clicks": clicks, "failed": failed, "read_first": read_first}
+    return {"asks": asks, "clicks": clicks, "failed": failed, "read_first": read_first, "check": check}

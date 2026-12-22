@@ -250,6 +250,7 @@ def fill_one(browser, item: dict, answers: dict, log_path: Path | None = None, p
             tab.eval("window.__callbackHandedOver = true")
         except CDPError:
             pass
+        browser.ours.discard(tab.session)
         res = {**base, "url": url, "route": "online", "ats": q.get("ats") or item.get("ats") or "", "tab": tab.target_id,
                "quirk": q.get("notes", ""), **r}
     except (CDPError, OSError, ValueError) as e:

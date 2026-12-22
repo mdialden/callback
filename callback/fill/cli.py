@@ -27,7 +27,7 @@ ACTIONS = ("run", "refill", "status", "kit", "done", "accounts", "route", "jobba
 def add_arguments(p: argparse.ArgumentParser) -> None:
     p.add_argument("args", nargs="*", help="[run|refill|status|kit|done|accounts] then role ids")
     p.add_argument("--max", type=int, default=5)
-    p.add_argument("--headless", action="store_true")
+    p.add_argument("--headless", action="store_true", help="for tests: a browser nobody sees, closed when the command ends")
     p.add_argument("--yes", action="store_true", help="you said yes to L4 (browser) in this session")
     p.add_argument("--route", choices=["online", "email", "phone", "walk_in", "paper", "agency"])
     p.add_argument("--port", type=int, help="debugging port of the browser to use (default: Callback's own profile, or CALLBACK_CDP_PORT)")

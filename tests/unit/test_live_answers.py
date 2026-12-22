@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import free_port
+from conftest import free_port, headless
 from callback import ai, build
 from callback.fill import live
 
@@ -167,14 +167,8 @@ def test_action_for_kinds():
 def browser(tmp_path_factory):
     if not build.find_chrome():
         pytest.skip("needs Chrome")
-    from callback import fill
-    from callback.fill.cdp import Browser
-    proc = fill.launch(PORT, tmp_path_factory.mktemp("profile"), headless=True)
-    b = Browser(PORT)
-    yield b
-    b.close()
-    if proc:
-        proc.terminate()
+    with headless(tmp_path_factory.mktemp("profile"), PORT) as b:
+        yield b
 
 
 def _fake(p: str) -> str:
@@ -188,6 +182,8 @@ def _fake(p: str) -> str:
             v, src = "4", "HubSpot (4 years)"
         elif "proud" in t:
             v, src = GOOD, QUOTE
+        elif "experience with salesforce" in t:
+            v, src = "Yes", "Salesforce | 2 | intermediate (sync admin)"
         elif "education" in t:
             v, src = "Bachelor's degree", "Credential: BA, Communication"
         out.append({"id": q["id"], "value": v, "from": src})
@@ -209,11 +205,11 @@ def test_live_pass_two_rounds(browser, prof, me):
     assert rows["Years of experience with HubSpot*"]["value"] == "4"
     assert rows["Tell us about a project you are proud of*"]["value"].startswith("I rebuilt lead routing")
     assert rows["Highest level of education*"]["value"] == "Bachelor's degree"
-    assert rows["Do you have a driver's licence?*"]["value"] == "Yes"
+    assert rows["Do you have experience with Salesforce?*"]["value"] == "Yes"
     assert not rows["I agree to the privacy policy*"]["value"]  # consent never ticked
     assert not rows["Where do you currently live?*"]["value"]
-    assert len(seen) == 2 and "licence class" in seen[1].lower()  # round 2 asked only the follow-up
-    assert any("licence class" in q.lower() for q, _ in res["left"])  # null from the AI: blank, for the person
+    assert len(seen) == 2 and "salesforce edition" in seen[1].lower()  # round 2 asked only the follow-up
+    assert any("salesforce edition" in q.lower() for q, _ in res["left"])  # null from the AI: blank, for the person
     assert tab.eval("document.title") != "SUBMITTED"
     assert (me / "live-answers.jsonl").is_file()
     tab.close()
@@ -228,7 +224,7 @@ def test_agent_mode_writes_questions_then_applies_given(browser, prof, me, tmp_p
     qfile = tmp_path / "live-2.json"
     res = live.run(tab, {"id": "2", "company": "Example Co"}, prof.answers, prof.record, prof.facts, me,
                    agent_file=qfile, sleep=NOSLEEP)
-    assert res["mode"] == "agent" and qfile.is_file() and not res["filled"]
+    assert res["mode"] == "agent" and qfile.is_file() and res["filled"] == [("Gender", "Decline to self-identify")]  # their own setting, no AI needed
     qs = json.loads(qfile.read_text())["questions"]
     hs = next(q for q in qs if "HubSpot" in q["q"])
     res = live.run(tab, {"id": "2", "company": "Example Co"}, prof.answers, prof.record, prof.facts, me,

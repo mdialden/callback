@@ -9,10 +9,12 @@ from __future__ import annotations
 import base64
 import json
 import os
+import queue
 import shutil
 import subprocess
 import socket
 import struct
+import threading
 import time
 import urllib.request
 from pathlib import Path
@@ -64,13 +66,17 @@ class WebSocket:
         """n bytes. Between messages a quiet browser is a TimeoutError; inside one the rest is on its way, so a slow computer
         gets more time (losing half a message would lose the connection)."""
         slow = 0
+        if inside and len(self.buf) < n:
+            self.sock.settimeout(30)
         while len(self.buf) < n:
             try:
                 chunk = self.sock.recv(65536)
             except (TimeoutError, socket.timeout):
                 slow += 1
-                if not inside or slow > 4:
+                if not inside:
                     raise
+                if slow > 4:  # half a message and then nothing: what follows could not be read any more
+                    raise CDPError("websocket closed: the browser stopped in the middle of an answer") from None
                 continue
             if not chunk:
                 raise CDPError("websocket closed")
@@ -78,7 +84,9 @@ class WebSocket:
         out, self.buf = self.buf[:n], self.buf[n:]
         return out
 
-    def recv(self) -> str:
+    def recv(self, wait: float = 30) -> str:
+        """The next message; TimeoutError when none begins within `wait` seconds."""
+        self.sock.settimeout(max(0.05, min(30, wait)))
         parts = []
         while True:
             b1, b2 = self._read(2, inside=bool(parts) or bool(self.buf))
@@ -124,14 +132,25 @@ class NodeBridge:
         if first != "open":
             err = (self.proc.stderr.read() if self.proc.poll() is not None else "") or first
             raise CDPError("node bridge could not connect: " + err[:200])
+        self.lines: queue.Queue = queue.Queue()
+        threading.Thread(target=self._pump, daemon=True).start()  # a pipe has no timeout of its own
+
+    def _pump(self) -> None:
+        for line in self.proc.stdout:
+            self.lines.put(line)
+        self.lines.put("")
 
     def send(self, text: str) -> None:
         self.proc.stdin.write(text.replace("\n", " ") + "\n")
         self.proc.stdin.flush()
 
-    def recv(self) -> str:
-        line = self.proc.stdout.readline()
+    def recv(self, wait: float = 30) -> str:
+        try:
+            line = self.lines.get(timeout=max(0.05, wait))
+        except queue.Empty:
+            raise TimeoutError from None
         if not line:
+            self.lines.put("")
             raise CDPError("node bridge closed")
         return line
 
@@ -163,26 +182,45 @@ class Browser:
         self.ws = connect(info["webSocketDebuggerUrl"], transport)
         self.mid = 0
         self.events: list[dict] = []
+        self.ours: set[str] = set()  # sessions of tabs that Callback is filling now; every other tab may be in the person's hands
 
     def call(self, method: str, params: dict | None = None, session: str | None = None, timeout: float = 30) -> dict:
         self.mid += 1
-        msg = {"id": self.mid, "method": method, "params": params or {}}
+        mine = self.mid
+        msg = {"id": mine, "method": method, "params": params or {}}
         if session:
             msg["sessionId"] = session
         self.ws.send(json.dumps(msg))
         end = time.monotonic() + timeout
         while time.monotonic() < end:
             try:
-                data = json.loads(self.ws.recv())
+                data = json.loads(self.ws.recv(end - time.monotonic()))
             except (TimeoutError, socket.timeout):  # a busy computer: the page has not answered yet
                 continue
-            if data.get("id") == self.mid:
+            if data.get("id") == mine:
                 if "error" in data:
                     raise CDPError(f"{method}: {data['error'].get('message')}")
                 return data.get("result", {})
-            if "method" in data and len(self.events) < 500:
-                self.events.append(data)
+            if "method" in data:
+                if len(self.events) < 500:
+                    self.events.append(data)
+                self._stuck(data, session)
         raise CDPError(f"{method}: timed out")
+
+    def _stuck(self, ev: dict, session: str | None) -> None:
+        """A message box stops a page: nothing asked of it is answered until the box is closed. In a tab Callback is filling, a notice is
+        closed and a question gets Cancel, never OK. In any other tab the box is the person's. A crashed page never answers either."""
+        s, m = ev.get("sessionId"), ev["method"]
+        if m == "Page.javascriptDialogOpening":
+            p = ev.get("params") or {}
+            if s in self.ours:
+                self.mid += 1  # its own number: the answer to the call in hand is still on its way
+                self.ws.send(json.dumps({"id": self.mid, "method": "Page.handleJavaScriptDialog", "sessionId": s,
+                                         "params": {"accept": p.get("type") in ("alert", "beforeunload")}}))
+            elif s == session:
+                raise CDPError(f"a message box is open on the page: \"{str(p.get('message'))[:120]}\". Close it, then go on")
+        elif s == session and s and m == "Inspector.targetCrashed":
+            raise CDPError("Page crashed")
 
     def targets(self) -> list[dict]:
         """Open page targets: [{id, url, title}] (used to find tabs lost since the last run)."""
@@ -200,6 +238,7 @@ class Browser:
         sid = self.call("Target.attachToTarget", {"targetId": tid, "flatten": True})["sessionId"]
         t = Tab(self, tid, sid)
         t.call("Page.enable")
+        t.call("Inspector.enable")
         t.call("Runtime.enable")
         try:  # a background tab is 'hidden': Chrome drops mouse input there and dropdowns never open
             t.call("Emulation.setFocusEmulationEnabled", {"enabled": True})

@@ -188,12 +188,16 @@ def main() -> int:
     base = Path(tempfile.mkdtemp(prefix="cb-bench-"))
     log = base / "stderr.txt"
     all1, all2, result, secs = [], [], {}, []
+    held = None
+    from callback.fill import open_browser
     try:
         for person in [a.only] if a.only else list(R.PEOPLE):
             roles = R.PEOPLE[person][1]
             if not roles:
                 continue
             me, ids = setup(person, base, site)
+            # A visible browser outlives each command and a headless one does not, so here the bench holds it, in the same profile folder.
+            _, held = open_browser(None, True, me / "browser-profile")
             crash = [k for k, r in roles.items() if r.get("crash")]
             hit: list = []
             for k in crash:
@@ -248,7 +252,8 @@ def main() -> int:
             all1 += rows1
             all2 += rows2
             site.sent.clear()
-            stop(me)
+            held.terminate()
+            held = None
         result["first_pass"], result["after_answers"] = count(all1), count(all2)
         result["fields"] = len(all1)
         result["median_seconds_per_form"] = round(statistics.median(secs), 1) if secs else None
@@ -261,8 +266,8 @@ def main() -> int:
         bad = [r for r in all1 + all2 if r["is"] == "wrong"] or any(result[p]["sent_by_callback"] for p in R.PEOPLE if p in result)
         return 1 if bad else 0
     finally:
-        for p in R.PEOPLE:
-            stop(base / p)
+        if held:
+            held.terminate()
         site.stop()
         if log.is_file() and log.stat().st_size:
             print(log.read_text()[-3000:], file=sys.stderr)
@@ -270,19 +275,6 @@ def main() -> int:
             print(base, file=sys.stderr)
         else:
             shutil.rmtree(base, ignore_errors=True)
-
-
-def stop(me: Path) -> None:
-    """Close the browser this run opened on its own folder, and nothing else."""
-    from callback.fill import profile_port
-    from callback.fill.cdp import Browser
-    port = profile_port(me / "browser-profile")
-    if port:
-        try:
-            Browser(port).call("Browser.close", timeout=5)
-        except Exception:  # noqa: BLE001
-            pass
-        time.sleep(1.5)
 
 
 if __name__ == "__main__":

@@ -121,15 +121,17 @@ def test_show_how_to_apply_in_a_browser(tmp_path):
     from callback.fill.cdp import Browser
     port = free_port()
     proc = fill.launch(port, tmp_path / "p", headless=True)
-    b = Browser(port)
+    b = None
     try:
+        b = Browser(port)
         tab = b.new_tab("about:blank")
         tab.goto((FIX / "howto.html").resolve().as_uri())
         jobbank._show_howto(tab, NOSLEEP)
         info = tab.eval(jobbank.HOWTO_JS)
         assert jobbank.parse_howto(info["text"], info["links"])["emails"] == ["hiring@example.org"]
     finally:
-        b.close()
+        if b:
+            b.close()
         if proc:
             proc.terminate()
 

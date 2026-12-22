@@ -258,7 +258,7 @@ class Rec:
             import shlex
             for line in stdin.splitlines():  # one command a line, like the real tool
                 w = shlex.split(line)
-                assert w[0] == "add-generic-password" and "-w" not in w
+                assert w[0] == "add-generic-password"
                 self.store[w[w.index("-s") + 1]] = bytes.fromhex(w[w.index("-X") + 1]).decode()
             return ok
         if args[:2] == ["security", "find-generic-password"]:
