@@ -1189,6 +1189,14 @@ def cmd_schedule(a) -> int:
     return 0
 
 
+def _file_or_text(s: str) -> str:
+    """A path or the words themselves. A long message is not a file name (the system answers with an error, not with no)."""
+    try:
+        return Path(s).read_text(encoding="utf-8") if s and "\n" not in s and Path(s).is_file() else s
+    except OSError:
+        return s
+
+
 def cmd_outreach(a) -> int:
     from . import outreach
     prof = _profile()
@@ -1200,7 +1208,7 @@ def cmd_outreach(a) -> int:
         if not a.to:
             out("Who to? --to <address>")
             return 1
-        body = Path(a.body).read_text() if a.body and Path(a.body).is_file() else (a.body or "")
+        body = _file_or_text(a.body or "")
         it = outreach.add_draft(a.to, a.subject, body, a.channel, a.job or "", kind=a.kind)
         out(f"Draft #{it['id']} saved. It sends only after: python3 -m callback outreach approve {it['id']}")
     elif a.action == "edit":
@@ -1209,7 +1217,7 @@ def cmd_outreach(a) -> int:
             return 1
         ch = {}
         if a.body is not None:
-            ch["body"] = Path(a.body).read_text() if Path(a.body).is_file() else a.body
+            ch["body"] = _file_or_text(a.body)
         if a.subject:
             ch["subject"] = a.subject
         it = outreach.edit(a.ids[0], **ch)

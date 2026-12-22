@@ -80,8 +80,8 @@ def run(action: str, ids: list[str], a, out=print) -> int:
                 out("Give the actions: a JSON file or inline JSON list.")
                 return 1
             spec = ids[0]
-            acts = json.loads(Path(spec).read_text(encoding="utf-8") if Path(spec).is_file() else spec)
-            base = Path(spec).parent if Path(spec).is_file() else None
+            acts = json.loads(spec if spec.lstrip()[:1] in ("[", "{") else Path(spec).read_text(encoding="utf-8"))
+            base = None if spec.lstrip()[:1] in ("[", "{") else Path(spec).parent
             for x in acts if isinstance(acts, list) else [acts]:
                 out(f"{x.get('t')} /{x.get('label', '')}/ -> {tabs.act(tab, x, base)}")
             return 0

@@ -270,3 +270,11 @@ def test_no_documents_from_an_empty_record(me):
     calls = []
     assert morning.run(runner=fake(calls), say=lambda s: None, notify_with=lambda *a, **k: None) == 0
     assert "briefing documents --top 3" not in names(calls) and "briefing write" in names(calls)
+
+
+def test_a_long_message_is_words_and_not_a_file_name(me):
+    from callback import cli
+    long = "Hello, " + "I would be glad to talk about the role. " * 20
+    assert cli._file_or_text(long) == long and cli._file_or_text("Hi,\n\nthanks") == "Hi,\n\nthanks"
+    paths.me("t.txt").write_text("from a file")
+    assert cli._file_or_text(str(paths.me("t.txt"))) == "from a file"
