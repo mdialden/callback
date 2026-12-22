@@ -294,7 +294,7 @@ def plain(f: dict, said: dict[str, str] | None = None, name: str = "") -> str:
         head("New and worth your time")
         for i, j in enumerate(f["jobs"], 1):
             facts_ = ", ".join(x for x in (j["place"], j["pay"], f"closes {_nice(j['closes'])}" if j["closes"] else "") if x)
-            L.append(f"- **{j['title']}, {j['company']}** (#{j['id']}){': ' + facts_ if facts_ else ''}")
+            L.append(f"- **{j['title']}, {j['company']}**{' (#' + j['id'] + ')' if j['id'] else ''}{': ' + facts_ if facts_ else ''}")
             L.append(f"  {said.get(f'J{i}') or 'Why: ' + ('; '.join(j['why']) or 'it scored highest today') + '.'}")
             L.append("  " + ("Resume and cover letter are ready: me/packs/" + j["id"] + "." if j["ready"] else
                              "Documents were started; one line needs you: me/packs/" + j["id"] + "/claims.md." if j["packed"] else "No documents yet.") + (f" Posting: {j['url']}" if j["url"] else ""))

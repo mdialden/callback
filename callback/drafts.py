@@ -127,7 +127,7 @@ def ok(body: str, base: str, prof, row: dict, posting: str = "") -> str:
         if n.strip(".,") not in base:
             return f"a number that is not in the draft: {n}"
     bad = [f for f in claims.check(clean, prof.record, prof.facts, posting=f"{row.get('title')}\n{posting}", target_company=row.get("company") or "")
-           if f.severity == "error"]
+           if f.severity == "error" and str(f.match).lower() not in base.lower()]  # the plain draft's own words are known to be true
     if bad:
         return f"{bad[0].rule}: {bad[0].match}"[:120]
     # a sentence with little support in the draft or the record is a new claim, however nice it sounds

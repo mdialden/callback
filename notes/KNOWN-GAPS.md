@@ -8,7 +8,16 @@ What is not built or not proven yet. Remove a line when it is fixed.
 - Source adapters checked live: 8. Also read live on 2026-12-21 while building the starter list: Workday, Oracle, ADP, UKG, SmartRecruiters, JazzHR, BambooHR, Breezy, NEOGOV, Pinpoint, Lever, Ashby, Teamtailor, Recruitee, Workable, Personio, Paylocity.
 - Tested only through fakes: the weasyprint PDF route, openpyxl, the 1Password and Bitwarden CLIs, systemd, Task Scheduler.
 
+- Email: the app-password route is proved against a local mail server, not against Gmail, Yahoo, AOL, Apple, Fastmail, Zoho, GMX or Proton. The Google and Microsoft sign-ins are tested with stand-ins only; Google does not say in words that its Personal mode allows `gmail.readonly`.
+- Password store: macOS Keychain is proved (also from launchd). Windows Credential Manager and Linux Secret Service are written from their documentation and not run. The same holds for the hidden windows on Windows and Linux.
+- MCP: proved with Claude Code on a Mac and with protocol tests. `scripts/mcp-wait.ps1`, and `.mcp.json` starting `scripts\cb.cmd` on Windows, are not run. `connect ai` is tested on files, not in Codex, Gemini CLI, Cursor or the Claude desktop app themselves.
+- Phone, Slack, Discord and Telegram alerts are tested with stand-ins only.
+
 ## Limits by design
+- Outlook.com has no app passwords any more, so the easy way on a timer is a redirect rule to a Gmail address. A public Microsoft client ID registered once by the project (no secret) would make it a two-minute sign-in.
+- Unattended writing uses Claude Code or the person's own command only: Codex and Gemini CLI document no switch that turns all of their tools off. With those the briefing and drafts are the plain version.
+- Job email is sorted by English rules. In other languages most mail is sorted as "other".
+- A follow-up is sent as a new message, not inside the old email conversation.
 - Taleo and SuccessFactors are by hand only. Dayforce is read only with `employers pull --browser` (headless Chrome, tested on a synthetic portal, not live). Wellfound, Built In, YC jobs and Superpath parsers follow their page data as seen when ported (tested on synthetic pages, not checked live from Callback); Wellfound often refuses automated readers, which shows as blocked. YC role pages cover a fixed set of role kinds; applying there needs a YC account. Handshake (no public listing without sign-in), Work at a Startup and other sign-in boards stay by hand. Signal feeds default to two public startup-news feeds; company names come from headlines and can be wrong. Australia has no public government feed.
 - Job Bank's city filter is left to the scorer; Job Bank is searched once per province.
 - Routing by form system is from the porting notes; the page-marker check (Turnstile, hCaptcha) runs only when `fill tab` has the page open, not before `fill run` opens anything. The Job Bank stager is tested with fixtures and fakes, not live.

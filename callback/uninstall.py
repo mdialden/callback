@@ -96,7 +96,8 @@ def run(delete_me: bool = False) -> list[str]:
         said.append(f"The daily timer could not be removed ({e}). Run: callback schedule remove")
     try:
         from . import aitools, connect
-        said += [x for x in connect.remove() if "was removed" in x or "end it" in x or x.startswith("Alerts")]
+        mine = {"email", "alerts", "pending"} & set(connect.load())  # another copy's sign-in is not ours to remove
+        said += [x for x in (connect.remove() if mine else []) if "was removed" in x or "end it" in x or x.startswith("Alerts")]
         for t in aitools.found():
             if t["tool"] != "claude-code" and t["added"] and aitools.points_here(t["tool"]):
                 said.append(aitools.change(t["tool"], remove=True))

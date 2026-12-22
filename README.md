@@ -80,8 +80,11 @@ Where it can write files, it saves after every step to `me/` (`record.md`, `answ
 | `answers` | Screening questions from your answer bank and the pack; consents, bot checks and judgement calls go to you |
 | `fill` | Apply sheet and route kit (online, email, phone, walk-in, paper, agency); or filled browser tabs (L4). Never presses Submit or ticks consent boxes; stops at bot checks |
 | `status`, `track`, `dashboard`, `digest` | Every open item with its exact next step; the tracker (CSV, SQLite, Excel; sync to Sheets, Notion, Airtable) with proof-based verification; `me/dashboard.html` |
-| `inbox`, `replies` | Job email read-only (IMAP, Gmail API or .eml): confirmations become proof, replies sorted with next steps, login codes, reply drafts |
-| `notify`, `schedule`, `daily` | Alerts to your own phone or email; a daily timer (launchd, systemd, cron, Task Scheduler) that catches up after sleep, keeps a list of its runs and has a stop switch |
+| `connect` | Job email and alerts, set up with your AI. Passwords are typed where the AI cannot see them and kept in your computer's password store; `connect --remove` takes them out |
+| `inbox`, `replies` | Job email read-only (IMAP, Gmail, Outlook or .eml): confirmations become proof, replies sorted with next steps, login codes, reply drafts |
+| `briefing` | What is new, who replied, follow-ups with drafts, dates, what is broken and the first thing to do; written every morning by the timer |
+| `mcp` | The same steps as tools for AI apps that speak MCP; `connect ai` adds it to them. No tool submits, sends or shows a secret |
+| `notify`, `schedule`, `daily` | Alerts on this computer, your phone or email; a timer (launchd, systemd, cron, Task Scheduler) that runs the whole morning and an evening look for replies, catches up after sleep, keeps a list of its runs and has a stop switch |
 | `outreach` | Drafts by default; sends only what you approved, capped, spaced, weekday hours |
 | `interview`, `offer`, `network`, `pace`, `measure` | Interview pack, offer comparison and counter draft, referral asks, weekly pace, reply rates |
 
