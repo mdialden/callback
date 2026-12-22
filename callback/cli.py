@@ -12,13 +12,14 @@ import argparse
 import json
 import platform
 import re
+import shlex
 import shutil
 import subprocess
 import sys
 from datetime import date, datetime
 from pathlib import Path
 
-from . import __version__, paths
+from . import __version__, hidden, paths
 
 COMMANDS = {
     "next": "The one thing to do now. Tests every setup step for real and gives the next action (--json for AI tools)",
@@ -45,6 +46,9 @@ COMMANDS = {
     "daily": "Today's loop: search, score, packs, digest, dashboard (never submits)",
     "fill": "Prepare applications: apply sheets, kits, or filled browser tabs; you press Submit",
     "inbox": "Read job email (read-only): confirmations, replies, login codes",
+    "connect": "Connect email (read-only), alerts, or your other AI tools; secrets go to this computer's password store",
+    "briefing": "Today's briefing: replies, new jobs, follow-ups with drafts, dates, what is broken",
+    "mcp": "Callback's tools for AI tools, over the Model Context Protocol (your AI tool starts it by itself)",
     "notify": "Send today's digest to your own phone or email (--dry-run, --test, --status)",
     "schedule": "Run the daily loop on a timer; stop/start is the kill switch",
     "outreach": "Drafts to hiring managers: list, draft, edit, approve, send approved ones (spaced, capped)",
@@ -815,9 +819,20 @@ def cmd_daily(a) -> int:
         return 0
     if not need_me():
         return 1
+    if a.scheduled:
+        from . import morning
+        code = morning.run("evening" if a.evening else "morning", _profile(), a.packs if a.packs is not None else 3,
+                           ["--terms", str(a.terms), "--max-requests", str(a.max_requests), "--minutes", str(a.minutes)], say=out)
+        if not a.evening:
+            for page in (lambda: cmd_digest(argparse.Namespace(print=False)), lambda: cmd_dashboard(argparse.Namespace(open=False))):
+                try:
+                    page()
+                except Exception as e:  # noqa: BLE001
+                    out(f"digest: {type(e).__name__}")
+        return code
     failed = False
     steps = [("search", cmd_search), ("score", cmd_score)]
-    ns = argparse.Namespace(max_requests=a.max_requests, terms=a.terms, only=None, quiet=a.scheduled, file=None,
+    ns = argparse.Namespace(max_requests=a.max_requests, terms=a.terms, only=None, quiet=False, file=None,
                             no_track=False, show_dropped=False, broaden=False, tiers=None, min_kept=15, workers=8, minutes=a.minutes,
                             details=10, limit=None)
     for name, fn in steps:
@@ -831,16 +846,9 @@ def cmd_daily(a) -> int:
         for j in (json.loads(sel.read_text()) if sel else [])[: a.packs]:
             if j.get("id"):
                 out(f"\n## tailor #{j['id']}\n")
-                cmd_tailor(argparse.Namespace(id=j["id"], posting=None, research=None, no_pdf=False, style=None, pages=None))
+                cmd_tailor(argparse.Namespace(id=j["id"], posting=None, research=None, no_pdf=False, style=None, pages=None, cover_edited=False))
     cmd_digest(argparse.Namespace(print=False))
     cmd_dashboard(argparse.Namespace(open=False))
-    if a.scheduled:
-        from . import notify
-        prof = _profile()
-        sel = latest("selected.json")
-        n = len(json.loads(sel.read_text())) if sel else 0
-        notify.send("Callback: today's matches", f"{n} new matches. Open me/dashboard.html.", notify.channels_from(prof.answers),
-                    quiet=(prof.answers.get("preferences") or {}).get("quiet_hours"))
     return 1 if failed else 0
 
 
@@ -855,38 +863,47 @@ def cmd_fill(a) -> int:
     return fill_main(a, out=out)
 
 
-def _note_inbox(source: str, n: int, why: str = "") -> None:
-    """What the last read of the inbox saw; `callback next` uses it to know that replies are really watched."""
-    p = paths.me("runs", "inbox-last.json")
-    p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps({"at": datetime.now().isoformat(timespec="seconds"), "source": source, "messages": n,
-                             "ok": not why, "why": why[:200]}), encoding="utf-8")
-
-
 def cmd_inbox(a) -> int:
     if not need_me():
         return 1
-    from . import inbox, notify
+    from . import inbox, morning, notify
     from .tracker import open_tracker
     prof = _profile()
     prefs = prof.answers.get("preferences") or {}
     source = a.source or prefs.get("inbox_source") or "files"
+    if a.add:
+        try:
+            n = len(inbox.from_json(Path(a.add)))
+        except (OSError, ValueError):
+            out(f"{a.add} is not a JSON list of emails. Each needs from, subject, date and body.")
+            return 1
+        to = paths.me("inbox", f"chat-{datetime.now():%Y%m%d-%H%M%S}.json")
+        to.parent.mkdir(parents=True, exist_ok=True)
+        to.write_text(Path(a.add).read_text(encoding="utf-8"), encoding="utf-8")
+        out(f"Took over {n} emails from the chat.")
+        source = "files"
+    follow = a.follow_days or morning._follow_days(prof)
+    days = a.days or (inbox.days_to_read() if a.sweep else 14)
+    where = Path(a.dir) if a.dir else None
     try:
-        msgs = (inbox.from_imap(a.days, folder=a.folder) if source == "imap" else
-                inbox.from_gmail(a.days, query=a.query or "") if source == "gmail"
-                else inbox.from_eml_dir(Path(a.dir) if a.dir else paths.me("inbox")))
+        if a.action == "codes":
+            msgs = inbox.fetch(source, min(days, 2), a.folder, a.query or "", where)
+            codes = inbox.recent_codes(msgs, a.minutes, a.sender or "")
+            out(md_table(codes, [("Code", "code"), ("From", "from"), ("Subject", "subject"), ("Date", "date")]) if codes
+                else f"No login codes in the last {a.minutes} minutes.")
+            return 0
+        msgs, res = inbox.sweep(open_tracker(prof.answers.get("tracker")), source, days, follow, a.folder, a.query or "", where)
     except RuntimeError as e:
-        _note_inbox(source, 0, str(e))
+        if a.action == "codes":
+            inbox.note_read(source, 0, str(e))
         out(str(e))
         return 1
-    _note_inbox(source, len(msgs))
-    if a.action == "codes":
-        codes = inbox.recent_codes(msgs, a.minutes, a.sender or "")
-        out(md_table(codes, [("Code", "code"), ("From", "from"), ("Subject", "subject"), ("Date", "date")]) if codes
-            else f"No login codes in the last {a.minutes} minutes.")
-        return 0
-    follow = a.follow_days or int(prefs.get("follow_up_days") or 7)
-    res = inbox.sync(msgs, open_tracker(prof.answers.get("tracker")), follow_days=follow)
+    fresh = [r for r in res if r["new"]]
+    if a.sweep:
+        need = [r for r in fresh if r.get("id") and r["kind"] in notify.POSITIVE and not r["caution"]]
+        paths.write_whole(run_dir() / "sweep.json", json.dumps({"need_you": len(need)}))
+        out(f"Read {len(msgs)} messages: {len(fresh)} new about your job search, {len(need)} need you.")
+        return 0  # the morning run sends one alert for everything
     if not res:
         out("No job email found.")
         return 0
@@ -896,6 +913,149 @@ def cmd_inbox(a) -> int:
     if ch:
         notify.alert_replies(res, ch, quiet=prefs.get("quiet_hours"))
     return 0
+
+
+def cmd_connect(a) -> int:
+    from . import aitools, connect, keystore, notify, oauth
+    if not need_me():
+        return 1
+    what = a.what or "status"
+    known = [t for t in aitools.places()]
+    try:
+        if a.remove:
+            if what == "ai":
+                for t in [a.name] if a.name in known else [k for k in known if aitools.has(k)]:
+                    out(aitools.change(t, remove=True))
+                return 0
+            done = connect.remove(what if what in ("email", "alerts") else "all")
+            out("\n".join(done) or "Nothing was connected.")
+            if what not in ("email", "alerts"):
+                for t in [k for k in known if aitools.has(k) and aitools.points_here(k)]:
+                    out(aitools.change(t, remove=True))
+            return 0
+        if what == "check":
+            out(connect.finish(a.wait))
+            if str(connect.load().get("email", {}).get("route")) == "microsoft" and not paths.me("runs", "inbox-last.json").exists():
+                return _first_read()
+            return 0
+        if what == "ai":
+            return _connect_ai(a, aitools, known)
+        if what == "alerts":
+            if not a.name:
+                out(md_table([{"c": k, "h": v} for k, v in connect.ALERT_HOW.items()], [("Channel", "c"), ("What it takes", "h")]))
+                out("Then: callback connect alerts <channel>")
+                return 0
+            out(connect.alerts(a.name, a.here))
+            return 0
+        if what == "status":
+            st = connect.state()
+            if a.json:
+                out(json.dumps({**st, "ai_tools": aitools.found()}, indent=1))
+                return 0
+            e = st["email"]
+            out(f"Email: {e['address'] + ', by ' + e['route'] if e['connected'] else 'not connected. Next: callback connect email <address>'}"
+                + ("" if not e["connected"] or e["works_on_timer"] else " (only while you are in the chat, not on the timer)") + (f". Last problem: {e['problem']}" if e["problem"] else ""))
+            out(f"Alerts: {st['alerts'] or 'this computer (the default). Others: callback connect alerts'}")
+            out(f"Password store: {st['password_store']}")
+            out("AI tools: " + "; ".join(f"{t['title']} {'has Callback' if t['added'] else 'does not have Callback yet'}" for t in aitools.found() if t["here"]))
+            return 0
+        address = a.name if what == "email" else what
+        if not address:
+            out("Which address do you use for applications? Then: callback connect email <address>")
+            return 1
+        if not connect.valid(address):
+            out(f"{address} is not an email address.")
+            return 1
+        if str((_profile().answers.get("permissions") or {}).get("L3") or "").lower() in ("no", "false"):
+            out("You said no to reading email (L3 in me/answers.yaml). If you changed your mind, set it to yes first.")
+            return 1
+        p = connect.provider(address)
+        ways = connect.routes(address, p)
+        if not a.route:
+            if a.json:
+                out(json.dumps({"address": address, "provider": p["title"], "routes": ways, "password_store": keystore.works()[1], "checked": connect.CHECKED}, indent=1))
+                return 0
+            for n, w in enumerate(ways, 1):
+                out(f"{'Best' if n == 1 else 'Or'}: {w['route']}, about {w['minutes']} minutes, {'also works on the timer' if w['timer'] else 'only while you are in the chat'}. {w['why']}")
+                for i, s in enumerate(w["steps"], 1):
+                    out(f"  {i}. {s}")
+                for s in w.get("notes") or []:
+                    out(f"  Note: {s}")
+                out(f"  Then: {w['command']}" + (f"\n  The provider's own page: {w['help']}" if w.get("help") else ""))
+            ok, store = keystore.works()
+            out(f"Secrets go into a window of your computer and from there to the {store}. Never paste them in the chat." if ok else f"Not possible yet: {store}.")
+            return 0
+        page = next((w.get("page") for w in ways if w["route"] == a.route), "")
+        if a.open and page:
+            connect.open_page(page)
+        if a.route == "app-password":
+            out(connect.email_app_password(address, a.host or "", a.port or 0, a.here, p=p))
+        elif a.route == "google":
+            out(connect.email_google(address, a.client_id or "", a.here))
+        elif a.route == "microsoft":
+            out(connect.email_microsoft(address, a.client_id or "", a.tenant))
+            return 0
+        else:
+            out(connect.email_chat(address))
+            return 0
+        return _first_read()
+    except hidden.NoScreen as e:
+        out(f"The secret could not be asked for: {e}. The person can do it in their own terminal window, where nothing shows while they type:\n"
+            f"  {paths.ROOT / 'scripts' / 'cb'} {' '.join(shlex.quote(x) for x in sys.argv[1:] if x != '--open')} --here")
+        return 1
+    except (connect.ConnectError, oauth.SignInError, keystore.StoreError, aitools.ToolFileError, RuntimeError) as e:
+        out(str(e))
+        return 1
+
+
+def _first_read() -> int:
+    """Right after connecting: read two weeks of mail, so that the person sees at once that it works."""
+    from . import schedule
+    code = main(["inbox", "--sweep", "--days", "30"])
+    out("See the results with: callback inbox")
+    try:
+        h = schedule.health()
+        if h["mine"] and h["at"] and "evening" not in " ".join(schedule.status()["installed"]):
+            out(f"Your timer reads email every morning from now on. For an evening look too: callback schedule install --yes --hour {h['at'][0]} --minute {h['at'][1]} --evening 18:00")
+        elif not h["mine"]:
+            out("To have this done every day by itself: callback schedule install --yes")
+    except Exception:  # noqa: BLE001
+        pass
+    return code
+
+
+def _connect_ai(a, aitools, known) -> int:
+    if a.name and a.name not in known:
+        out("Claude Code needs nothing: open this folder in it, and say yes when it asks about the callback server." if a.name.startswith("claude-code")
+            else f"Choose one: {', '.join(known)}")
+        return 0 if a.name.startswith("claude-code") else 1
+    if not a.name:
+        out(md_table([{**t, "s": "has Callback" if t["added"] else "can be added" if t["here"] else "not on this computer"} for t in aitools.found()],
+                     [("Tool", "title"), ("State", "s"), ("Settings file", "file")]))
+        out(f"To add it: callback connect ai <{'|'.join(known)}>")
+        return 0
+    if not a.yes:
+        aitools.new_text(a.name, aitools._read(aitools.places()[a.name]["file"]))  # raises now when the file cannot be changed safely
+        out(aitools.shown(a.name))
+        out(f"Nothing was changed yet. After the person's yes: callback connect ai {a.name} --yes")
+        return 0
+    out(aitools.change(a.name))
+    return 0
+
+
+def cmd_mcp(a) -> int:
+    from .mcp import serve
+    return serve()
+
+
+def cmd_briefing(a) -> int:
+    if not need_me():
+        return 1
+    from . import morning
+
+    def tailor(rid: str) -> int:
+        return cmd_tailor(argparse.Namespace(id=rid, posting=None, research=None, no_pdf=False, style=None, pages=None, cover_edited=False))
+    return morning.cmd_briefing(a, _profile(), out, tailor)
 
 
 def cmd_notify(a) -> int:
@@ -941,7 +1101,10 @@ def _hm(s: str | None) -> tuple[int, int] | None:
 
 def cmd_schedule(a) -> int:
     from . import schedule
-    evening, outreach_at = _hm(a.evening), _hm(a.outreach)
+    evening, outreach_at = _hm(None if a.evening in ("off", "none") else a.evening), _hm(a.outreach)
+    if a.action in ("plan", "install") and not a.evening:  # keep the evening look they chose; with a connected mailbox it is on
+        from . import connect
+        evening = _hm(connect.load().get("evening") or ("18:00" if connect.state()["email"]["works_on_timer"] else None))
     if a.action == "plan":
         p = schedule.plan(a.hour, a.minute, evening, outreach_at, kind=a.kind)
         guidance = _profile().guidance if paths.me_dir().is_dir() else "some_help"
@@ -976,7 +1139,10 @@ def cmd_schedule(a) -> int:
             out(f"Note: this folder is in {where}. A Mac may stop programs that run by themselves from opening it. "
                 "If the test run fails, move the folder into your home folder.")
         kind = a.kind or schedule.detect_kind()
-        schedule.want_proof(kind)
+        proven = schedule.health(kind)
+        proven = proven["state"] == "ok" and proven["mine"]
+        if not proven:
+            schedule.want_proof(kind)
         said = schedule.install(a.hour, a.minute, evening, outreach_at, kind=a.kind)
         out(said)
         if not said.startswith("Installed"):
@@ -985,6 +1151,12 @@ def cmd_schedule(a) -> int:
         if not l5:  # the yes given for this command is the yes to the daily search
             from . import yamledit
             yamledit.update(paths.me("answers.yaml"), {("permissions", "L5"): "yes"})
+        from . import connect
+        if a.evening:
+            connect.save("evening", None if a.evening in ("off", "none") else a.evening)
+        if proven:
+            out("The timer was already proven, so there is no new test run.")
+            return 0
         bad = schedule.ask_for_proof(kind)
         out(f"The test run could not be started: {bad}" if bad else
             "Now your computer does one run by itself, to prove that it works. It takes a few minutes. Check it with: callback next")
@@ -1247,7 +1419,8 @@ def build_parser() -> argparse.ArgumentParser:
     p["dashboard"].add_argument("--open", action="store_true")
     p["digest"].add_argument("--print", action="store_true")
     p["daily"].add_argument("--scheduled", action="store_true")
-    p["daily"].add_argument("--packs", type=int, default=0, help="also make packs for the top N")
+    p["daily"].add_argument("--evening", action="store_true", help="with --scheduled: only email, drafts and the briefing")
+    p["daily"].add_argument("--packs", type=int, help="also make packs for the top N (on the timer: 3)")
     p["daily"].add_argument("--max-requests", type=int, default=900)
     p["daily"].add_argument("--minutes", type=float, default=5, help="time for reading employers' own boards")
     p["daily"].add_argument("--terms", type=int, default=4)
@@ -1255,9 +1428,11 @@ def build_parser() -> argparse.ArgumentParser:
     fill_args(p["fill"])
     i = p["inbox"]
     i.add_argument("action", choices=["sync", "codes"], nargs="?", default="sync")
-    i.add_argument("--source", choices=["files", "imap", "gmail"], help="default preferences.inbox_source, else files")
+    i.add_argument("--source", choices=["files", "imap", "gmail", "outlook"], help="default preferences.inbox_source, else files")
     i.add_argument("--dir", help="folder of .eml files")
-    i.add_argument("--days", type=int, default=14)
+    i.add_argument("--days", type=int, help="how far back (default 14; with --sweep since the last good read)")
+    i.add_argument("--sweep", action="store_true", help="short output, no alert: what the timer runs")
+    i.add_argument("--add", metavar="FILE", help="a JSON list of emails that the AI tool's own mail connector read in the chat")
     i.add_argument("--folder", default="INBOX", help="IMAP folder")
     i.add_argument("--query", help="Gmail search words")
     i.add_argument("--follow-days", type=int, help="business days before a follow-up is due")
@@ -1268,6 +1443,24 @@ def build_parser() -> argparse.ArgumentParser:
     n.add_argument("--test", action="store_true", help="send a test message to each channel")
     n.add_argument("--status", action="store_true", help="which channels are set up (names only)")
     n.add_argument("--dry-run", action="store_true", help="show what would be sent where; send nothing")
+    k = p["connect"]
+    k.add_argument("what", nargs="?", help="email | alerts | ai | check (nothing: what is connected)")
+    k.add_argument("name", nargs="?", help="the address, the alert channel, or the AI tool")
+    k.add_argument("--route", choices=["app-password", "google", "microsoft", "chat"])
+    k.add_argument("--open", action="store_true", help="open the provider's page in the browser too")
+    k.add_argument("--here", action="store_true", help="type the secret in this terminal window (for the person, not for an AI)")
+    k.add_argument("--host", help="IMAP server, when it is not known")
+    k.add_argument("--port", type=int)
+    k.add_argument("--client-id", help="your own app registration (not secret)")
+    k.add_argument("--tenant", default="common", help="Microsoft: common, consumers or organizations")
+    k.add_argument("--wait", type=float, default=60, help="check: seconds to wait for a sign-in")
+    k.add_argument("--remove", action="store_true", help="take the sign-in out of the password store")
+    k.add_argument("--yes", action="store_true", help="ai: make the change that was shown")
+    k.add_argument("--json", action="store_true")
+    b = p["briefing"]
+    b.add_argument("action", choices=["show", "write", "drafts", "documents"], nargs="?", default="show")
+    b.add_argument("--top", type=int, default=3, help="documents: for the best N roles")
+    b.add_argument("--no-ai", action="store_true", help="the plain version, without your AI")
     c = p["schedule"]
     c.add_argument("action", choices=["plan", "install", "status", "remove", "stop", "start"], nargs="?", default="plan")
     c.add_argument("--hour", type=int, default=7)

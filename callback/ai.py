@@ -11,6 +11,10 @@ Settings (environment first, then answers.yaml `preferences`):
     CALLBACK_AI_MODEL  passed as --model / -m when set (preferences.ai_model)
     CALLBACK_AI_TIMEOUT seconds per call (default 120)
 
+ask_text() is for text that strangers wrote (emails, postings). It runs only a tool that is known to work with every one of
+its own tools switched off (Claude Code), or the person's own command, in an empty folder, without Callback's secrets, and
+counts the calls of one run. Anything else raises AIError and the caller uses its plain version.
+
     name = ai.choose(answers)            # "claude" | ... | "agent" | "off"
     text = ai.ask(prompt, answers)       # raises AIError on failure
     data = ai.json_in(text)              # the first JSON object in the reply
@@ -23,6 +27,8 @@ import re
 import shlex
 import shutil
 import subprocess
+import tempfile
+from pathlib import Path
 
 KNOWN = ("claude", "codex", "gemini")
 
@@ -31,12 +37,27 @@ class AIError(Exception):
     pass
 
 
+TEXT_ONLY = ("claude", "custom")  # Codex and Gemini CLI document no switch that turns all of their tools off
+PLACES = ("~/.local/bin", "~/.claude/local", "/opt/homebrew/bin", "/usr/local/bin", "~/.npm-global/bin", "~/.volta/bin", "~/.bun/bin",
+          "~/AppData/Roaming/npm", "~/AppData/Local/Programs/claude", "/home/linuxbrew/.linuxbrew/bin")
+
+
+def find(name: str) -> str | None:
+    """The tool's full path. A timer has a short PATH, so the usual install places are tried too."""
+    hit = shutil.which(name)
+    if hit:
+        return hit
+    dirs = [os.path.expanduser(p) for p in PLACES] + [str(d) for d in sorted(Path.home().glob(".nvm/versions/node/*/bin"), reverse=True)]
+    return shutil.which(name, path=os.pathsep.join(dirs))
+
+
 def _pref(answers: dict | None, key: str) -> str:
     return str(((answers or {}).get("preferences") or {}).get(key) or "").strip()
 
 
-def choose(answers: dict | None = None, which=shutil.which) -> str:
+def choose(answers: dict | None = None, which=None) -> str:
     """Which AI to use: a named CLI, 'custom' (CALLBACK_AI_CMD), 'agent' (in-session) or 'off'."""
+    which = which or find
     if os.environ.get("CALLBACK_AI_CMD") or _pref(answers, "ai_cmd"):
         return "custom"
     want = (os.environ.get("CALLBACK_AI") or _pref(answers, "ai_cli")).lower()
@@ -104,6 +125,48 @@ def ask(prompt: str, answers: dict | None = None, name: str | None = None, timeo
         raise AIError(f"{name}: {type(e).__name__}") from e
     if p.returncode != 0:
         raise AIError(f"{name} exited {p.returncode}: {(p.stderr or p.stdout or '')[-300:]}")
+    return unwrap(name, p.stdout or "")
+
+
+def budget_left() -> int | None:
+    """Calls left in this run, or None outside a run. CALLBACK_AI_BUDGET names a file that holds the number."""
+    f = os.environ.get("CALLBACK_AI_BUDGET")
+    if not f:
+        return None
+    try:
+        return max(int(Path(f).read_text().strip()), 0)
+    except (OSError, ValueError):
+        return 0
+
+
+def ask_text(prompt: str, answers: dict | None = None, timeout: float = 120, run=subprocess.run) -> str:
+    """One call with untrusted text inside the prompt: no tools, no secrets, an empty folder, within the run's limit."""
+    name = choose(answers)
+    if name not in TEXT_ONLY:
+        raise AIError("no AI tool here that can run with all of its tools off" if name not in ("agent", "off") else f"no headless AI here ({name})")
+    left = budget_left()
+    if left is not None:
+        if left < 1:
+            raise AIError("the limit of AI calls for this run is reached")
+        Path(os.environ["CALLBACK_AI_BUDGET"]).write_text(str(left - 1))
+    argv, stdin = command(name, prompt, answers)
+    env = {k: v for k, v in os.environ.items() if not k.startswith("CALLBACK_") and k not in ("CLAUDECODE", "CLAUDE_PROJECT_DIR")}
+    exe = find(argv[0]) if name == "claude" else None
+    if exe:
+        argv[0] = exe
+        env["PATH"] = os.path.dirname(exe) + os.pathsep + env.get("PATH", "")
+    with tempfile.TemporaryDirectory(prefix="callback-ai-") as d:
+        try:
+            p = run(argv, input=stdin, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, cwd=d, env=env)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            raise AIError(f"{name}: {type(e).__name__}") from None
+    if p.returncode != 0:
+        why = p.stderr or p.stdout or ""
+        try:
+            why = unwrap(name, p.stdout or "") or why
+        except AIError as e:
+            why = str(e)
+        raise AIError(f"{name} stopped with code {p.returncode}: {' '.join(why.split())[-160:]}")
     return unwrap(name, p.stdout or "")
 
 

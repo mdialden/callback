@@ -44,7 +44,7 @@ MAX_TRIES = 3           # failed runs tried again for the same day
 # The only commands a scheduled run may start. `fill` and anything that submits are never here.
 JOB_COMMANDS = {
     "morning": ["daily", "--scheduled"],
-    "evening": ["inbox", "--source", "{inbox_source}"],
+    "evening": ["daily", "--scheduled", "--evening"],
     "outreach": ["outreach", "send", "--go"],
 }
 ALLOWED = {"daily", "inbox", "digest", "notify", "dashboard", "outreach"}
@@ -78,6 +78,7 @@ def _timer_env() -> dict[str, str]:
            "PLAYWRIGHT_BROWSERS_PATH": str(paths.ENGINE / "browsers")}
     if PREFIX != "com.callback":
         env["CALLBACK_TIMER_PREFIX"] = PREFIX
+    env.update({k: os.environ[k] for k in ("CALLBACK_KEYCHAIN", "CALLBACK_SECRETS", "CALLBACK_AI") if os.environ.get(k)})
     return env
 
 
@@ -257,8 +258,9 @@ def explain(p: dict, guidance: str = "some_help") -> str:
     jobs = ", ".join(sorted({c for c in ("morning", "evening", "outreach") if c in p["content"]})) or "morning"
     if guidance == "just_do_it":
         return f"{p['kind']}: {jobs}. Kill switch: {paths.kill_switch()}."
-    text = (f"Your computer will run Callback by itself every day ({jobs}). It searches, scores and writes your digest; "
-            f"in the evening it reads job email if you turned that on. It never fills forms, never presses Submit and "
+    text = (f"Your computer will run Callback by itself every day ({jobs}). It searches, scores, reads job email if you "
+            f"connected it, drafts follow-ups, prepares documents for the best roles and writes a briefing; in the evening it looks for "
+            f"replies again. It never fills forms, never presses Submit and "
             f"never sends anything you did not approve. To pause everything, say /schedule stop "
             f"(it makes the file {paths.kill_switch()}). Each run writes a line to {log_path()}.")
     if guidance == "step_by_step":
@@ -538,14 +540,10 @@ def status(kind: str | None = None, home: Path | None = None, runner=subprocess.
 
 # ---------------------------------------------------------------- the guarded runner
 
-def job_args(job: str, env: dict | None = None) -> list[str]:
-    env = env if env is not None else os.environ
+def job_args(job: str) -> list[str]:
     if job not in JOB_COMMANDS:
         raise ValueError(f"unknown job {job!r}; use one of {', '.join(JOB_COMMANDS)}")
-    src = env.get("CALLBACK_INBOX_SOURCE", "files")
-    if src not in ("files", "imap", "gmail"):
-        src = "files"
-    args = [a.replace("{inbox_source}", src) for a in JOB_COMMANDS[job]]
+    args = list(JOB_COMMANDS[job])
     if args[0] not in ALLOWED or FORBIDDEN_WORDS & set(args):
         raise ValueError(f"{args[0]} is not allowed in a scheduled run")
     return args
@@ -683,8 +681,10 @@ def run(job: str, runner=subprocess.run, timeout: int = 3600, at: tuple[int, int
         _drop_proof_line()
     if code != 0:
         try:
-            from . import notify, profile
-            ch = notify.channels_from(profile.load(paths.me_dir()).answers)
+            from . import briefing, notify, profile
+            if str(briefing.unread().get("at") or "") >= t0.isoformat(timespec="seconds"):
+                return code  # the briefing of this very run was announced, and says what did not work
+            ch = notify.working_channels(profile.load(paths.me_dir()).answers)
             notify.send("Callback: a scheduled run failed", f"The {job} run ended with code {code}. See {log_path()}.", ch, urgent=True)
         except Exception:  # noqa: BLE001
             pass

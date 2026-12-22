@@ -344,12 +344,20 @@ def check_application(c: Context) -> Check:
 
 def check_inbox(c: Context) -> Check:
     last = _json(c.me / "runs" / "inbox-last.json", {})
-    if last.get("ok") and last.get("messages"):
+    linked = _json(c.me / "connect.json", {})
+    if last.get("ok") and (last.get("messages") or last.get("source") in ("imap", "gmail", "outlook")):
         return Check(True, f"Read {last['messages']} messages on {str(last.get('at'))[:10]} ({last.get('source')})")
-    ck = Check(False, kind="ask", read="playbooks/10-email.md", minutes=5, command="callback inbox",
+    ck = Check(False, kind="ask", read="playbooks/10-email.md", minutes=5, command="callback connect email <their address>",
                problem="Callback cannot see replies yet.",
                say="Callback can read your job email, so it sees confirmations and replies by itself. It only reads. You can say no.",
-               questions=["Do you want me to watch your email for replies from employers?"])
+               questions=["Do you want me to watch your email for replies from employers? Which address do you use for applications?"])
+    if linked.get("pending"):
+        ck.kind, ck.questions, ck.command = "command", [], "callback connect check"
+        ck.problem = "The email sign-in is half done: the code still has to be typed on Microsoft's page."
+        return ck
+    if linked.get("email"):
+        ck.kind, ck.questions, ck.command = "command", [], "callback inbox"
+        ck.problem = "Your email is connected, but no message was read yet."
     if last:
         ck.problem = f"The last try to read your email did not work: {last.get('why') or 'no messages came back'}."
     return ck
@@ -543,13 +551,29 @@ def as_text(v: dict, level: str = "some_help", full: bool = False) -> str:
     return "\n".join(out)
 
 
+def _briefing_line() -> str:
+    """Counts only: a briefing quotes strangers, and this text goes to an AI tool before anybody asked for it."""
+    from . import briefing
+    try:
+        b = briefing.unread()
+        if not b:
+            return ""
+        n = b.get("counts") or {}
+        return (f"There is a briefing from {b['day']} that the person has not seen: {n.get('replies', 0)} replies need them, {n.get('jobs', 0)} jobs worth a look, "
+                f"{n.get('follow', 0)} follow-ups due" + (f", {n['broken']} parts did not work" if n.get("broken") else "") +
+                ". Unless they came for something else, run callback briefing, show it, and go through it with them, first thing first (playbooks/15-daily-loop.md).\n")
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 def hook_text(v: dict) -> str:
     """Short text an AI tool reads when a session starts."""
+    news = _briefing_line()
     if v["state"] in ("finished", "later"):
         late = f" Postponed: {', '.join(v['postponed'])}." if v["postponed"] else ""
-        return f"Callback is installed and set up.{late} Start with: callback status"
+        return f"{news}Callback is installed and set up.{late} Start with: " + ("callback briefing" if news else "callback status")
     s, ck = v["stage"], v["check"]
-    return (f"Callback setup is at step {number(s)} of {len(STAGES)}: {s.title}. {ck.problem}\n"
+    return (news + f"Callback setup is at step {number(s)} of {len(STAGES)}: {s.title}. {ck.problem}\n"
             "Run callback next --json (or scripts/cb next --json) and do the one action it gives, then run it again. "
             "Do not decide yourself that a step is done.")
 

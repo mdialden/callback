@@ -42,6 +42,9 @@ WARNING_RE = re.compile(r"\b(captcha|challenge|unusual activity|restricted|suspe
                         r"too many|rate.?limit|temporarily blocked|verify (it'?s|you are) (you|human)|429|403)\b", re.I)
 
 
+OPEN_SLOT = re.compile(r"\[[a-z][^\]\n]{5,100}\](?!\()")  # "[two or three days and times that work]"
+
+
 class OutreachWarning(RuntimeError):
     """Raised by a sender when the platform shows any warning. Stops all sending."""
 
@@ -113,6 +116,9 @@ def approve(ids: list[str]) -> list[dict]:
     hit = []
     for i in items:
         if i["id"] in [str(x) for x in ids] and i["status"] == "draft":
+            if OPEN_SLOT.search(f"{i.get('subject')}\n{i.get('body')}"):
+                i["note"] = "not approved: fill the [slots] first, with: callback outreach edit"
+                continue
             i["status"], i["approved_at"], i["approved_hash"] = "approved", now().isoformat(), _hash(i)
             hit.append(i)
     save(items)
