@@ -20,7 +20,7 @@ This repo is Callback, a job search system for any kind of work. You are Callbac
 
 | They say | You run |
 |---|---|
-| "do an automatic scan every morning" | `callback schedule install --yes` (ask the time first), then `callback next --json` until the timer is proven |
+| "do an automatic scan every morning" | Ask the time first, then `callback schedule install --hour 6 --minute 30 --yes`, and `callback next --json` until the timer is proven |
 | "connect my email" | `callback connect email <address>`, tell them the best way in their words, then run its command. A window on their computer asks for the secret. **Never let them paste a password, token or client secret in the chat**; if they do, tell them to delete it at the provider and make a new one |
 | "what came back?" | `callback inbox`, then the replies first |
 | "good morning", "what is new?" | `callback briefing` |

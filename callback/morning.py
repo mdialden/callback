@@ -109,6 +109,10 @@ def run(kind: str = "morning", prof=None, packs: int = 3, opts: list[str] | None
                 parts[name] = {"state": "off", "why": "the search did not work"}
                 note()
                 continue
+            if name == "documents" and not has_history(prof):
+                parts[name] = {"state": "off", "why": "there is no work history to write from yet"}
+                note()
+                continue
             t0 = time.time()
             code, text = _child(cmds[0], LIMITS[name], env, runner)
             lines = [x.strip() for x in text.splitlines() if x.strip()]
@@ -135,6 +139,12 @@ def run(kind: str = "morning", prof=None, packs: int = 3, opts: list[str] | None
     if kind == "evening":
         return 1 if parts.get("email", {}).get("state") == "failed" else 0
     return 0 if parts.get("search", {}).get("state") == "ok" and parts.get("score", {}).get("state") == "ok" else 1
+
+
+def has_history(prof) -> bool:
+    """Is there anything true to write a resume from? A new person has only the empty form."""
+    r = prof.record
+    return any(j.employer and "<" not in j.employer and j.title for j in r.jobs) or any(s.get("skill") for s in r.skills)
 
 
 def _new_reply(f) -> bool:

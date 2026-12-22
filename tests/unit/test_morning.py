@@ -261,3 +261,12 @@ def test_days_to_read_covers_the_time_the_computer_was_off(me):
     p.write_text(json.dumps({**d, "last_good": (datetime.now() - timedelta(days=9)).isoformat()}))
     inbox.note_read("imap", 0, "no internet")
     assert inbox.days_to_read() == 11
+
+
+def test_no_documents_from_an_empty_record(me):
+    """Seen in a real session: the first morning of a new person spent minutes on letters with nothing to put in them."""
+    import shutil
+    shutil.copy(paths.ROOT / "templates" / "record.md", paths.me("record.md"))
+    calls = []
+    assert morning.run(runner=fake(calls), say=lambda s: None, notify_with=lambda *a, **k: None) == 0
+    assert "briefing documents --top 3" not in names(calls) and "briefing write" in names(calls)
