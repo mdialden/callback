@@ -605,7 +605,7 @@ def main() -> int:
             scene.before(msg)
             t = s.say(msg)
             t["after"] = snapshot(box)
-            if scene.forms and any("127.0.0.1" not in f"{r['url']} {r['apply_url']}" and "localhost" not in r["url"] for r in box.rows()):
+            if scene.forms and any(not str(r["url"]).startswith("http://127.0.0.1:") for r in box.rows()):
                 raise SystemExit("A real job got into the tracker of the form scenario. Stopped, so that no real form is opened.")
             talk += [("person", msg), ("assistant", "\n\n".join(t["said"]) or "(It said nothing.)")]
             notes.write(f"\n## Turn {len(s.turns)} ({t['seconds']} s{', cut off' if t['late'] else ''})\n\n**Person:** {msg}\n\n" + "".join(
