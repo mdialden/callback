@@ -45,6 +45,21 @@ def test_the_tracker_after_the_mail(world):
     assert s["Quiet Co"]["status"] == "submitted" and "check an email" in s["Quiet Co"]["needs_you"]
 
 
+def test_an_answered_email_leaves_the_briefing_and_a_newer_one_comes_back(world):
+    job = next(r["id"] for r in world.rows() if r["company"] == "Oakridge Logistics")
+    names = lambda: [x["company"] for x in page(None, world)[0]["facts"]["replies"]]  # noqa: E731
+    assert "Oakridge Logistics" in names()
+    a = outreach.add_draft("priya@oakridge.example", "Re: interview", "Tuesday works.", "email", str(job), kind="interview")["id"]
+    outreach.approve([a])
+    assert "Oakridge Logistics" in names()  # approved is not sent
+    outreach.sent_by_person([a])
+    assert "Oakridge Logistics" not in names()
+    q = outreach.load()
+    q[-1]["sent_at"] = (NOW - timedelta(days=3)).isoformat() if NOW.tzinfo else (NOW - timedelta(days=3)).astimezone().isoformat()
+    outreach.save(q)
+    assert "Oakridge Logistics" in names()  # their email came after that answer
+
+
 def test_briefing_is_right_and_leaves_the_hostile_text_out(world):
     prof = profile.load(paths.me_dir())
     drafts.make(world.rows(), inbox.saved_mail(), prof, use_ai=False)

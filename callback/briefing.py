@@ -14,7 +14,7 @@ import json
 import re
 from datetime import date, datetime, timedelta
 
-from . import ai, claims, drafts, inbox, mailsort, notify, pay, paths
+from . import ai, claims, drafts, inbox, mailsort, notify, outreach, pay, paths
 
 WORDS = {"offer": "An offer", "interview": "They want to talk to you", "assessment": "They sent you a test", "request": "They ask you for something",
          "rejection": "Not this time", "confirmation": "They received your application", "recruiter": "A recruiter wrote"}
@@ -62,6 +62,15 @@ def _reasons(j: dict) -> list[str]:
     return [_q(x, 80) for x in (r if isinstance(r, list) else str(r).split(";")) if x][:3]
 
 
+def _answered(rid: str, kind: str, seen: str) -> bool:
+    """The person sent the answer to this email after it came in."""
+    try:
+        came = datetime.fromisoformat(seen).astimezone()
+        return any(i.get("status") == "sent" and i.get("job_id") == rid and i.get("kind") == kind and datetime.fromisoformat(i["sent_at"]) >= came for i in outreach.load())
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
 def facts(prof, rows: list[dict], matches: list[dict], mail: list[dict], parts: dict | None = None, since: str = "",
           today: date | None = None, follow_days: int = 7) -> dict:
     """Everything the briefing may say. since: when the last briefing was written; replies after it are new."""
@@ -89,7 +98,7 @@ def facts(prof, rows: list[dict], matches: list[dict], mail: list[dict], parts: 
         item = {"id": str(m.get("id") or ""), "kind": m["kind"], "company": _q(r.get("company") or m.get("company") or m.get("from_name") or m.get("from")),
                 "title": _q(r.get("title") or m.get("title")), "date": str(m.get("date") or "")[:10], "subject": _q(m.get("subject"), 100),
                 "when": m.get("when") or [], "sure": bool(m.get("sure")), "status": r.get("status") or "", "text": m.get("text") or "",
-                "new": not since or str(m.get("seen_at") or "") >= since, "caution": m.get("caution") or ""}
+                "new": not since or str(m.get("seen_at") or "") >= since, "caution": m.get("caution") or "", "seen": str(m.get("seen_at") or "")}
         if item["caution"]:
             if item["new"]:
                 f["careful"].append({**item, "text": "", "subject": "", "when": []})
@@ -101,6 +110,8 @@ def facts(prof, rows: list[dict], matches: list[dict], mail: list[dict], parts: 
         last_kind[(item["id"] or m["key"], m["kind"])] = item
     for (rid, kind), item in last_kind.items():
         if kind in NEED_YOU:
+            if rid and _answered(rid, kind, item["seen"]):
+                continue
             r = by_id.get(rid) or {}
             old = (today - (_day(item["date"]) or today)).days > 14
             if item["new"] or (r.get("needs_you") and r.get("status") not in CLOSED and not old):

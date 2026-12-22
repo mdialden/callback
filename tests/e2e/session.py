@@ -172,7 +172,7 @@ if [ "$1" = ask ]; then if [ -s '{self.top}/typed' ]; then printf 'V'; cat '{sel
         left = []
         if self.prefix in subprocess.run(["launchctl", "list"], capture_output=True, text=True).stdout:
             left.append("the test timer is still registered")
-        for d in (Path.home() / ".claude" / "projects").glob(f"*{self.top.name}*"):  # Claude's own notes of these test chats
+        for d in (Path.home() / ".claude" / "projects").glob("*" + re.sub(r"[^A-Za-z0-9]", "-", self.top.name) + "*"):  # Claude's own notes of these test chats
             shutil.rmtree(d, ignore_errors=True)
         if keep:
             left.append(f"kept: {self.top}")
