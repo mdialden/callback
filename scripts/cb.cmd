@@ -13,8 +13,8 @@ if errorlevel 1 goto missing
 cd /d "%CB_ROOT%"
 set "PYTHONUTF8=1"
 set "PLAYWRIGHT_BROWSERS_PATH=%CB_ROOT%\.engine\browsers"
-rem One line on purpose: "uninstall" removes this file while it runs, and Windows then cannot read a next line.
-"%CB_PY%" -m callback %* & exit /b
+"%CB_PY%" -m callback %*
+exit /b %ERRORLEVEL%
 :missing
 if /i "%~1"=="mcp" (
   powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0mcp-wait.ps1"

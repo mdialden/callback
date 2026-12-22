@@ -168,12 +168,13 @@ def main() -> int:
         need(callback("uninstall").returncode == 1 and (home / ".engine").is_dir(), "uninstall asks first")
         need(callback("uninstall", "--yes").returncode == 0, "uninstalled")
         for _ in range(30):
-            if not (home / ".engine").exists():
+            if not (home / ".engine").exists() and not (mode == "download" and (home / "scripts").exists()):
                 break
             time.sleep(1)
         need(not (home / ".engine").exists(), "the private Python is gone")
         need((home / "me" / "record.md").is_file(), "the person's files are still there")
         need((home / "callback").exists() == (mode == "checkout"), "only downloaded files were removed")
+        need((home / "scripts").exists() == (mode == "checkout"), "no script is left behind")
         if not WIN:
             need(not (Path(env["HOME"]) / ".local" / "bin" / "callback").exists(), "the callback command is gone")
         say("everything passed")

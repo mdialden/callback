@@ -187,7 +187,7 @@ function Install-Callback {
     # ---- 5 the command: callback.cmd for Windows, and a plain "callback" for Git Bash, which AI tools often use
     Say "5 of 5  Adding the callback command and your private folder"
     $bin = Join-Path $engine "bin"; New-Item -ItemType Directory -Path $bin -Force | Out-Null
-    [IO.File]::WriteAllText((Join-Path $bin "callback.cmd"), "@echo off`r`nrem Callback launcher (made by install.ps1)`r`ncall `"%~dp0..\..\scripts\cb.cmd`" %* & exit /b`r`n")
+    [IO.File]::WriteAllText((Join-Path $bin "callback.cmd"), "@echo off`r`nrem Callback launcher (made by install.ps1)`r`ncall `"%~dp0..\..\scripts\cb.cmd`" %*`r`nexit /b %ERRORLEVEL%`r`n")
     [IO.File]::WriteAllText((Join-Path $bin "callback"), "#!/bin/sh`n# Callback launcher (made by install.ps1)`nexec sh `"`$(dirname -- `"`$0`")/../../scripts/cb`" `"`$@`"`n")
     $newWindow = $false
     $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("Environment", $true)

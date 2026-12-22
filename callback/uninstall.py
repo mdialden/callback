@@ -69,8 +69,9 @@ def _source_files(root: Path, listed: list[str]) -> list[Path]:
     return out
 
 
-def _remove_engine(engine: Path) -> str:
-    """Windows keeps a running program's files, and this Python lives in there: finish a moment after it exits."""
+def _remove_engine(engine: Path, running: Path | None = None) -> str:
+    """Windows keeps a running program's files, and this Python lives in there: finish a moment after it exits.
+    running: the .cmd file that started this. Windows still has to read its last line, so it goes at the end too."""
     if os.name != "nt":
         shutil.rmtree(engine, ignore_errors=True)
         return "" if not engine.exists() else f"Some files in {engine} could not be removed."
@@ -78,7 +79,8 @@ def _remove_engine(engine: Path) -> str:
     with os.fdopen(fd, "w", encoding="mbcs") as f:
         f.write("@echo off\r\nfor /l %%i in (1,1,30) do (\r\n"
                 f'  if not exist "{engine}" goto done\r\n  ping -n 2 127.0.0.1 >nul\r\n  rmdir /s /q "{engine}" 2>nul\r\n)\r\n'
-                f':done\r\nrmdir "{engine.parent}" 2>nul\r\ndel "%~f0"\r\n')
+                ':done\r\n' + (f'del "{running}" 2>nul\r\nrmdir "{running.parent}" 2>nul\r\n' if running else "") +
+                f'rmdir "{engine.parent}" 2>nul\r\ndel "%~f0"\r\n')
     subprocess.Popen(["cmd", "/c", script], cwd=tempfile.gettempdir(), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                      stderr=subprocess.DEVNULL, creationflags=0x08000000 | 0x00000200)  # no window, own group
     return "The last files are removed a few seconds after this command ends."
@@ -127,10 +129,13 @@ def run(delete_me: bool = False) -> list[str]:
     if delete_me and (me / "record.md").is_file():  # only ever a real me/ folder
         shutil.rmtree(me, ignore_errors=True)
         said.append("Your own files are deleted.")
-    late = _remove_engine(engine)
+    running = root / "scripts" / "cb.cmd" if os.name == "nt" and listed else None
+    late = _remove_engine(engine, running)
     if listed:
         files = _source_files(root, listed)
         for p in files:
+            if p == running:
+                continue
             try:
                 p.unlink()
             except OSError:
