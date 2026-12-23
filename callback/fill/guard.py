@@ -41,6 +41,13 @@ def check_click(desc: dict, next_re: re.Pattern | None = None) -> None:
             raise SubmitRefused(f"'{text[:60] or 'unnamed button'}' would send the form. You press it.")
 
 
+def check_open(desc: dict | None) -> None:
+    """The one Apply button Callback may press: plain (type=button), outside any form, on a page that shows no form yet, on a system known to
+    open its form that way (quirks.json open_button). The page side (openButton in tabs.js) has checked the form part."""
+    if not desc or desc.get("tag") != "button" or desc.get("type") != "button":
+        raise SubmitRefused("not a plain button that opens the form. You press it.")
+
+
 def check_key(key: str, active: dict) -> None:
     """Enter can submit a form from any text box; it is only pressed inside a dropdown or search box."""
     if key in ("Enter", "\r", "\n"):
@@ -53,7 +60,7 @@ def check_key(key: str, active: dict) -> None:
 # Questions whose "yes" is the person's own act: consents, terms, privacy notices, attestations, signatures.
 CONSENT_Q_RE = re.compile(
     r"\b(privacy|terms|consent|acknowledg|certify|certifi|attest|i agree|agree to|gdpr|data processing|"
-    r"processing of (my |your )?personal|arbitrat|e-?signature|electronic signature|signature|truthful|"
+    r"process(ing)? (of )?(my |your )?(personal |candidate )?(data|information|details)\b|processing of (my |your )?personal|arbitrat|e-?signature|electronic signature|signature|truthful|"
     r"accurate and complete|true and (complete|correct)|ai (use )?polic|recording)", re.I)
 # "Do you hold an EPA 608 certification?" asks for a fact. "I certify that my answers are true" is the person's own act.
 HOLDS_RE = re.compile(r"^\W*(do|did) you (currently |already )?(hold|have|possess)\b[^?.!\n]*\?", re.I)

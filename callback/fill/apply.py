@@ -224,13 +224,47 @@ def look(tab, q: dict) -> tuple[str, str, str] | None:
     return forms.assess(pg, q)
 
 
+def posting_only(tab) -> bool:
+    """A page with a box or two (a newsletter, a job alert) is not an application form yet."""
+    rows = [r for r in tabs.dump(tab) if r.get("kind") != "listbox"]
+    return len(rows) < 3 and not any(r.get("kind") in ("file", "password") for r in rows)
+
+
+def to_form(tab, q: dict, sleep=time.sleep) -> bool:
+    """From the posting to its form: a plain Apply link, the form's own address, or a button known to only show the form. False when there is none."""
+    for _ in range(20):  # a posting drawn by script is still empty when the page says it has loaded
+        frs = tabs.frames(tab)
+        href = next((h for h in (fr.lib("applyLink") for fr in frs) if h), None) or quirks.form_url(tab.url(), q)
+        sel = frs[0].lib("openButton", q["open_button"]) if q.get("open_button") and not href else None
+        if href:
+            tab.goto(href)
+            break
+        if sel:
+            d = frs[0].lib("describe", sel)
+            guard.check_open(d)
+            if d.get("covered"):
+                return False
+            tab.mouse(*frs[0].at(d["x"], d["y"]))
+            break
+        if not posting_only(tab):
+            return True
+        sleep(0.3)
+    else:
+        return False
+    for _ in range(30):  # forms drawn by script take a moment
+        if not posting_only(tab):
+            break
+        sleep(0.3)
+    return True
+
+
 def fill_role(tab, item: dict, prof, me_dir: Path, role: dict, asker=None, mode=None, store=None, sleep=time.sleep, say=lambda s: None) -> dict:
     """The open tab, from the page it is on to the last page. Returns the role's result."""
     q = quirks.for_url(tab.url() or item.get("apply_url") or "", item.get("ats"))
     tab.next_re = quirks.next_re(q)
     memory = tabs.ReviewMemory(Path(me_dir) / "apply" / "review-seen.json")
     tab.review_seen = memory.seen(tab.target_id)
-    f = page.Filler(tab, item, prof, me_dir, asker=asker, mode=mode, given=role.get("given"), told=role.get("told"), before=role.get("filled_before"),
+    f = page.Filler(tab, item, prof, me_dir, asker=asker, mode=mode, given=role.get("given"), told=role.get("told"), before=role.get("filled_before"), failed=role.get("failed_before"),
                     keep=bool(role.get("handed")), sleep=sleep)
     res = {"verdict": NEEDS, "reasons": [], "kind": "", "secret": None, "steps": 0}
     tab.b.ours.add(tab.session)
@@ -252,13 +286,12 @@ def fill_role(tab, item: dict, prof, me_dir: Path, role: dict, asker=None, mode=
         done = False
         for _ in range(10):
             b = look(tab, q)
-            if b and b[2] == "no_form" and not hop:
-                href = next((h for h in (fr.lib("applyLink") for fr in tabs.frames(tab)) if h), None)
-                if href:  # a plain link to the form
-                    hop = True
-                    tab.goto(href)
+            if not hop and (b[2] in ("no_form", "consent_gate") if b else posting_only(tab)):
+                hop = True
+                if to_form(tab, q, sleep):
                     tab.eval(forms.GUARD_JS)
                     continue
+                b = look(tab, q)
             if b and b[2] == "login":
                 state, why, res["secret"] = accounts.account_step(tab, item, prof.answers, q.get("ats") or "", store)
                 stop(state, *why, kind="login")
@@ -301,6 +334,8 @@ def fill_role(tab, item: dict, prof, me_dir: Path, role: dict, asker=None, mode=
     if res["verdict"] != BLOCKED:
         if open_items:
             res.update(verdict=NEEDS, reasons=res["reasons"] + open_items)
+        elif done and not any(page.state(x) in ("ok", "kept") for x in f.fields.values()):
+            res.update(verdict=NEEDS, kind="no_form", reasons=["nothing on this page was filled: it may not be the application form. Open the form from the posting, or check the tab"])
         elif done:
             res.update(verdict=JUST, reasons=[])
         elif not res["reasons"] and s["clicks"]:
@@ -308,6 +343,11 @@ def fill_role(tab, item: dict, prof, me_dir: Path, role: dict, asker=None, mode=
         elif not res["reasons"]:
             res.update(reasons=["check the tab: the form did not reach its last page"])
     res["fields"] = [{**{k: x.get(k) for k in ("label", "section", "kind", "required", "value", "why", "shown", "result")}, "state": page.state(x)} for x in f.fields.values() if not x.get("gone")]
+    names = {x["label"] for x in res["fields"]}
+    kept = [x for x in role.get("fields") or [] if x.get("kind") == "file" and x.get("state") in ("ok", "kept") and x.get("shown") and x["label"] not in names]
+    if kept:  # attached on an earlier run; the upload box has given way to the file's name
+        page_names = tabs.page_state(tab).get("all") or ""
+        res["fields"] += [{**x, "state": "kept"} for x in kept if x["shown"] in page_names]
     pg = engine.read(tab)
     res["notes"] += [n for n in forms.submit_notes(pg, q) if n not in res["notes"]]
     res["ats"] = q.get("ats") or ""
@@ -475,9 +515,11 @@ class Run:
                     proof = confirmation(tab)
                     if proof:
                         return void(self.sent(rid, tab, proof))
+                role["failed_before"] = {f["label"]: f.get("shown") for f in role.get("fields") or [] if f["state"] == "failed" and f.get("shown")}
                 role["filled_before"] = {f["label"]: f.get("value") for f in role.get("fields") or [] if f["state"] == "ok"}
                 res = fill_role(tab, item, self.prof, self.me, role, self.asker, self.mode, self.store, self.sleep)
                 role.pop("filled_before", None)
+                role.pop("failed_before", None)
                 if recover.crashed(tab):
                     raise CDPError("Page crashed")
                 if attempt:
@@ -489,6 +531,7 @@ class Run:
                 return void(self.finish(rid, res, t0))
             except (CDPError, OSError) as e:
                 role.pop("filled_before", None)
+                role.pop("failed_before", None)
                 self.out(f"  #{rid} {row.get('company')}: {'the page crashed' if recover.is_crash(e) else str(e)[:90]}, trying again")
                 self._drop(role)
                 role = self.state.set(rid, tab=None)

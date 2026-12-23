@@ -165,17 +165,30 @@ INSPECT_JS = "{\n" + FIND_JS + r"""
 OPTIONS_JS = r"""
 (() => { const vis = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
   const docs = [document]; document.querySelectorAll('iframe').forEach(f => { try { if (f.contentDocument) docs.push(f.contentDocument); } catch (e) {} });
-  const out = [];
+  const out = []; docs.forEach(d => d.querySelectorAll('[data-cb-option]').forEach(e => e.removeAttribute('data-cb-option')));
   for (const d of docs) {
     const fr = d === document ? {left: 0, top: 0} : Array.from(document.querySelectorAll('iframe')).find(f => { try { return f.contentDocument === d; } catch (e) { return false; } }).getBoundingClientRect();
     d.querySelectorAll('[role=option],[class*=select__option],[class*=-option],[data-automation-id=promptOption],[role=listbox] li').forEach(o => {
       if (!vis(o)) return; const t = (o.innerText || '').replace(/\s+/g, ' ').trim(); if (!t || out.some(x => x.text === t)) return;
-      o.scrollIntoView({block: 'nearest', behavior: 'instant'}); const r = o.getBoundingClientRect();
-      out.push({text: t.slice(0, 120), x: fr.left + r.left + r.width / 2, y: fr.top + r.top + r.height / 2});
+      const r = o.getBoundingClientRect(); o.dataset.cbOption = String(out.length);
+      out.push({text: t.slice(0, 120), n: out.length, x: fr.left + r.left + r.width / 2, y: fr.top + r.top + r.height / 2});
     });
   }
   return out.slice(0, 200); })()
 """
+
+# One of them, scrolled into view and then measured: scrolling a long list moves every other choice.
+OPTION_AT_JS = "{\n" + FIND_JS + r"""
+((n) => { const sel = `[data-cb-option="${n}"]`; const f = __cbFind(sel); if (!f) return null; f.els[0].scrollIntoView({block: 'nearest', behavior: 'instant'});
+  const D = __cbFind(sel).D; const r = f.els[0].getBoundingClientRect(); return {x: D.ox + r.left + r.width / 2, y: D.oy + r.top + r.height / 2}; })(NUMBER)
+}"""
+
+
+def press_option(tab, o: dict) -> None:
+    """Press one choice that OPTIONS_JS listed."""
+    at = tab.eval(OPTION_AT_JS.replace("NUMBER", str(int(o["n"]))))
+    if at:
+        tab.mouse(at["x"], at["y"])
 
 NEXT_JS = FIND_JS + r"""
 ((src) => { const re = new RegExp(src, 'i');

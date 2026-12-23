@@ -59,7 +59,7 @@ def fill_combo(tab, p: dict, sleep=time.sleep) -> str:
             pass
         return "no-option"
     o = next(o for o in opts if o["text"] == pick)
-    tab.mouse(o["x"], o["y"])
+    forms.press_option(tab, o)
     sleep(0.4)
     return "ok"
 

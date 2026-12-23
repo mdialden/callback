@@ -187,7 +187,7 @@ def dump(tab: Tab, frs: list[Frame] | None = None) -> list[dict]:
 
 
 def page_state(tab: Tab, frs: list[Frame] | None = None) -> dict:
-    st = {"url": "", "text": "", "buttons": [], "widgets": [], "step": [], "review": False}
+    st = {"url": "", "text": "", "all": "", "buttons": [], "widgets": [], "step": [], "review": False}
     for fr in frs or frames(tab):
         try:
             p = fr.lib("page") or {}
@@ -196,6 +196,7 @@ def page_state(tab: Tab, frs: list[Frame] | None = None) -> dict:
         if not st["url"]:
             st["url"], st["title"] = p.get("url", ""), p.get("title", "")
         st["text"] += "\n" + (p.get("text") or "")
+        st["all"] += "\n" + "\n".join(p.get("files") or [])  # file names anywhere on the page
         st["buttons"] += p.get("buttons") or []
         st["widgets"] += p.get("widgets") or []
         st["step"] = st["step"] or p.get("step") or []
@@ -267,6 +268,9 @@ def _locate(tab: Tab, label: str, kind: str, nth: int = 0) -> tuple[Frame, str] 
     return None, None
 
 
+COVERED = "covered: a window lies over the form (often the cookie choice)"
+
+
 def _click(tab: Tab, fr: Frame, sel: str, allow: bool = False) -> str:
     d = fr.lib("describe", sel)
     if not d:
@@ -276,6 +280,11 @@ def _click(tab: Tab, fr: Frame, sel: str, allow: bool = False) -> str:
     if not d.get("w") or not d.get("h"):
         fr.eval(f"(() => {{ const ds=[document]; document.querySelectorAll('iframe').forEach(f=>{{try{{if(f.contentDocument)ds.push(f.contentDocument)}}catch(e){{}}}});"
                 f" for (const d of ds) {{ const el=d.querySelector({json.dumps(sel)}); if (el) {{ el.click(); return 1; }} }} }})()")
+        return "ok"
+    if d.get("covered"):
+        if d.get("type") not in ("radio", "checkbox"):
+            return COVERED
+        fr.eval(f"globalThis.__cbt.press({json.dumps(sel)})")  # the choice itself, not whatever lies over it
         return "ok"
     tab.mouse(*fr.at(d["x"], d["y"]))
     return "ok"
@@ -311,13 +320,29 @@ def _norm(s: str) -> str:
     return re.sub(r"\s+", " ", s or "").strip()
 
 
+def press_option(tab: Tab, fr: Frame, o: dict, sleep=time.sleep) -> bool:
+    """Press one choice of an open list. Its place is measured last: reading a long list, or the list opening, moves everything in it."""
+    last = None
+    for n in range(16):
+        d = fr.lib("aim", o["sel"], "nearest" if n < 8 else "center")
+        if not d:
+            return False
+        if d["hit"] and last == (d["x"], d["y"]):  # it has stopped moving
+            tab.mouse(*fr.at(d["x"], d["y"]))
+            return True
+        last = (d["x"], d["y"])
+        sleep(0.05)
+    return False
+
+
 def pick_option(tab: Tab, rx: str, sleep=time.sleep) -> str:
     opts = _options(tab)
     re_ = re.compile(rx, re.I)
     for fr, o in opts:
         if re_.search(o["text"]):
             guard.check_answer("", "combo", o["text"])
-            tab.mouse(*fr.at(o["x"], o["y"]))
+            if not press_option(tab, fr, o, sleep):
+                return "the choice could not be pressed: " + o["text"]
             sleep(0.3)
             return "ok " + o["text"]
     return "NOMATCH: " + " | ".join(o["text"] for _, o in opts[:40])
