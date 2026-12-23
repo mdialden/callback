@@ -7,15 +7,17 @@ The filler reads these as data from `callback/fill/quirks.json` (hosts, iframe, 
 - **Paycor:** form in an iframe; the resume parser ticks "current employer" on every job, so check each one.
 - **SmartRecruiters:** a page-2 "pick the answer that follows these instructions" question is a human check; it is the person's.
 - **Airtable forms:** the drop zone refuses automated upload; the person attaches the file.
-- **Greenhouse:** forms often sit inside an iframe (`?gh_jid=` pages); work inside the frame. Closed jobs redirect to the board with `?error=true`. New boards: searchable dropdowns, a phone Country dropdown already set to +1, a file-name chip replaces the file input after upload, reCAPTCHA at Submit. Self-ID race appears only after the Hispanic/Latino answer.
+- **Greenhouse:** forms often sit inside an iframe (`?gh_jid=` pages); work inside the frame. Closed jobs redirect to the board with `?error=true`. New boards: searchable dropdowns, a phone Country dropdown already set to +1, a file-name chip replaces the file input after upload, reCAPTCHA at Submit. Self-ID race appears only after the Hispanic/Latino answer; declining race there changes that answer back to declined, so an optional race question is then left empty. The closed phone Country dropdown shows only "+1". The page checks the email address with an outside service as soon as it is typed. *Filled on a real form 2026-12-22.*
 - **Lever:** often rejects automated browsers; give the apply sheet for the person's regular browser. hCaptcha may show at Submit.
-- **Ashby:** button-style yes/no questions (`pill`); click the exact option. The resume upload autofills fields: upload first, wait, then dump.
+- **Ashby:** button-style yes/no questions (`pill`); click the exact option. The resume upload autofills fields: upload first, wait, then dump. The site saves every field as a draft while it is filled, before Submit, and a text-message choice is sent the moment it is picked. SMS and WhatsApp consent sit inside the Phone question. *Filled on a real form 2026-12-22.*
 - **Workday:** dropdowns are buttons (`combo` works on them); the skills box takes one skill at a time (`skills`); the parser adds junk work rows; there may be no cover letter slot. Pages and repeaters: step 8 above.
 - **Jobvite / Talemetry:** a Privacy Agreement (I ACCEPT / I DECLINE) comes before the form; that is the person's.
 - **Workday, SuccessFactors, PeopleSoft, Taleo, Oracle:** a separate account per employer. Create one only with consent, store the password in the manager in the same step, log any terms ticked.
 - **iCIMS, Paycom:** hCaptcha after the email step or at "Continue"; mark Blocked and hand over.
 - **Workable, JazzHR, Paylocity, Rippling, ClearCompany:** Cloudflare Turnstile at Submit; the person submits in their own browser if it fails.
-- **BambooHR:** dynamic field ids; match by label. reCAPTCHA checkbox at Submit.
+- **BambooHR:** the form opens on the posting page behind an "Apply for This Job" button that sends nothing; Callback presses it only there, only when it is a plain button outside any form and no form is on the page (`open_button` in quirks.json). Dynamic field ids; match by label. The resume is uploaded at once. State resets when Country changes. reCAPTCHA checkbox above Submit. *Filled once on a real form 2026-12-22, not finished (KNOWN-GAPS).*
+- **Teamtailor:** the Apply button opens the form over the posting; the form has its own address, `/applications/new` (`form_url`). A cookie window can cover the whole page: Callback never presses anything on it. Files are uploaded at once. *Filled on a real form 2026-12-22.*
+- **Pinpoint:** the form is behind the Apply Now link. The country is preset to the employer's; choosing another changes the address questions. The privacy box is the person's. The resume is uploaded at once. *Filled on a real form 2026-12-22.*
 - **Rippling, BambooHR, Airtable forms:** file inputs may be unlabeled or refuse automated upload; find the input by type, or hand over the attachment.
 - **ADP:** logs in with an emailed one-time code (needs L3); drafts restore, but typed answers may not have saved, so re-check every text box.
 - **Paylocity, Paycor, Dayforce:** ask for each past employer's street address, postal code, supervisor and reason for leaving; these come from the answer bank (5e).
@@ -33,7 +35,7 @@ The filler reads these as data from `callback/fill/quirks.json` (hosts, iframe, 
 2. Attaches the files first, because resume parsers rewrite other boxes.
 3. Takes each answer from `me/answers.yaml`. What is left goes to the person's own AI (`callback/fill/live.py`), which sees the record without the private parts, answers only with the words of the record that prove it, and is checked: a quote that is not in the record, or a different number, country or "not", and the answer is dropped.
 4. Reads the page again, up to five rounds, because an answer can open new questions.
-5. Compares every field with what was meant to be there, tries once more, then reports what the page did not keep.
+5. Compares every field with what was meant to be there, tries once more, then reports what the page did not keep, and what it shows instead. A choice in a list is measured after it was scrolled into view and pressed only when nothing lies over it. A page on which nothing was filled is never "Just Submit".
 6. Presses Next only when every required field on the page is complete and the guard agrees; stops at the review step.
 Every answer and where it came from is in `me/packs/<id>/apply/filled.md`.
 

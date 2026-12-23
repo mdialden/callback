@@ -1,0 +1,54 @@
+{
+ "greenhouse": {
+  "example": "https://job-boards.greenhouse.io/embed/job_app?for=example&token=1",
+  "pages": "^https://([a-z0-9-]+\\.)*greenhouse\\.io/",
+  "submit": "https://boards.greenhouse.io/embed/example/jobs/1",
+  "allow": [{"method": "POST", "url": "^https://[a-z0-9.-]*grnhse[a-z0-9.-]*\\.amazonaws\\.com/", "tag": "resume upload"}],
+  "proof_uploads": [{"url": "https://grnhse-prod-jben-us-east-1.s3.amazonaws.com/"}],
+  "proof_refused": [{"url": "https://job-boards.greenhouse.io/embed/example/jobs/1"}, {"url": "https://boards-api.greenhouse.io/v1/boards/example/jobs/1"}]
+ },
+ "ashby": {
+  "example": "https://jobs.ashbyhq.com/example/00000000-0000-0000-0000-000000000001/application",
+  "pages": "^https://jobs\\.ashbyhq\\.com/",
+  "submit": "https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSubmitSingleApplicationFormAction",
+  "allow": [
+   {"method": "POST", "url": "^https://jobs\\.ashbyhq\\.com/api/non-user-graphql\\?op=(ApiJobPosting\\w*|ApiOrganizationFrom\\w*|ApiAutocompleteGeoLocation)$", "body": "\"operationName\":\"(ApiJobPosting\\w*|ApiOrganizationFrom\\w*|ApiAutocompleteGeoLocation)\"", "not": "\"query\":\"\\s*mutation|ApiSubmit", "tag": "read the posting"},
+   {"method": "POST", "url": "^https://jobs\\.ashbyhq\\.com/api/non-user-graphql\\?op=(ApiCreateFileUploadHandle|ApiSetFormValue|ApiSetFormValueToFile|ApiRemoveFileFromFormValue)$", "body": "\"operationName\":\"(ApiCreateFileUploadHandle|ApiSetFormValue|ApiSetFormValueToFile|ApiRemoveFileFromFormValue)\"", "not": "ApiSubmit|Consent\\(", "tag": "draft saved by the site"},
+   {"method": "POST", "url": "^https://([a-z0-9.-]+\\.)?s3[.-][a-z0-9.-]*amazonaws\\.com/", "tag": "resume upload"},
+   {"method": "PUT", "url": "^https://([a-z0-9.-]+\\.)?s3[.-][a-z0-9.-]*amazonaws\\.com/", "tag": "resume upload"}],
+  "proof_uploads": [{"url": "https://example-uploads.s3.us-west-2.amazonaws.com/"},
+   {"url": "https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue", "body": "{\"operationName\":\"ApiSetFormValue\",\"variables\":{},\"query\":\"mutation ApiSetFormValue { setFormValue }\"}"}],
+  "proof_refused": [{"url": "https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSetFormValue", "body": "[{\"operationName\":\"ApiSetFormValue\"},{\"operationName\":\"ApiSubmitSingleApplicationFormAction\"}]"},
+   {"url": "https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSubmitMultipleFormsAction", "body": "{\"operationName\":\"ApiSubmitMultipleFormsAction\"}"},
+   {"url": "https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSubmitCandidateTextingConsent", "body": "{\"operationName\":\"ApiSubmitCandidateTextingConsent\"}"},
+   {"url": "https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSubmitCandidateWhatsAppConsent", "body": "{\"operationName\":\"ApiSubmitCandidateWhatsAppConsent\"}"}]
+ },
+ "teamtailor": {
+  "example": "https://example.teamtailor.com/jobs/1-example/applications/new",
+  "pages": "^https://[a-z0-9-]+(\\.na)?\\.teamtailor\\.com/jobs/",
+  "submit": "https://example.teamtailor.com/applications",
+  "allow": [{"method": "POST", "url": "^https://[a-z0-9-]+(\\.na)?\\.teamtailor\\.com/uploads/presigned_data$", "tag": "ask for an upload address"},
+   {"method": "POST", "url": "^https://([a-z0-9.-]+\\.)?s3[.-][a-z0-9.-]*amazonaws\\.com/", "tag": "resume upload"}],
+  "proof_uploads": [{"url": "https://example.teamtailor.com/uploads/presigned_data"}, {"url": "https://teamtailor-example.s3.eu-west-1.amazonaws.com/"}],
+  "proof_refused": [{"url": "https://example.teamtailor.com/candidates"}]
+ },
+ "pinpoint": {
+  "example": "https://example.pinpointhq.com/en/postings/1/applications/new",
+  "pages": "^https://[a-z0-9-]+\\.pinpointhq\\.com/en/postings/",
+  "submit": "https://example.pinpointhq.com/en/postings/1/applications",
+  "allow": [{"method": "POST", "url": "^https://[a-z0-9-]+\\.pinpointhq\\.com/rails/active_storage/direct_uploads$", "body": "^\\{\"blob\":\\{\"filename\":\"software-test-", "tag": "ask for an upload address"},
+   {"method": "PUT", "url": "^https://pinpoint-[a-z0-9.-]*s3[.-][a-z0-9.-]*amazonaws\\.com/", "tag": "resume upload"}],
+  "proof_uploads": [{"url": "https://example.pinpointhq.com/rails/active_storage/direct_uploads", "body": "{\"blob\":{\"filename\":\"software-test-resume.pdf\"}}"}, {"method": "PUT", "url": "https://pinpoint-production.s3.eu-west-2.amazonaws.com/x"}],
+  "proof_refused": [{"url": "https://example.pinpointhq.com/en/postings/1/applications/save"}]
+ },
+ "bamboohr": {
+  "example": "https://example.bamboohr.com/careers/1",
+  "pages": "^https://[a-z0-9-]+\\.bamboohr\\.com/careers/\\d+$",
+  "submit": "https://example.bamboohr.com/careers/1/add",
+  "opens_form": "^Apply for This Job$",
+  "allow": [{"method": "POST", "url": "^https://[a-z0-9-]+\\.bamboohr\\.com/(ajax/files/attachTemporary\\.php|files/post_upload_url)$", "tag": "resume upload"},
+   {"method": "POST", "url": "^https://([a-z0-9.-]+\\.)?s3[.-][a-z0-9.-]*amazonaws\\.com/", "tag": "resume upload"}],
+  "proof_uploads": [{"url": "https://example.bamboohr.com/files/post_upload_url"}],
+  "proof_refused": [{"url": "https://example.bamboohr.com/careers/1/add"}]
+ }
+}
