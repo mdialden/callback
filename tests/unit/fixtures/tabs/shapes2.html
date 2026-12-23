@@ -1,0 +1,24 @@
+<!doctype html><meta charset="utf-8"><title>Shapes, second set (made up)</title>
+<style>.sr{position:absolute;opacity:.01;width:13px;height:13px}.entry{margin:12px 0}</style>
+<form onsubmit="window.SUBMITTED=1;return false">
+<!-- Yes and No as two buttons, a hidden checkbox beside them -->
+<div class="entry x-form-field-entry question"><label class="_heading _required_1 question-title" for="visa">Do you or will you require sponsorship for work in the United States?</label>
+ <div role="group" class="yesno"><button type="button" aria-pressed="false" onclick="pressYN(this)">Yes</button><button type="button" aria-pressed="false" onclick="pressYN(this)">No</button><input type="checkbox" class="sr" tabindex="-1" name="visa"></div></div>
+<!-- one question, every box with a name of its own, the mark only on the title -->
+<fieldset class="entry"><label class="_heading _required_1 question-title" for="shifts">Which other shifts would you work? Select all that apply</label>
+ <div><input type="checkbox" id="s0" name="Day 6-4"><label for="s0">Day 6-4</label></div>
+ <div><input type="checkbox" id="s1" name="Night 4-2"><label for="s1">Night 4-2</label></div>
+ <div><input type="checkbox" id="s2" name="Weekend"><label for="s2">Weekend</label></div></fieldset>
+<!-- boxes that agree to things stay apart -->
+<fieldset class="entry"><legend>Before you go</legend>
+ <div><input type="checkbox" id="c0" name="terms"><label for="c0">I agree to the terms</label></div>
+ <div><input type="checkbox" id="c1" name="news"><label for="c1">Send me the newsletter</label></div></fieldset>
+<!-- an upload whose box gives way to the file's name; the optional box under it must not take over its mark -->
+<fieldset class="entry"><legend>Profile</legend>
+ <div><div class="label"><div class="label--required">Resume / CV</div></div><div id="up" class="upload"><input type="file" id="cv" onchange="took(this)"></div></div>
+ <div><label for="sum">Personal Summary. This section is optional.</label><textarea id="sum"></textarea></div></fieldset>
+<button type="submit">Submit application</button></form>
+<script>
+function pressYN(b){for(const x of b.parentElement.querySelectorAll('button'))x.setAttribute('aria-pressed',String(x===b));b.parentElement.querySelector('input').checked=b.innerText==='Yes'}
+function took(i){const n=i.files[0].name;setTimeout(()=>{document.getElementById('up').innerHTML='<span class="tag"><a>'+n+'</a></span>'},50)}
+</script>

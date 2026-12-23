@@ -136,6 +136,8 @@ CITIZEN_RE = (r"\b(citizenship|immigration status|visa status|residency status|w
               r"are you a (\w+ )?citizen)\b")
 LOCATED_RE = (r"\b(you|you're|are you)\b(\s+\S+){0,4}?\s+(currently |physically )?(located|based|residing|reside|live|living)\b|"
               r"\bphysically (based|located|residing)|\breside in\b|\bresiding in\b|\bprimary residence\b")
+# "Please confirm that you have availability on these dates" asks about the person's time, not for a signature.
+FREE_Q = r"\bconfirm (that )?you (have|are|can|will be) (\w+ ){0,2}(availab\w*|free|able to work)\b"
 CONSENT_RE = (r"\b(i agree|agree|consent|acknowledg\w*|certif(y|ies)|attest|i confirm|confirm that|accept|i have read|"
               r"i understand|privacy (policy|notice|statement)|terms|data (processing|retention|protection)|gdpr|arbitration|"
               r"e-?signature|signature|sign(ed)? (here|below)|electronic(ally)? sign)\b")
@@ -280,7 +282,7 @@ def classify(label: str, kind: str = "text", options: list | None = None) -> tup
             return "marketing_optin", {}
         if has(CONSENT_RE, t) and has(CONDITION_RE, t):
             return "condition_ack", {}
-        if has(CONSENT_RE, t) and not has(YESNO_START, t):
+        if has(CONSENT_RE, t) and not has(YESNO_START, t) and not has(FREE_Q, t):
             return "consent", {}
     if has(r"\breloca\w*", t):
         two = located or has(r"\b(local|live|reside|commut\w*|on-?site|in[- ]office|days?|hybrid|address|and ?/ ?or|assistance|package|expenses?|cover)\b", t)
@@ -835,7 +837,7 @@ def answer(label: str, answers: dict, ctx: dict | None = None, kind: str = "text
             else:
                 opt = pick_option(options, value)
             if opt is None:
-                res.update(status="needs_you", why=f"no option matches {value if not isinstance(value, dict) else 'your answer'}")
+                res.update(status="needs_you", why=f"no option matches {'your answer' if isinstance(value, dict) else {True: 'Yes', False: 'No'}[value] if isinstance(value, bool) else value}")
                 return res
             value = opt
         elif isinstance(value, bool):
@@ -915,7 +917,7 @@ def answer(label: str, answers: dict, ctx: dict | None = None, kind: str = "text
             if draft:
                 res.update(status="draft", value=draft, why="drafted from your record; read it and run the claims check first")
                 return res
-        return ask("written answers stay in your words")
+        return ask("this choice is yours" if options else "written answers stay in your words")
     if key in ("unknown", "accommodation", "conflict", "convictions", "sponsorship_detail", "pay_history", "file_unknown"):
         if key == "sponsorship_detail":
             need = any(_needs_sponsor(answers, c) for c in ("US", "CA", "GB", "AU") if _needs_sponsor(answers, c) is not None)

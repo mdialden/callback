@@ -3,7 +3,7 @@
 // Read and tag only: nothing here clicks a button. Clicks are real mouse events sent by Python after the guard.
 // Ported and generalised from a working set of tab-filling scripts (dump, set-by-label, file, frame helpers).
 (() => {
-  if (globalThis.__cbt && globalThis.__cbt.v === 6) return 'ok';
+  if (globalThis.__cbt && globalThis.__cbt.v === 7) return 'ok';
   const clean = (t) => (t || '').replace(/\s+/g, ' ').trim();
   const docs = () => { const out = [document];
     document.querySelectorAll('iframe').forEach((f) => { try { const d = f.contentDocument; if (d && d.body) out.push(d); } catch (e) {} });
@@ -22,7 +22,11 @@
       if (p !== el && /hidden|clip/.test(s.overflow)) { const b = p.getBoundingClientRect(); if (b.width <= 1 || b.height <= 1) return false; } }
     return true; };
   // Radios, checkboxes and file inputs are often hidden behind a drawn control: their label or their box must be visible.
-  const seenChoice = (el) => { if (seen(el)) return true; const l = (el.id && el.ownerDocument.querySelector(`label[for="${CSS.escape(el.id)}"]`)) || el.closest('label');
+  // An upload box that is switched off, with a drawn button "Upload Resume" elsewhere in the form that opens it: the only such box, and named like one.
+  const opener = (el) => { if (el.type !== 'file' || !/resume|\bcv\b|cv$|cover|attach|upload/i.test(`${el.name} ${el.id}`) || /honey|trap/i.test(el.name + el.id)) return null; const f = el.form || el.ownerDocument.body;
+    if (Array.from(f.querySelectorAll('input[type=file]')).filter((x) => !seen(x)).length !== 1) return null;
+    return Array.from(f.querySelectorAll('a, button, [role=button]')).find((b) => seen(b) && /^(upload|attach|add|choose)\b.{0,20}\b(resume|cv|file|cover letter)\b\W*$/i.test(clean(b.innerText))) || null; };
+  const seenChoice = (el) => { if (seen(el) || opener(el)) return true; const l = (el.id && el.ownerDocument.querySelector(`label[for="${CSS.escape(el.id)}"]`)) || el.closest('label');
     if (l && (seen(l) || el.type !== 'file')) return seen(l);  // an upload box often has a label only a screen reader gets: then its box counts
     const p = el.closest(ENTRY) || el.parentElement; return !!p && seen(p) && !/honey|trap/i.test((el.name || '') + (el.id || '') + p.className); };
   const ENTRY = '.ashby-application-form-field-entry, fieldset, .field-wrapper, .application-question, [data-automation-id^=formField], .form-group, [class*=question]';
@@ -40,12 +44,25 @@
   const GENERIC = /^(upload|attach|browse|choose|select|add|drop|drag)( (a|your|an?other))?( files?)?( here)?$/i;
   const once = (t) => clean(t).replace(/\*\s*\(?required\)?(?=\s*(::|$))/i, '*');  // "First name* Required" says it twice
   const labelOf = (el) => once(labelText(el)).slice(0, 400);
+  // Forms without labels: the heading straight above the box. alone: only a heading that belongs to this question and no other ("Contact" above three boxes does not name them).
+  const headOf = (el, alone) => { const mine = (x) => x === el || (!!el.name && x.name === el.name && x.type === el.type);
+    const has = (n) => (n.matches(FIELD) ? [n] : Array.from(n.querySelectorAll(FIELD))).filter((x) => !mine(x));
+    for (let p = el, i = 0; p && i < 6 && !/^(FORM|BODY|HTML)$/.test(p.tagName); i++, p = p.parentElement) {
+      for (let s = p.previousElementSibling; s; s = s.previousElementSibling) {
+        const h = /^H[2-6]$/.test(s.tagName) ? s : s.querySelector(FIELD) ? null : Array.from(s.querySelectorAll('h2,h3,h4,h5,h6')).pop();
+        if (h && clean(h.innerText) && seen(h)) {
+          for (let x = p; alone && x && !(x !== p && (/^H[1-6]$/.test(x.tagName) || x.querySelector('h1,h2,h3,h4,h5,h6'))); x = x.nextElementSibling) if (has(x).some((f) => seen(f))) return '';
+          return clean(h.innerText).slice(0, 300); }
+        if (has(s).length && alone) return ''; }
+      if (p.parentElement && has(p.parentElement).length) return ''; }
+    return ''; };
   const labelText = (el) => {
     const doc = el.ownerDocument; let t = '';
     if (el.id) { const l = doc.querySelector(`label[for="${CSS.escape(el.id)}"]`); if (l) t = l.innerText; }
     if (!clean(t) && el.getAttribute('aria-labelledby')) t = el.getAttribute('aria-labelledby').split(/\s+/).map((i) => (doc.getElementById(i) || {}).innerText || '').join(' ');
     if (!clean(t) && el.getAttribute('aria-label')) t = el.getAttribute('aria-label');
     const grouped = el.type === 'radio' || el.type === 'checkbox';
+    if (el.type === 'file' && !clean(t) && !seen(el)) { const b = opener(el); if (b) t = b.innerText; }
     if (el.type === 'file' && GENERIC.test(clean(t))) { t = '';  // "Attach" is the button; the question is above it
       for (let p = el.parentElement, i = 0; !t && p && i < 6 && !other(p, el) && p.tagName !== 'FORM'; i++, p = p.parentElement) {
         const l = Array.from(p.querySelectorAll('label, [class*=label], [class*=Label]')).find((x) => (x.compareDocumentPosition(el) & 4) && !x.contains(el) && seen(x) && clean(x.innerText) && !GENERIC.test(clean(x.innerText))); if (l) t = l.innerText; } }
@@ -60,7 +77,7 @@
       for (let i = 0; i < 4 && p && !clean(t); i++, p = p.parentElement) {
         if (p.querySelectorAll('input:not([type=hidden]),select,textarea').length > 3) break;
         const l = p.querySelector('label,legend,[class*=label],[class*=Label]'); if (l && !l.contains(el)) t = l.innerText; } }
-    return clean(t) || el.placeholder || el.name || el.id;
+    return clean(t) || headOf(el, true) || el.placeholder || el.name || el.id || headOf(el, false);
   };
   const shown = (r) => { const w = r.startContainer.ownerDocument.createTreeWalker(r.commonAncestorContainer, 4); let t = '';  // only the words on screen
     for (let x = w.nextNode(); x; x = w.nextNode()) if (r.intersectsNode(x) && r.comparePoint(x, 0) === 0 && x.parentElement && !/^(SCRIPT|STYLE)$/.test(x.parentElement.tagName) && seen(x.parentElement)) t += ' ' + x.data;
@@ -82,8 +99,24 @@
     const t = clean(p.innerText); if (t.length > 3) return t.slice(0, 200); }
     for (let q = el; q; q = q.parentElement) { const s = q.previousElementSibling; if (s) { const t = clean(s.innerText); if (t) return t.slice(0, 200); } if (q.parentElement && q.parentElement.tagName === 'FORM') break; } return ''; };
   const optLabel = (x) => clean((x.id && x.ownerDocument.querySelector(`label[for="${CSS.escape(x.id)}"]`) || {}).innerText || (x.closest('label') || {}).innerText || (x.parentElement || {}).innerText || x.value).slice(0, 240);
-  const required = (el, label) => !!(el.required || el.getAttribute('aria-required') === 'true' || /\*\s*$|\*\s*::|\(required\)/i.test(label || '') ||
-    (unit(el).querySelector && unit(el).querySelector('[class*=required], .required, abbr[title=required]')));
+  // A mark counts inside the block that holds the box and its own label. Wider than that it can be the mark of an upload above it whose box has gone.
+  const marked = (el) => { let b = unit(el); const l = !/^(radio|checkbox|file)$/.test(el.type) && el.id && el.ownerDocument.querySelector(`label[for="${CSS.escape(el.id)}"]`);
+    if (l && b.contains(l)) { b = el; while (!b.contains(l)) b = b.parentElement; }
+    return Array.from(b.querySelectorAll('[class*=required], .required, abbr[title=required]')).some((m) => !m.matches(FIELD) && vis(m)); };  // not the box's own state (ng-valid-required), not a mark that is switched off
+  const required = (el, label) => !!(el.required || el.getAttribute('aria-required') === 'true' || /\*\s*$|\*\s*::|\(required\)/i.test(label || '') || marked(el));
+  // Yes and No drawn as two buttons, with a hidden checkbox beside them that keeps the answer for the site: the buttons are the choice.
+  const pressed = (b) => b.hasAttribute('aria-pressed') || b.hasAttribute('aria-checked');
+  const shadow = (x) => { if (!/^(radio|checkbox)$/.test(x.type) || x.tabIndex >= 0) return false; const g = x.closest('[role=group], [role=radiogroup]') || x.parentElement;
+    const bs = Array.from(g.querySelectorAll('button')).filter(vis); return bs.length > 1 && bs.length < 9 && (bs.every(pressed) || (bs.length === 2 && bs.every((b) => /^(yes|no)$/i.test(clean(b.innerText))))); };
+  // "Tick all that apply" where every box has a name of its own: one question, when the block has a title and holds nothing but boxes. Boxes that agree to something stay apart.
+  const AGREE = /\b(i |to )?agree\b|consent|privacy|terms|acknowledg|certify|newsletter|text messages|\bsms\b|marketing/i;
+  const tickAll = (el) => { const g = el.type === 'checkbox' && el.closest('fieldset, [role=group]'); if (!g) return null;
+    const all = Array.from(g.querySelectorAll(FIELD)); if (all.length < 2 || all.some((x) => x.type !== 'checkbox' || shadow(x)) || new Set(all.map((x) => x.name)).size < all.length) return null;
+    const by = clean((g.getAttribute('aria-labelledby') || '').split(/\s+/).map((i) => (i && el.ownerDocument.getElementById(i) || {}).innerText || '').join(' '));
+    const t = Array.from(g.querySelectorAll('legend, label, [class*=question-title]')).find((x) => clean(x.innerText)); const first = all[0];
+    const title = t && !t.contains(first) && t.htmlFor !== first.id && (t.compareDocumentPosition(first) & 4) ? t : null; const text = by || clean(title && title.innerText) || clean(g.getAttribute('aria-label'));
+    if (!text || AGREE.test(text) || all.some((x) => { const o = optLabel(x); return !o || o.length > 120 || AGREE.test(o); })) return null;
+    return {g, text, need: !!(title && (/required/i.test(title.className) || title.querySelector('[class*=required]'))) || /\*\s*$|\(required\)/i.test(text) || g.getAttribute('aria-required') === 'true'}; };
   const comboValue = (el) => { const c = el.closest('.select__control') || el.closest('[class*=-control], [class*=Control]') || el.closest('[class*=select-shell], [class*=select__container]');
     if (!c) return el.getAttribute('aria-expanded') === 'false' ? clean(el.value) : '';  // a plain combobox keeps the choice in its own box
     const sv = Array.from(c.querySelectorAll('[class*=single-value], [class*=multi-value__label], [class*=singleValue], [class*=multiValue] [class*=label]')).map((x) => clean(x.innerText)).filter(Boolean);
@@ -124,7 +157,11 @@
         if (type !== 'file' && el.getAttribute('aria-hidden') === 'true' && el.tabIndex < 0) continue;  // validation shadow of a dropdown
         const label = labelOf(el);
         if (type === 'radio' || type === 'checkbox') {
-          if (cookieBox(el)) continue;
+          if (cookieBox(el) || shadow(el)) continue;
+          const ta = tickAll(el);
+          if (ta) { const key = 'all:' + tag(ta.g); const ol = optLabel(el);
+            const g = groups.get(key) || {kind: type, label: once(ta.text + ' :: ' + ol).slice(0, 400), required: ta.need, options: [], option_sels: [], value: [], els: [], section: section(ta.g), id: ta.g.id || '', sel: tag(ta.g)};
+            g.options.push(ol); g.option_sels.push(tag(el)); g.els.push(el); if (el.checked) g.value.push(ol); groups.set(key, g); continue; }
           const entry = el.closest(ENTRY); const key = type + ':' + (el.name || (entry ? tag(entry) : el.id));
           const g = groups.get(key) || {kind: type, label, required: required(el, label), options: [], option_sels: [], value: [], els: [], section: section(el), id: el.name || el.id || '', sel: entry ? tag(entry) : tag(el)};
           const ol = optLabel(el); g.options.push(ol); g.option_sels.push(tag(el)); g.els.push(el); if (el.checked) g.value.push(ol); groups.set(key, g); continue; }
@@ -156,7 +193,7 @@
         out.push({kind: 'listbox', label, required: required(el, label), sel: tag(el), value: PICK.test(shown) ? '' : shown}); }
       // Yes/No pills (Ashby and others)
       for (const e of doc.querySelectorAll(ENTRY)) {
-        if (e.querySelector('input:not([type=hidden]), select, textarea') || e.querySelector('.file-upload, [class*=fileUpload]') || e.closest('.file-upload')) continue;
+        if (Array.from(e.querySelectorAll('input:not([type=hidden]), select, textarea')).some((x) => !shadow(x)) || e.querySelector('.file-upload, [class*=fileUpload]') || e.closest('.file-upload')) continue;
         const bs = Array.from(e.querySelectorAll('button')).filter((b) => vis(b) && clean(b.innerText).length && clean(b.innerText).length <= 40);
         if (bs.length < 2 || bs.length > 8) continue;
         const act = bs.find((b) => b.getAttribute('aria-pressed') === 'true' || b.getAttribute('aria-checked') === 'true' || /active|selected|checked/i.test(b.className));
@@ -235,7 +272,16 @@
   // The form's own error lines, near the fields they belong to.
   const errors = () => { const out = []; for (const d of docs()) d.querySelectorAll('[role=alert], [class*=error-message], [class*=errorMessage], [class*=field-error], [class*=helper-text--error], [data-automation-id=errorMessage]').forEach((e) => { const t = clean(e.innerText); if (seen(e) && t && t.length < 300 && !out.includes(t)) out.push(t); }); return out.slice(0, 10); };
   // A plain link to the application form (a button that says Apply is the person's).
-  const applyLink = () => { for (const d of docs()) for (const a of d.querySelectorAll('a[href]')) { if (seen(a) && /^apply( now| here| online| for this (job|role|position))?$/i.test(clean(a.innerText)) && !/^(#|javascript:)/i.test(a.getAttribute('href'))) return a.href; } return null; };
+  const applyLink = () => { for (const d of docs()) for (const a of d.querySelectorAll('a[href]')) { if (seen(a) && /^apply( now| here| online| today)?( (for|to) ((this|the) )?(job|role|position|opening|opportunity))?( now| here| online)?$/i.test(clean(a.innerText)) && !/^(#|javascript:)/i.test(a.getAttribute('href'))) return a.href; } return null; };
+  // The page came without its own styles and scripts: their host did not answer, and nothing typed here would be kept. The browser does not say so
+  // for another host, so each is asked for once more (from its cache when it did load). A promise.
+  const bare = async () => { const css = Array.from(document.querySelectorAll('link[rel=stylesheet][href]')).map((l) => l.href); const hosts = css.map((u) => new URL(u).host);
+    const js = Array.from(document.querySelectorAll('script[src], link[rel=modulepreload][href]')).map((x) => x.src || x.href).find((u) => hosts.includes(new URL(u).host));
+    const got = (u) => (performance.getEntriesByName(u)[0] || {}).decodedBodySize > 0;
+    if (!css.length || !js || css.some(got) || got(js)) return false;
+    const gone = (href, as) => new Promise((done) => { const l = Object.assign(document.createElement('link'), {rel: 'preload', as, href}); const end = (v) => { l.remove(); done(v); };
+      l.onload = () => end(false); l.onerror = () => end(true); setTimeout(() => end(false), 4000); document.head.append(l); });
+    return (await Promise.all([gone(js, 'script'), ...css.slice(0, 3).map((u) => gone(u, 'style'))])).every(Boolean); };
   // The button that only opens the form in the same page. Never one inside a form, never one that could send, and only while the page shows no application form.
   const openButton = (src) => { const re = new RegExp(src, 'i'); const ds = docs();
     if (ds.some((d) => d.querySelector('input[type=file], input[type=password]')) || fields().filter((f) => f.kind !== 'listbox').length > 2) return null;
@@ -249,6 +295,6 @@
     const review = /review (your|the) application|please review|review and submit|review your (answers|details)|before you submit/i.test(text.slice(0, 4000)) || /\/review\b|review-module|\/review-/i.test(location.href);
     return {url: location.href, title: document.title, step, review, buttons: buttons.slice(0, 60), widgets, text: text.slice(0, 3000), files: Array.from(new Set(text.match(/[^\s\/\\][^\/\\\n]*\.(pdf|docx?|rtf|txt|odt)\b/gi) || [])).slice(0, 20)}; };
   const frames = () => Array.from(document.querySelectorAll('iframe')).map((f) => { const r = f.getBoundingClientRect(); return {src: f.src || '', x: r.left, y: r.top, w: r.width, h: r.height}; });
-  globalThis.__cbt = {v: 6, fields, find, describe, choices, options, aim, press, upload, focusSelect, setNative, blur, errors, applyLink, openButton, value, pickSelect, page, frames, tag};
+  globalThis.__cbt = {v: 7, bare, fields, find, describe, choices, options, aim, press, upload, focusSelect, setNative, blur, errors, applyLink, openButton, value, pickSelect, page, frames, tag};
   return 'ok';
 })()

@@ -181,6 +181,11 @@
     "hosts": "pinpointhq\\.com",
     "notes": "The form is behind the Apply Now link. The country is preset to the employer's: Callback sets yours. The privacy box is yours."
   },
+  "recruitee": {
+    "hosts": "recruitee\\.com",
+    "form_url": ["^(https?://[^/]+(?:/l/[a-zA-Z-]+)?/o/[^/?#]+)/?(?:[?#].*)?$", "\\1/c/new"],
+    "notes": "The form is behind a tab on the posting; Callback opens the form's own address. A bot check may run when you press Send."
+  },
   "breezy": {
     "hosts": "breezy\\.hr",
     "parser_junk": true,

@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><title>Headings for questions (made up)</title>
+<form onsubmit="window.SUBMITTED=1;return false">
+<ul><li><a href="#" onclick="document.getElementById('att').click();return false">Upload Resume<span class="required">*</span></a></li><li><a href="#">Use my other resume</a></li></ul>
+<div><input type="file" id="att" name="cResume" class="ng-invalid-required" style="display:none" required></div>
+<h2>Personal details</h2>
+<h3>Full Name<span class="required">*</span></h3><input name="cName" class="ng-invalid-required" placeholder="Full Name" required><div><span class="error"></span></div>
+<h3>Address<span class="required">*</span></h3><input name="cAddress" placeholder="Address" required>
+<div><h3>Desired Salary</h3><span><select name="cur"><option>US Dollar</option><option>Euro</option></select></span><input name="cSalary" placeholder="Desired Salary"><select name=""><option>Hourly</option><option>Yearly</option></select></div>
+<div class="section-header"><h3>Experience Summary</h3></div><textarea name="cSummary" class="ng-valid-required"></textarea>
+<ul>
+<li class="question"><div><h3>Were you referred by someone here?<span class="required">*</span></h3><ul><li><input type="checkbox" name="s_q0" required><span>Yes</span></li><li><input type="checkbox" name="s_q0" required><span>No</span></li></ul></div></li>
+<li class="question"><div><h3><span>If yes, please provide the employee's name:</span><span class="required" style="display:none">*</span></h3><input name="s_q1" class="ng-valid-required" placeholder=""></div></li>
+</ul>
+<h3>Contact</h3><div><input name="email2"><input name="phone2"></div>
+<button type="submit">Submit application</button></form>

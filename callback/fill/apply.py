@@ -224,6 +224,20 @@ def look(tab, q: dict) -> tuple[str, str, str] | None:
     return forms.assess(pg, q)
 
 
+def bare(tab, sleep=time.sleep) -> bool:
+    """The page loaded but its own styles and scripts did not (their host did not answer). Loaded once more; True when that did not help."""
+    for again in (True, False):
+        fr = tabs.frames(tab)[0]
+        fr.lib("frames")  # brings the helpers in
+        if not fr.eval("globalThis.__cbt.bare()"):
+            return False
+        if again:
+            sleep(2)
+            tab.goto(tab.url())
+            tab.eval(forms.GUARD_JS)
+    return True
+
+
 def posting_only(tab) -> bool:
     """A page with a box or two (a newsletter, a job alert) is not an application form yet."""
     rows = [r for r in tabs.dump(tab) if r.get("kind") != "listbox"]
@@ -285,6 +299,9 @@ def fill_role(tab, item: dict, prof, me_dir: Path, role: dict, asker=None, mode=
     else:
         done = False
         for _ in range(10):
+            if bare(tab, sleep):
+                stop(NEEDS, "the page came without its own styles and scripts, so nothing was filled: open the tab, reload it, and run this again when it looks right", kind="bare_page")
+                break
             b = look(tab, q)
             if not hop and (b[2] in ("no_form", "consent_gate") if b else posting_only(tab)):
                 hop = True
@@ -349,7 +366,8 @@ def fill_role(tab, item: dict, prof, me_dir: Path, role: dict, asker=None, mode=
         page_names = tabs.page_state(tab).get("all") or ""
         res["fields"] += [{**x, "state": "kept"} for x in kept if x["shown"] in page_names]
     pg = engine.read(tab)
-    res["notes"] += [n for n in forms.submit_notes(pg, q) if n not in res["notes"]]
+    sent = any(x["kind"] == "file" and x["state"] in ("ok", "kept") for x in res["fields"])
+    res["notes"] += [n for n in forms.submit_notes(pg, q if sent else {**q, "parser_junk": False}) if n not in res["notes"]]
     res["ats"] = q.get("ats") or ""
     tab.eval("window.__callbackHandedOver = true")
     tab.b.ours.discard(tab.session)

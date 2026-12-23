@@ -36,6 +36,9 @@ OPTIONAL_OPEN = re.compile(r"anything else|additional (information|comments|deta
 PRIVATE_FIELD = re.compile(r"\b(ssn|sin number|social (security|insurance) (number|no)|national id\w*|passport (number|no)|licen[cs]e number|password|one-?time|verification code|security code|card number|cvv|iban|routing|sort code)\b", re.I)
 
 
+ONE_ADDRESS = re.compile(r"^((your|home|mailing|current|postal) )?address\W*$", re.I)
+
+
 def question(row: dict) -> str:
     return re.sub(r"\s+", " ", str(row.get("label") or "").split(" :: ")[0]).strip()
 
@@ -544,6 +547,7 @@ class Filler:
 
     def page(self, tab=None) -> dict:
         """Fill the page that is open now. Returns what is still missing on it."""
+        self.here: set = set()  # the uploads of this page: their boxes can go away while the file is still on its way
         got = self._rounds()
         for _ in range(2):
             if all(k in self.fields for k in got["rows"]):
@@ -577,6 +581,10 @@ class Filler:
                 if prev and prev.get("ai") and holds(r, prev):
                     continue
                 d = prev if prev and prev.get("ai") else self._decide(r, ctx)
+                if d.get("key") == "street" and d["do"] == "fill" and ONE_ADDRESS.search(question(r)) and not any(bank.classify(question(x), "text")[0] in ("city", "postal") for x in rows):
+                    whole = bank.answer("Full address", self.answers, ctx, "text", None)  # the only address box of the form: a street alone is half an answer
+                    if whole["status"] == "answered":
+                        d = {**d, "value": whole["value"], "why": whole["why"]}
                 if undoes(r, d, rows):
                     d = {"do": "skip", "why": "optional, left empty: declining here would also change your Hispanic/Latino answer"}
                 if d["do"] == "live" and prev and prev.get("ai_tried"):
@@ -597,14 +605,20 @@ class Filler:
             if not changed:
                 break
             self.sleep(0.35)
-        text = None
-        for k in met:
+        self.here |= {k for k in met if self.fields[k]["do"] == "file"}
+        for k in met | self.here:
             f = self.fields[k]
             f["gone"] = k not in now
-            if f["gone"] and f["do"] == "file":  # the upload box went away; the line with the file's name stays
-                text = tabs.page_state(self.tab).get("all") or "" if text is None else text
-                if Path(str(f["value"])).name in text:
-                    f.update(gone=False, ok=True, shown=Path(str(f["value"])).name)
+            if f["gone"] and f["do"] == "file":  # the upload box went away; the line with the file's name stays, or comes when the upload is done
+                name = Path(str(f["value"])).name
+                for _ in range(16):
+                    if name in (tabs.page_state(self.tab).get("all") or ""):
+                        break
+                    self.sleep(0.5)
+                else:
+                    self._note(f"{f['label'][:60]}: the page does not show the file's name; check that it is attached")
+                    name = ""
+                f.update(gone=False, ok=True, shown=name)
         return self._check(now)
 
     def _check(self, now: list[tuple]) -> dict:
@@ -622,7 +636,9 @@ class Filler:
                 if f["do"] in ("fill", "file"):
                     f["ok"] = bool(r) and holds(r, f)
                     if f["do"] == "file" and r is None:  # the site swapped the upload box for a line with the file's name
-                        f["ok"] = Path(str(f["value"])).name in (tabs.page_state(self.tab).get("all") or "")
+                        name = Path(str(f["value"])).name
+                        f["ok"] = name in (tabs.page_state(self.tab).get("all") or "")
+                        f["shown"] = name if f["ok"] else ""
                     if not f["ok"] and r is not None:
                         wrong.append((r, f))
             if last or not wrong:

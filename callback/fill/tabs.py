@@ -82,6 +82,8 @@ def find_page(b: Browser, ref: str) -> Tab:
 
 # --------------------------------------------------------------------------- frames
 
+CHECK_FRAME = re.compile(r"^https?://[^/]*(captcha|turnstile|challenges\.cloudflare)|/(re|h)?captcha/", re.I)  # a bot check's own frame: no form in it, and some never answer
+
 @dataclass
 class Frame:
     tab: Tab
@@ -101,7 +103,14 @@ class Frame:
         params = {"expression": expr, "returnByValue": True, "awaitPromise": True}
         if self.context is not None:
             params["contextId"] = self.context
-        r = self.tab.b.call("Runtime.evaluate", params, self.session, timeout)
+        silent = self.tab.__dict__.setdefault("silent", set())  # frames that did not answer once are not waited for again
+        try:
+            r = self.tab.b.call("Runtime.evaluate", params, self.session, min(timeout, 2) if (self.session, self.context) in silent else timeout)
+        except CDPError as e:
+            if self.owners and "timed out" in str(e):
+                silent.add((self.session, self.context))
+            raise
+        silent.discard((self.session, self.context))
         if r.get("exceptionDetails"):
             raise CDPError("page script failed: " + str(r["exceptionDetails"].get("text") or r["exceptionDetails"])[:300])
         return (r.get("result") or {}).get("value")
@@ -146,6 +155,8 @@ def frames(tab: Tab) -> list[Frame]:
         for ch in node.get("childFrames") or []:
             f = ch["frame"]
             chain = (*owners, f["id"])
+            if CHECK_FRAME.search(f.get("url") or ""):
+                continue
             if (f.get("securityOrigin") or "") != top and not f.get("url", "").startswith("about:"):
                 try:
                     ctx = tab.call("Page.createIsolatedWorld", {"frameId": f["id"], "worldName": "callback"})["executionContextId"]
@@ -166,7 +177,7 @@ def frames(tab: Tab) -> list[Frame]:
         if ev.get("method") != "Target.attachedToTarget" or ev.get("sessionId") != tab.session:
             continue
         info = ev["params"]["targetInfo"]
-        if info.get("type") != "iframe" or info.get("url") in seen:
+        if info.get("type") != "iframe" or info.get("url") in seen or CHECK_FRAME.search(info.get("url") or ""):
             continue
         out.append(Frame(tab, ev["params"]["sessionId"], None, info.get("url", ""), (info["targetId"],)))
         seen.add(info.get("url"))

@@ -235,3 +235,128 @@ def test_small_ones(prof):
         assert ans(prof, q, "radio", [f"Yes - I consent to receiving {q} messages", f"No - I do not consent to receiving {q} messages"])["value"].startswith("No")
     assert ans(prof, "Race", "select", ["Asian", "White", "No Response"])["value"] == "No Response"
     assert guard.consent_question("(Required) Allow us to process your personal information.")
+
+
+# ---- the second set: found on forms nobody had looked at before the first fill
+
+@pytest.fixture
+def shapes2(browser):
+    t = tabs.open_tab(browser, (FIX / "shapes2.html").resolve().as_uri())
+    yield t
+    t.close()
+
+
+@needs_chrome
+def test_yes_no_buttons_with_a_hidden_checkbox_are_one_choice(shapes2):
+    r = row(shapes2, "sponsorship")
+    assert r["kind"] == "pills" and r["options"] == ["Yes", "No"] and r["required"] and not r["value"]
+    assert len([x for x in page.read(shapes2) if "sponsorship" in page.question(x)]) == 1
+    assert page.put(shapes2, r, "No") == "ok" and row(shapes2, "sponsorship")["value"] == "No"
+
+
+@needs_chrome
+def test_tick_all_that_apply_is_one_required_question(shapes2):
+    r = row(shapes2, "other shifts")
+    assert r["kind"] == "checkbox" and r["options"] == ["Day 6-4", "Night 4-2", "Weekend"] and r["required"]
+    assert page.put(shapes2, r, ["Day 6-4", "Weekend"]) == "ok" and row(shapes2, "other shifts")["value"] == "Day 6-4 | Weekend"
+    apart = [x for x in page.read(shapes2) if x["kind"] == "checkbox" and len(x["options"]) == 1]
+    assert [x["options"][0] for x in apart] == ["I agree to the terms", "Send me the newsletter"]
+
+
+@needs_chrome
+def test_an_optional_box_does_not_take_the_mark_of_the_upload_above_it(shapes2, prof, me, tmp_path):
+    pdf = tmp_path / "resume.pdf"
+    pdf.write_bytes(b"%PDF-1.4\n" + b"0" * 500)
+    assert row(shapes2, "resume")["required"] and not row(shapes2, "summary")["required"]
+    f = page.Filler(shapes2, {"id": "1", "company": "Example Co", "title": "Role", "country": "US", "files": {"resume": str(pdf)}}, prof, me, mode="agent")
+    f.page()
+    assert not row(shapes2, "summary")["required"]
+    up = next(x for x in f.fields.values() if x["kind"] == "file")
+    assert page.state(up) == "ok" and up["shown"] == "resume.pdf", "the file's name is what the next run looks for on the page"
+
+
+@needs_chrome
+def test_an_upload_that_shows_its_name_late_stays_in_the_report(shapes2, prof, me, tmp_path):
+    pdf = tmp_path / "resume.pdf"
+    pdf.write_bytes(b"%PDF-1.4\n" + b"0" * 500)
+    shapes2.eval("window.took = (i) => { const n = i.files[0].name, u = document.getElementById('up'); u.innerHTML = 'Uploading'; setTimeout(() => { u.innerHTML = '<a>' + n + '</a>'; }, 4000); }; 1")
+    f = page.Filler(shapes2, {"id": "1", "company": "Example Co", "title": "Role", "country": "US", "files": {"resume": str(pdf)}}, prof, me, mode="agent")
+    f.page()
+    up = next(x for x in f.fields.values() if x["kind"] == "file")
+    assert not up["gone"] and page.state(up) == "ok" and up["shown"] == "resume.pdf" and not f.notes
+
+
+@needs_chrome
+def test_headings_name_the_questions_of_a_form_without_labels(browser, prof, me, tmp_path):
+    pdf = tmp_path / "resume.pdf"
+    pdf.write_bytes(b"%PDF-1.4\n" + b"0" * 500)
+    t = tabs.open_tab(browser, (FIX / "shapes3.html").resolve().as_uri())
+    try:
+        rows = {page.question(r): r for r in page.read(t)}
+        assert {"Upload Resume*", "Full Name*", "Address*", "Experience Summary", "Were you referred by someone here?*", "If yes, please provide the employee's name:", "email2", "phone2"} <= set(rows), list(rows)
+        assert {q for q, r in rows.items() if r["required"]} == {"Upload Resume*", "Full Name*", "Address*", "Were you referred by someone here?*"}
+        assert rows["Were you referred by someone here?*"]["options"] == ["Yes", "No"] and "" not in rows
+        f = page.Filler(t, {"id": "1", "company": "Example Co", "title": "Role", "country": "US", "files": {"resume": str(pdf)}}, prof, me, mode="agent")
+        f.page()
+        got = {page.question(r): r["value"] for r in page.read(t)}
+        assert got["Upload Resume*"] == "resume.pdf" and got["Were you referred by someone here?*"] == "No"
+        assert got["Address*"].count(",") >= 2, "one address box: street, town and region, not the street alone"
+        assert not t.eval("window.SUBMITTED")
+    finally:
+        t.close()
+
+
+@needs_chrome
+def test_the_wording_of_the_way_to_the_form(browser):
+    t = tabs.open_tab(browser, "about:blank")
+    try:
+        for text, ok in (("Apply To Position", True), ("Apply for this job", True), ("Apply for the role online", True), ("Apply Now", True), ("Apply Using LinkedIn", False), ("Apply with Indeed", False), ("Apply filters", False), ("How to apply", False)):
+            t.eval(f"document.body.innerHTML = '<a href=\"https://jobs.example/form\">{text}</a>'")
+            assert bool(tabs.frames(t)[0].lib("applyLink")) is ok, text
+    finally:
+        t.close()
+
+
+@needs_chrome
+def test_a_page_without_its_own_styles_is_said_so_and_not_filled(browser, prof, me, tmp_path):
+    p = tmp_path / "bare.html"
+    p.write_text("<!doctype html><link rel=stylesheet href='gone.css'><script src='gone.js'></script><form><label for=n>Full name</label><input id=n></form><button>Submit application</button>")
+    t = tabs.open_tab(browser, p.as_uri())
+    try:
+        r = apply.fill_role(t, {"id": "1", "company": "Example Co", "title": "Role", "country": "US"}, prof, me, {}, mode="agent", sleep=lambda s: None)
+        assert r["kind"] == "bare_page" and "without its own styles" in r["reasons"][0] and not t.eval("document.getElementById('n').value")
+        (tmp_path / "gone.js").write_text("1")
+        assert not apply.bare(t, sleep=lambda s: None), "a missing style file alone does not stop a form"
+        (tmp_path / "gone.js").unlink()
+        (tmp_path / "gone.css").write_text("body{color:black}")
+        assert not apply.bare(t, sleep=lambda s: None)
+    finally:
+        t.close()
+
+
+def test_a_frame_that_does_not_answer_is_waited_for_once():
+    from callback.fill.cdp import CDPError
+    waits = []
+
+    class B:
+        def call(self, method, params, session, timeout):
+            waits.append(timeout)
+            raise CDPError(f"{method}: timed out")
+
+    class T:
+        b = B()
+    fr = tabs.Frame(T(), "s", None, "https://other.example/", ("f",))
+    for _ in range(3):
+        with pytest.raises(CDPError):
+            fr.eval("1")
+    assert waits == [30, 2, 2]
+    assert tabs.CHECK_FRAME.search("https://captcha-assets.example/captcha/v1/x") and tabs.CHECK_FRAME.search("https://challenges.cloudflare.com/turnstile/v0/x")
+    assert not tabs.CHECK_FRAME.search("https://jobs.example/apply/form")
+
+
+def test_words_said_to_the_person(prof):
+    q = "Our busy period is the last week of November, where availability is required. Please confirm that you have availability during these dates."
+    assert A.answer(q, prof.answers, {}, "radio", ["Yes", "No"])["status"] == "needs_you"
+    assert A.answer("Please confirm that you have read the terms", prof.answers, {}, "checkbox")["status"] == "never_tick"
+    assert A.answer("What location is your top preference?", prof.answers, {}, "select", ["Denver", "Chicago"])["why"] == "this choice is yours"
+    assert quirks.form_url("https://x.recruitee.com/l/en/o/some-job?a=1", quirks.load()["recruitee"]) == "https://x.recruitee.com/l/en/o/some-job/c/new"
