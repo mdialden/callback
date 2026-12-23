@@ -618,7 +618,7 @@ class Filler:
                 else:
                     self._note(f"{f['label'][:60]}: the page does not show the file's name; check that it is attached")
                     name = ""
-                f.update(gone=False, ok=True, shown=name)
+                f.update(gone=False, ok=bool(name), shown=name)  # no name on the page: never counted as attached
         return self._check(now)
 
     def _check(self, now: list[tuple]) -> dict:
@@ -690,7 +690,7 @@ def summary(fields: list[dict]) -> dict:
         elif s == "failed" and (f.get("required") or f.get("do") == "file" or f.get("shown")):
             refused = str(f.get("result") or "").startswith("refused")
             if f.get("do") == "file":
-                failed.append(f"{f['label'][:80]}: the site did not keep the upload; attach {Path(str(f.get('value'))).name} yourself")
+                failed.append(f"{f['label'][:80]}: the page does not show the file; check it, and attach {Path(str(f.get('value'))).name} yourself if it is missing")
                 continue
             if str(f.get("result") or "").startswith("covered") and not f.get("shown"):
                 failed.append(f"{f['label'][:80]}: a window lies over the form (often the cookie choice): close it, then run this again; the answer is '{str(f.get('value'))[:80]}'")

@@ -282,7 +282,7 @@ def classify(label: str, kind: str = "text", options: list | None = None) -> tup
             return "marketing_optin", {}
         if has(CONSENT_RE, t) and has(CONDITION_RE, t):
             return "condition_ack", {}
-        if has(CONSENT_RE, t) and not has(YESNO_START, t) and not has(FREE_Q, t):
+        if has(CONSENT_RE, t) and not has(YESNO_START, t) and (not has(FREE_Q, t) or has(CONSENT_RE, re.sub(FREE_Q, " ", t, flags=re.I))):  # "... and agree to the terms" stays a consent
             return "consent", {}
     if has(r"\breloca\w*", t):
         two = located or has(r"\b(local|live|reside|commut\w*|on-?site|in[- ]office|days?|hybrid|address|and ?/ ?or|assistance|package|expenses?|cover)\b", t)

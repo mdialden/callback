@@ -176,7 +176,7 @@ def test_a_dropped_upload_is_tried_again_and_never_swapped(prof, me, tmp_path):
     f.fields[page.key_of(r)] = {**d, "asked": d["value"], "tries": 1}
     assert f._decide(r, {})["value"] == files["resume"]
     s = page.summary([{**d, "label": "Resume", "ok": False, "required": True, "shown": ""}])
-    assert s["failed"] == ["Resume: the site did not keep the upload; attach resume.pdf yourself"]
+    assert s["failed"] == ["Resume: the page does not show the file; check it, and attach resume.pdf yourself if it is missing"]
 
 
 def test_a_choice_shown_in_short_counts_only_when_it_was_pressed():
@@ -360,3 +360,14 @@ def test_words_said_to_the_person(prof):
     assert A.answer("Please confirm that you have read the terms", prof.answers, {}, "checkbox")["status"] == "never_tick"
     assert A.answer("What location is your top preference?", prof.answers, {}, "select", ["Denver", "Chicago"])["why"] == "this choice is yours"
     assert quirks.form_url("https://x.recruitee.com/l/en/o/some-job?a=1", quirks.load()["recruitee"]) == "https://x.recruitee.com/l/en/o/some-job/c/new"
+
+
+def test_availability_and_terms_in_one_question_is_a_consent():
+    from callback.answers import classify
+    for q in ("Please confirm that you are available to work weekends and agree to the terms and conditions",
+              "I certify that the above is true. Please confirm you are available on weekends",
+              "Please confirm you are able to work and consent to a background check",
+              "By ticking this box you confirm you are free to work and acknowledge the privacy policy"):
+        for kind, options in (("checkbox", [q]), ("radio", ["Yes", "No"])):
+            assert classify(q, kind, options)[0] == "consent", (q, kind)
+    assert classify("Please confirm that you have availability on these dates", "radio", ["Yes", "No"])[0] != "consent"
