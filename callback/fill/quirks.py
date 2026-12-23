@@ -50,6 +50,12 @@ def for_url(url: str | None, hint: str | None = None) -> dict:
     return q
 
 
+def form_url(url: str | None, q: dict) -> str | None:
+    """The form's own address, for systems whose posting opens it over the page; None when the address is not a posting of that shape."""
+    rx, to = q.get("form_url") or (None, "")
+    return re.sub(rx, to, url) if rx and url and re.search(rx, url) else None
+
+
 def note(ats: str | None) -> str:
     return (load().get((ats or "").lower()) or {}).get("notes", "")
 

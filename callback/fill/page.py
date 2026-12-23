@@ -175,8 +175,10 @@ def decide(row: dict, answers: dict, ctx: dict, rec=None, files: dict | None = N
         v, why = hist
         if has and (keep or not v):
             return {"do": "keep", "why": "already filled"}
+        if v and kind == "checkbox" and len(opts or []) <= 1:  # "I currently work here"
+            return {"do": "fill" if v == "yes" else "untick" if has else "skip", "value": True if v == "yes" else None, "why": why}
         return {"do": "fill", "value": v, "why": why} if v else {"do": "ask" if need else "skip", "why": why}
-    bkind = "radio" if kind == "pills" else "select" if kind in ("listbox", "combobox") else kind
+    bkind = "date" if row.get("mask") else "radio" if kind == "pills" else "select" if kind in ("listbox", "combobox") else kind
     r = bank.answer(q, answers, ctx, bkind, opts)
     st, why, v = r["status"], r.get("why") or "", r.get("value")
     if st == "needs_you" and r.get("key") in ("current_company", "current_title") and rec:
@@ -251,6 +253,23 @@ def same(row: dict, want) -> bool:
         strip = lambda u: re.sub(r"^https?://(www\.)?|/$", "", u.lower())  # noqa: E731
         return strip(g) == strip(w)
     return False
+
+
+def holds(row: dict, f: dict) -> bool:
+    """same(), and also a dropdown that shows its choice in short once closed: "United States +1" was pressed, "+1" is on show."""
+    if same(row, f.get("value")):
+        return True
+    got, want = str(row.get("value") or "").strip().lower(), str(f.get("value") or "").strip().lower()
+    return bool(got) and row.get("kind") in ("combobox", "listbox") and f.get("result") == "ok" and bool(f.get("picked")) and re.search(rf"(?:^|\s){re.escape(got)}$", want) is not None
+
+
+RACE_Q, HISPANIC_Q = re.compile(r"\brac(e|ial)\b", re.I), re.compile(r"\bhispanic\b|\blatin[oax]\b", re.I)
+
+
+def undoes(row: dict, d: dict, rows: list[dict]) -> bool:
+    """US forms ask race only after "Hispanic/Latino? No", and declining it there takes that No back."""
+    return bool(d["do"] == "fill" and d.get("key") == "eeo" and not row.get("required") and RACE_Q.search(question(row)) and re.search(bank.DECLINE_OPT, str(d.get("value")), re.I)
+                and any(HISPANIC_Q.search(question(r)) and not RACE_Q.search(question(r)) for r in rows))
 
 
 # ------------------------------------------------------------------ acting on one field
@@ -334,7 +353,9 @@ def pick(tab, row: dict, value, sleep=time.sleep) -> str:
         return "no option matches: " + " | ".join(o["text"] for o in got[:8])
     o = next(o for o in fr.lib("options", sel) if o["text"] == hit)  # read again: the list may have moved
     guard.check_answer(question(row), "combo", hit)
-    tab.mouse(*fr.at(o["x"], o["y"]))
+    if not tabs.press_option(tab, fr, o, sleep):
+        tab.press("Escape")
+        return "the choice could not be pressed: " + hit
     sleep(0.25)
     row["picked"] = hit
     return "ok"
@@ -353,6 +374,13 @@ def put(tab, row: dict, value, sleep=time.sleep) -> str:
                 return "missing"
             tab.b.call("DOM.setFileInputFiles", {"objectId": oid, "files": [str(Path(value).expanduser().resolve())]}, fr.session)
             sleep(1.2)
+            for wait in (1.5, 1.5, 0):
+                u = fr.lib("upload", row["sel"], wait == 0) or {}
+                if not u.get("held") or u.get("shown") or not u.get("drawn"):
+                    break
+                sleep(wait or 1.2)
+            else:  # a drawn upload box that still shows no name
+                row["unseen"] = not (fr.lib("upload", row["sel"]) or {"shown": True}).get("shown", True)
             return "ok"
         if kind in ("combobox", "listbox"):
             guard.check_answer(q, "combo", str(value))
@@ -395,7 +423,7 @@ class Filler:
     """Fills the pages of one application and remembers every field across them."""
 
     def __init__(self, tab, item: dict, prof, me_dir: Path, asker=None, mode: str | None = None, given: dict | None = None, told: dict | None = None,
-                 before: dict | None = None, keep: bool = False, sleep=time.sleep):
+                 before: dict | None = None, failed: dict | None = None, keep: bool = False, sleep=time.sleep):
         self.tab, self.item, self.prof, self.sleep, self.keep = tab, item, prof, sleep, keep
         self.answers, self.rec, self.facts = prof.answers, prof.record, prof.facts
         self.mode = mode or ("ai" if asker else ai.choose(prof.answers))
@@ -406,6 +434,7 @@ class Filler:
         self.given = given or {}          # answers the AI in the session took from the record: {question: {"value", "from"}}
         self.told = told or {}            # the person's own answers for this role: {question: value}
         self.before = before or {}        # question -> value that an earlier run put there
+        self.failed = failed or {}        # question -> what the page showed instead of the answer when an earlier run gave up on it
         self.files = {k: v for k, v in (item.get("files") or {}).items() if v and Path(v).is_file()}
         self.record = live.record_text(me_dir, item)
         self.cache = live.Cache(Path(me_dir) / "live-answers.jsonl", self.record, item)
@@ -426,12 +455,15 @@ class Filler:
         prev = self.fields.get(key_of(row))
         if prev and prev["do"] in ("fill", "file") and prev.get("tries", 0) >= 2:
             return prev
+        if prev and prev["do"] == "file" and not row.get("value"):
+            return prev  # the site dropped the file: the same one again, never the next one of the pack
         for told_q, v in self.told.items():
             if bank.same_question(told_q, q):
                 return self._told(row, v)
         g = next((x for k, x in self.given.items() if bank.same_question(k, q)), None)
         ours = bool(prev) or any(bank.same_question(k, q) for k in self.before)
-        d = decide(row, self.answers, ctx, self.rec, self.files, self.taken, ours, self.keep)
+        wrong = bool(row.get("value")) and self.failed.get(q) == row.get("value")  # our own miss, not the person's answer: set it right or say it again
+        d = decide(row, self.answers, ctx, self.rec, self.files, self.taken, ours or wrong, self.keep and not wrong)
         if d["do"] == "live" and g is not None:
             v, bad = live.check({"q": q, "kind": _live_kind(row), "options": row.get("options"), "max": row.get("max")}, g.get("value"), g.get("from"), self.record,
                                 self.rec, self.facts, self.item.get("company") or "", self._name(), str(self.answers)[:20000])
@@ -457,7 +489,7 @@ class Filler:
     def _act(self, row: dict, d: dict) -> dict:
         k = key_of(row)
         prev = self.fields.get(k)
-        if prev and prev.get("do") == d["do"] and "asked" in prev and prev["asked"] == d.get("value") and (same(row, prev.get("value")) or prev["tries"] >= 2):
+        if prev and prev.get("do") == d["do"] and "asked" in prev and prev["asked"] == d.get("value") and (holds(row, prev) or prev["tries"] >= 2):
             return prev  # holds what was picked for this answer, or has had its two tries
         f = {**d, "asked": d.get("value"), "label": question(row), "kind": row.get("kind"), "required": bool(row.get("required")), "options": row.get("options"),
              "section": row.get("section") or "", "tries": (self.fields.get(k) or {}).get("tries", 0)}
@@ -472,7 +504,9 @@ class Filler:
             f["tries"] += 1
             f["changed"] = True
             if row.get("picked"):
-                f["value"] = row["picked"]
+                f["value"], f["picked"] = row["picked"], True
+            if row.pop("unseen", None):
+                self._note(f"{f['label'][:60]}: the page does not show the file's name; check that it is attached")
             if row.get("value") and f["result"] == "ok":
                 self._note(f"{f['label'][:60]}: the site had '{str(row['value'])[:40]}', now your answer")
         elif d["do"] == "untick" and row.get("value"):
@@ -540,9 +574,11 @@ class Filler:
                         r["options"] = open_list(self.tab, r, self.sleep) or None
                 if prev and prev["do"] in ("ask", "skip", "click", "keep", "untick") and prev.get("ai_tried"):
                     continue
-                if prev and prev.get("ai") and same(r, prev.get("value")):
+                if prev and prev.get("ai") and holds(r, prev):
                     continue
                 d = prev if prev and prev.get("ai") else self._decide(r, ctx)
+                if undoes(r, d, rows):
+                    d = {"do": "skip", "why": "optional, left empty: declining here would also change your Hispanic/Latino answer"}
                 if d["do"] == "live" and prev and prev.get("ai_tried"):
                     continue
                 f = self._act(r, d)
@@ -561,8 +597,14 @@ class Filler:
             if not changed:
                 break
             self.sleep(0.35)
+        text = None
         for k in met:
-            self.fields[k]["gone"] = k not in now
+            f = self.fields[k]
+            f["gone"] = k not in now
+            if f["gone"] and f["do"] == "file":  # the upload box went away; the line with the file's name stays
+                text = tabs.page_state(self.tab).get("all") or "" if text is None else text
+                if Path(str(f["value"])).name in text:
+                    f.update(gone=False, ok=True, shown=Path(str(f["value"])).name)
         return self._check(now)
 
     def _check(self, now: list[tuple]) -> dict:
@@ -578,9 +620,9 @@ class Filler:
                     continue
                 f["shown"] = str((r or {}).get("value") or "")
                 if f["do"] in ("fill", "file"):
-                    f["ok"] = bool(r) and same(r, f["value"])
+                    f["ok"] = bool(r) and holds(r, f)
                     if f["do"] == "file" and r is None:  # the site swapped the upload box for a line with the file's name
-                        f["ok"] = Path(str(f["value"])).name in (tabs.page_state(self.tab).get("text") or "")
+                        f["ok"] = Path(str(f["value"])).name in (tabs.page_state(self.tab).get("all") or "")
                     if not f["ok"] and r is not None:
                         wrong.append((r, f))
             if last or not wrong:
@@ -589,7 +631,7 @@ class Filler:
                 if not str(f.get("result")).startswith("refused"):
                     r["options"] = r.get("options") or f.get("options") or None
                     f["result"] = put(self.tab, r, f["value"], self.sleep)
-                    f["value"] = r.get("picked") or f["value"]
+                    f["value"], f["picked"] = r.get("picked") or f["value"], bool(r.get("picked"))
             self.sleep(0.4)
         missing = [self.fields[k] for k in now if k in self.fields and self.fields[k]["required"] and state(self.fields[k]) in ("ask", "failed", "click", "live")
                    and not (rows.get(k) or {}).get("value")]
@@ -606,7 +648,7 @@ class Filler:
 
 
 def _live_kind(row: dict) -> str:
-    return "radio" if row.get("kind") == "pills" else str(row.get("kind") or "text")
+    return "date" if row.get("mask") else "radio" if row.get("kind") == "pills" else str(row.get("kind") or "text")
 
 
 def state(f: dict) -> str:
@@ -629,9 +671,16 @@ def summary(fields: list[dict]) -> dict:
             asks.append({**base, "who": who, "key": f.get("key") or "", **({"file": True} if f.get("file") else {})})
         elif s == "click":
             clicks.append(f"{'sign' if guard.SIGN_TEXT_RE.search(f['label']) else 'tick or answer'}: {f['label'][:140]}" + (f" ({f['hint']})" if f.get("hint") else ""))
-        elif s == "failed" and (f.get("required") or f.get("do") == "file"):
+        elif s == "failed" and (f.get("required") or f.get("do") == "file" or f.get("shown")):
             refused = str(f.get("result") or "").startswith("refused")
-            failed.append(f"{f['label'][:80]}: {'yours to choose' if refused else 'the page did not keep it'}; the answer is '{str(f.get('value'))[:80]}'")
+            if f.get("do") == "file":
+                failed.append(f"{f['label'][:80]}: the site did not keep the upload; attach {Path(str(f.get('value'))).name} yourself")
+                continue
+            if str(f.get("result") or "").startswith("covered") and not f.get("shown"):
+                failed.append(f"{f['label'][:80]}: a window lies over the form (often the cookie choice): close it, then run this again; the answer is '{str(f.get('value'))[:80]}'")
+                continue
+            shows = f"the page shows '{str(f['shown'])[:60]}' instead: change it" if f.get("shown") else "the page did not keep it"
+            failed.append(f"{f['label'][:80]}: {'yours to choose' if refused else shows}; the answer is '{str(f.get('value'))[:80]}'")
         if s == "kept" and "the site filled this in" in (f.get("why") or "") and f.get("shown"):
             check.append(f"{f['label'][:70]}: the site put '{str(f['shown'])[:60]}' there and your record does not say; check it")
         if f.get("ai") and s == "ok" and len(str(f.get("value"))) > 60:

@@ -1,0 +1,50 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Apply - Example Co</title><style>
+.spacer{height:900px} .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)} .off{display:none}
+.menu{border:1px solid #999;position:absolute;background:#fff;z-index:9;max-height:140px;overflow:auto;width:300px} .menu div{padding:6px} .wrap{position:relative;margin:8px 0}
+.select__control{border:1px solid #333;padding:4px;width:300px}
+</style></head><body>
+<header><button aria-haspopup="listbox">English</button></header>
+<h1>Apply for Operations Coordinator</h1>
+<form id="f" onsubmit="window.SUBMITTED=1;return false">
+<!-- one legend over many fields; labels are not tied to their fields; the hidden line repeats the question with its answer -->
+<fieldset><legend>1. Personal details. We need these to contact you.</legend>
+ <div class="col"><label class="lab lab--required">Town</label><input name="town" required></div>
+ <div class="col"><label class="lab">Address Line 2</label><input name="address2"></div>
+ <div class="col"><label class="lab" for="q_1"><span class="lab--required">Are you legally authorized to work in the country where this job is based?</span></label>
+  <div><div class="off" id="l1">Are you legally authorized to work in the country where this job is based? yes</div><input type="radio" name="q1" id="q1y" value="true" aria-labelledby="l1" required><label for="q1y">Yes</label></div>
+  <div><div class="off" id="l2">Are you legally authorized to work in the country where this job is based? no</div><input type="radio" name="q1" id="q1n" value="false" aria-labelledby="l2"><label for="q1n">No</label></div></div>
+ <div class="col"><label>Date of Birth</label><div><select name="d"><option value=""></option><option>1</option></select><select name="m"><option value=""></option><option>May</option></select></div></div>
+ <div class="col"><label class="lab">Shirt size</label><div class="select__control"><input role="combobox" id="shirt"></div><select id="Shirt"><option value="none">Select...</option><option>Small</option><option>Large</option></select></div>
+ <div class="col"><input type="checkbox" id="proc" required><label for="proc">(Required) Allow us to process your personal information.</label></div>
+</fieldset>
+<!-- a phone box with two more questions in the same block -->
+<div class="form-group"><label class="title" for="phone">Phone</label><input id="phone" type="tel" required>
+ <ul><li><p>SMS</p><div><label><input type="radio" name="sms" value="1"> Yes - I consent to receiving SMS text messages</label><label><input type="radio" name="sms" value="0"> No - I do not consent to receiving SMS text messages</label></div></li>
+ <li><p>WhatsApp</p><div><label><input type="radio" name="wa" value="1"> Yes - I consent to receiving WhatsApp messages</label><label><input type="radio" name="wa" value="0"> No - I do not consent to receiving WhatsApp messages</label></div></li></ul></div>
+<!-- "* Required" said twice, once for screen readers -->
+<div class="group"><label for="fn">First name<sup>*</sup><span class="sr">Required</span></label><input id="fn"></div>
+<fieldset><legend>Do you have a valid licence?<sup>*</sup><span class="sr">Required</span></legend><input type="radio" name="lic" id="li1"><label for="li1">Yes</label><input type="radio" name="lic" id="li2"><label for="li2">No</label></fieldset>
+<!-- an upload box whose input and label only a screen reader gets -->
+<div class="field-wrapper"><div role="group" aria-labelledby="up" class="file-upload"><div id="up" class="label upload-label">Resume/CV<span class="required">*</span></div>
+ <div class="button-container"><button type="button">Attach</button><label class="sr" for="resume">Attach</label><input id="resume" class="sr" type="file"><button type="button">Dropbox</button><button type="button">Enter manually</button></div></div></div>
+<fieldset><legend>2. Profile</legend><div><div class="xf-label">Cover letter<span> .pdf only</span></div><div><input id="cl" class="sr" type="file"><label for="cl">Choose a File</label></div></div></fieldset>
+<div class="mui"><label class="Mui-required" for="nothing">State<span> *</span></label><div><button type="button" id="state" aria-haspopup="listbox" aria-label="State –Select–">–Select–</button></div></div>
+<div class="mui"><label for="avail">Date Available</label><input id="avail" placeholder="mm/dd/yyyy" value="mm/dd/yyyy"></div>
+<div class="spacer"></div>
+<div class="field-wrapper wrap"><label id="c-label" for="country">Country*</label><div class="select__control"><div class="select__value-container"><div class="select__placeholder">Select...</div>
+ <input id="country" role="combobox" aria-labelledby="c-label" autocomplete="off"></div></div></div>
+<div class="field-wrapper wrap"><label for="place">Where do you plan on working from?*</label><input id="place" role="combobox" aria-expanded="false" placeholder="Start typing..." autocomplete="off"></div>
+<button type="submit" id="submit">Submit application</button>
+</form>
+<div id="cookie-preferences"><input type="checkbox" id="ck1" checked><label for="ck1">Strictly necessary</label><input type="checkbox" id="ck2"><label for="ck2">Analytics</label></div>
+<script>
+const NAMES=[]; for(let i=0;i<150;i++) NAMES.push('Country '+String(i).padStart(3,'0')+' +'+(100+i)); NAMES.splice(120,0,'United States +1');
+const PLACES=['Denver City, Texas, United States','Denver, Colorado, United States','Denver, Iowa, United States','Denver, Indiana, United States','Denver, Missouri, United States','Denver, New York, United States','Denver, North Carolina, United States'];
+function list(host,inp,all,done){ let menu=null; const close=()=>{ if(menu){menu.remove();menu=null;} inp.setAttribute('aria-expanded','false'); };
+  const open=(f)=>{ close(); inp.setAttribute('aria-expanded','true'); menu=document.createElement('div'); menu.className='menu'; menu.setAttribute('role','listbox');
+    all.filter(o=>!f||o.toLowerCase().includes(f.toLowerCase())).forEach(o=>{const d=document.createElement('div'); d.setAttribute('role','option'); d.textContent=o; d.addEventListener('mousedown',e=>e.preventDefault()); d.addEventListener('click',()=>{done(o);close();}); menu.appendChild(d);}); host.appendChild(menu); };
+  inp.addEventListener('input',()=>{ if(inp.value) open(inp.value); }); inp.addEventListener('keydown',e=>{ if(e.key==='Escape') close(); }); return ()=>{inp.focus();open('');}; }
+const ctl=document.getElementById('country').closest('.select__control'), c=document.getElementById('country');
+ctl.addEventListener('mousedown',list(ctl.parentElement,c,NAMES,o=>{ ctl.querySelector('.select__placeholder,.select__single-value').outerHTML='<div class="select__single-value">'+o+'</div>'; c.value=''; }));
+const p=document.getElementById('place'); list(p.parentElement,p,PLACES,o=>{p.value=o;});
+</script></body></html>

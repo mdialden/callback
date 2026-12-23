@@ -1,5 +1,5 @@
 {
-  "_about": "ATS quirks seen on real forms (playbook 08). The filler reads this file. Keys per ATS: hosts (regex on the URL), form_in_iframe, iframe_hosts, open_iframe_directly, bot_check (none|at_submit|before_form), bot_kind, needs_account (per_employer|shared|none), login (password|email_code|session), consent_gate, unlabeled_files, parser_junk, multi_step, next_buttons (regex), signed_in_session, slow_pages, closed_signals (regex on URL or text), employer_address_questions, notes (shown to the person). route (tabs|apply_sheet|your_chrome|jobbank|by_hand) and route_why: how `fill` applies on this system and why (systems.py).",
+  "_about": "ATS quirks seen on real forms (playbook 08). The filler reads this file. Keys per ATS: hosts (regex on the URL), form_in_iframe, iframe_hosts, open_iframe_directly, bot_check (none|at_submit|before_form), bot_kind, needs_account (per_employer|shared|none), login (password|email_code|session), consent_gate, unlabeled_files, parser_junk, multi_step, next_buttons (regex), signed_in_session, slow_pages, closed_signals (regex on URL or text), employer_address_questions, notes (shown to the person). open_button (regex: a button that only reveals the form in the same page), form_url ([regex on the posting URL, replacement]: the form's own address), route (tabs|apply_sheet|your_chrome|jobbank|by_hand) and route_why: how `fill` applies on this system and why (systems.py).",
   "greenhouse": {
     "hosts": "greenhouse\\.io|gh_jid=",
     "form_in_iframe": true,
@@ -134,7 +134,8 @@
     "bot_check": "at_submit",
     "bot_kind": "reCAPTCHA",
     "unlabeled_files": true,
-    "notes": "Field ids change on every load, so labels are used. reCAPTCHA checkbox at Submit is yours."
+    "open_button": "^apply for this job$",
+    "notes": "The form opens on the posting page behind a button that only shows it. Field ids change on every load, so labels are used. reCAPTCHA checkbox at Submit is yours."
   },
   "adp": {
     "hosts": "workforcenow\\.adp\\.com|myjobs\\.adp\\.com",
@@ -170,6 +171,15 @@
     "notes": "Asks for past employers' addresses and supervisors; parser entries need cleaning.",
     "route": "by_hand",
     "route_why": "Dayforce forms refuse automated filling: apply by hand from the apply sheet (postings are read by the dayforce source)"
+  },
+  "teamtailor": {
+    "hosts": "teamtailor\\.com",
+    "form_url": ["^(https?://[^/]+(?:/[a-z]{2}(?:-[A-Za-z]{2})?)?/jobs/\\d+[^/?#]*)/?(?:[?#].*)?$", "\\1/applications/new"],
+    "notes": "The posting's Apply button opens the form over the page; Callback opens the form's own address instead. Texting and future-jobs boxes stay unticked."
+  },
+  "pinpoint": {
+    "hosts": "pinpointhq\\.com",
+    "notes": "The form is behind the Apply Now link. The country is preset to the employer's: Callback sets yours. The privacy box is yours."
   },
   "breezy": {
     "hosts": "breezy\\.hr",

@@ -140,7 +140,7 @@ CONSENT_RE = (r"\b(i agree|agree|consent|acknowledg\w*|certif(y|ies)|attest|i co
               r"i understand|privacy (policy|notice|statement)|terms|data (processing|retention|protection)|gdpr|arbitration|"
               r"e-?signature|signature|sign(ed)? (here|below)|electronic(ally)? sign)\b")
 OPTIN_RE = (r"\b(newsletter|marketing (communications?|emails?|messages)|marketing|talent (community|network|pool)|job alerts?|"
-            r"future (job )?opportunities|text messages?|sms|whatsapp|promotional|updates? (about|on)|"
+            r"future (job )?opportunities|text messages?|sms|whats ?app|promotional|updates? (about|on)|"
             r"keep (me|my) (in mind|information|details|on file)|contact me about other|(e-?mail|notify|inform|alert|tell|update|contact) me (about|of|on|when|with)|"
             r"keep me (informed|posted|updated)|send me (e-?mails?|news|updates?|alerts?|messages?|information)|future (jobs?|job openings?|roles?|openings?|positions?|vacancies)|retain my (data|information|personal))\b")
 CONDITION_RE = (r"\$\s?\d|\bpay range\b|\bsalary range\b|\bcompensation (range|for this)\b|\bdays a week\b|\bin[- ]office\b|"
@@ -153,7 +153,7 @@ SALARY_NOT = (r"(?!.*\bexpect)\b(current (salary|pay|compensation)|previous|last
               r"philosophy|benefits? package|history)\b|"
               r"range for this (position|role)|(salary|pay|compensation)( range)? (for this (position|role) )?is\b|"
               r"are you (comfortable|ok|okay)|work for you|\$\s?\d")
-ESSAY_RE = (r"^(why|what|tell|describe|explain|share|please (describe|explain|share|tell|provide|list)|how (do|would|have|did) you|"
+ESSAY_RE = (r"^(why|what(?!s ?app)|tell|describe|explain|share|please (describe|explain|share|tell|provide|list)|how (do|would|have|did) you|"
             r"give us|walk us|in (a|one) (few )?(sentence|paragraph)|anything else|additional (information|comments)|cover letter)")
 NO_AI_RE = r"\b(no ai|without (using )?ai|not (use|using) ai|ai[- ](generated|written)|chatgpt|in your own words)\b"
 YESNO_START = r"^(are|can|could|do|does|did|have|has|will|would|is|were|was|if (required|needed|necessary)|able to|willing to)\b"
@@ -171,7 +171,7 @@ IDENTITY = [
     (r"^((personal|other) )?(website|portfolio|personal site)( url| link)?\??$|^website, blog or portfolio$", "website"),
     (r"^address line 2$|^apt|^suite|^unit$", "unit"),
     (r"^(street )?address( line 1)?$|^street$|^mailing address$|^home address$", "street"),
-    (r"^(postal|zip)( code)?$|^zip/postal code$|^postal ?code/zip$", "postal"),
+    (r"^((postal|zip)( ?code)?|post ?code)$|^zip/postal code$|^postal ?code/zip$", "postal"),
     (r"^(city|town|city/town)$", "city"),
     (r"^county$", "county"),
     (r"^(state|province|state/province|province/state|region|location \(state\)|state/region)$", "region"),
@@ -344,7 +344,9 @@ def classify(label: str, kind: str = "text", options: list | None = None) -> tup
     if has(r"^are you (a |an )?(current(ly)?( an?)?|existing) ([\w&.'-]+ ){1,5}(employee|contractor|team member|associate)\b|^are you a current employee\b", t) \
             and not has(r"\b(former|previous|past|current(ly)? employed)\b", t):
         return "previously_employed", {"now": True}
-    if has(r"(previously|ever|before) (been )?(employed|worked|work|interviewed|applied)|former (employee|contractor)|"
+    if has(r"^are you (currently|presently|now) (employed|working)( here\b| (by|at|for|with) (?!(an?|another|any|the same|more than|one|yourself|someone)\b))", t):  # "... by <this employer>?", not "... by anyone?"
+        return "previously_employed", {"now": True}
+    if has(r"(previously|ever|before) (been )?(employed|worked|work|interviewed|applied)|(former|previous|past) (employee|contractor|team member)\b|^are you (a |an )?(former|previous|past) ([\w&.'-]+ ){1,5}(employee|contractor|team member|associate)\b|"
            r"worked (here|for us) before|have you (ever )?(worked|applied) (for|at|to|with)", t):
         return "previously_employed", {}
     if has(r"non-?compet(e|ition)|non-?solicit|restrictive (covenant|agreement)|confidentiality agreement|employment agreements?", t):
@@ -398,7 +400,7 @@ def classify(label: str, kind: str = "text", options: list | None = None) -> tup
 YES_OPT = r"^(yes|y|true|i am\b|i do\b|i have\b|i will\b|i can\b)"
 NO_OPT = r"^(no|n|false|i am not|i do not|i don't|i will not|i won't|i cannot|i can't|i have not)\b"
 DECLINE_OPT = (r"decline|prefer not|don't wish|do not wish|choose not|not to (say|disclose|answer|self|identify)|rather not|"
-               r"i don't want|do not want|not specified|undisclosed|wish not")
+               r"i don't want|do not want|not specified|undisclosed|wish not|^no (response|answer)$")
 EEO_NO = {
     "veteran": r"\bnot an? (protected )?veteran\b|^i am not\b|^no\b",
     "disability": r"\b(no|not),? i (do not|don't) have\b|^no\b|\bdo not have a disability\b",
@@ -967,6 +969,12 @@ def answer(label: str, answers: dict, ctx: dict | None = None, kind: str = "text
         if None in verdicts:
             return ask("your answers do not cover this country")
         v = any(verdicts) if meta.get("any") else all(verdicts)
+        if key == "work_authorization" and any(re.search(r"\bsponsor", o, re.I) for o in _opts(options)):  # "Yes, no restriction" / "Yes, but I will need sponsorship": two questions in one list
+            needs = [_needs_sponsor(answers, cc) for cc in ccs]
+            free = [o for o in _opts(options) if re.search(YES_OPT, o, re.I) and (not re.search(r"\bsponsor", o, re.I) or re.search(r"\b(without|no|not|never|n't)\b[^,;]*\bsponsor", o, re.I))]
+            if v and not any(n is None or n for n in needs) and len(free) == 1:
+                return done(free[0], "from your work authorization answers")
+            return ask("the choices mix work permission and sponsorship: yours to pick")
         return done(v, "from your work authorization answers")
     if key == "relocation":
         if meta.get("commute") or ctx.get("local"):
@@ -1122,7 +1130,9 @@ def answer(label: str, answers: dict, ctx: dict | None = None, kind: str = "text
                     o = pick_option(options, cand)
                     if o:
                         return done(o, "where you found it")
-            for pat in (r"job board|online|internet|website|careers? (page|site)", r"^other\b"):
+            own = has(r"\b(website|careers?|company|employer)\b", str(src or dflt or "")) and not has(r"\bjob board\b", str(src or dflt or ""))
+            site = r"\bcareers? ?(page|site|website)\b|\b(company|corporate|our|employer)('?s)? (web ?)?(site|page)\b|^(your )?website$"
+            for pat in ([site] if own else [r"^(?!.*\b(school|university|college|campus|alumni)\b).*\b(job (board|site)|online|internet)"]) + [r"^other\b"]:
                 o = pick_option(options, {"re": pat})
                 if o:
                     return done(o, "nearest option for where you found it")
@@ -1142,6 +1152,9 @@ def answer(label: str, answers: dict, ctx: dict | None = None, kind: str = "text
         first = comp.split()[0] if comp.split() else ""
         if first and len(first) > 2 and re.search(rf"\b{re.escape(first)}\b", past):
             return ask("you named this employer before: yours to answer")
+        if any(len(w) > 2 and w not in ("the", "inc", "ltd") and has(rf"\b(by|at|for|with) (the )?{re.escape(w)}\b", t) for h in _list(answers.get("history")) if isinstance(h, dict)
+               for w in re.findall(r"[a-z0-9]+", str(h.get("employer") or "").lower())[:1]):
+            return ask("the question names an employer in your history: yours to answer")
         if has(r"\b(applied|interviewed)\b", t) and not checks.get("worked_for_or_applied_before"):
             return ask("earlier applications are not in your bank")
         return done(False, "this employer is not in your history")

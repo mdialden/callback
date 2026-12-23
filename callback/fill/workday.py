@@ -241,7 +241,7 @@ def fill_experience(tab, rec, sleep=time.sleep) -> dict:
                     rx = re.compile(degree_regex(e["degree"]), re.I)
                     hit = next((o for o in opts if rx.search(o["text"])), None)
                     if hit:
-                        tab.mouse(hit["x"], hit["y"])
+                        forms.press_option(tab, hit)
                     else:
                         tab.press("Escape")
                         notes.append(f"degree '{e['degree']}' has no matching choice: pick it yourself")
