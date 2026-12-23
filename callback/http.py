@@ -139,7 +139,7 @@ class Http:
             return
         cutoff = time.time() - self.blocked_days * 86400
         for host, rec in (data or {}).items():
-            if isinstance(rec, dict) and float(rec.get("at", 0)) >= cutoff:
+            if isinstance(rec, dict) and float(rec.get("at", 0)) > cutoff:
                 self.blocked[host] = f"{rec.get('why', 'blocked')} (remembered from an earlier run)"
 
     def mark_blocked(self, host: str, why: str) -> None:

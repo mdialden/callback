@@ -49,7 +49,7 @@ def test_errors_are_not_cached():
     assert len(calls) == 2
 
 
-def test_blocked_hosts_are_remembered_between_runs(tmp_path):
+def test_blocked_hosts_are_remembered_between_runs(tmp_path, monkeypatch):
     f = tmp_path / "blocked.json"
     op, calls = opener(status=429, body=b"slow down")
     with pytest.raises(Blocked):
@@ -59,6 +59,8 @@ def test_blocked_hosts_are_remembered_between_runs(tmp_path):
     with pytest.raises(Blocked, match="earlier run"):
         h2.get("https://busy.example/2")
     assert len(calls) == 1
+    at = json.loads(f.read_text())["busy.example"]["at"]
+    monkeypatch.setattr("callback.http.time.time", lambda: at)  # the clock on Windows can stand still for a moment
     h3 = Http(min_interval=0, opener=op, blocked_file=f, blocked_days=0)
     assert "busy.example" not in h3.blocked
 
