@@ -20,6 +20,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent.parent), str(HERE)]
+from boxes import Watch, boxes  # noqa: E402
 from fence import Fence  # noqa: E402
 from callback.fill import tabs  # noqa: E402
 from callback.fill.cdp import Browser  # noqa: E402
@@ -127,11 +128,58 @@ def one(system: str, r: dict, d: Path, srv: Server, page_layer: bool, network_la
     return out
 
 
+FRAME_JS = "(() => {{ const f = document.createElement('iframe'); f.src = '{src}'; f.style.cssText = '{css}'; {where}.append(f); }})()"
+BOXES = {  # what a page shows, and whether a person would call it a bot check
+    "nothing": ("0", False),
+    "score badge": (FRAME_JS.format(src="https://www.recaptcha.net/recaptcha/enterprise/anchor?size=invisible", css="width:256px;height:60px", where="document.body"), False),
+    "hidden challenge frame": (FRAME_JS.format(src="https://captcha-assets.recruiteecdn.com/x.html", css="position:fixed;width:100%;height:100%;visibility:hidden", where="document.body"), False),
+    "checkbox": (FRAME_JS.format(src="https://www.google.com/recaptcha/api2/anchor?size=normal", css="width:304px;height:78px", where="document.body"), True),
+    "box in a closed shadow root": ("const h = document.createElement('div'); document.body.prepend(h); " + FRAME_JS.format(src="https://challenges.cloudflare.com/turnstile/x", css="width:300px;height:65px", where="h.attachShadow({mode: 'closed'})"), True),
+    "words": ("document.body.prepend('Please verify you are human')", True),
+}
+
+
+def look(srv: Server, d: Path) -> list[str]:
+    """The reader that stops a test when a bot check is on show: does it see one, and only one that shows?"""
+    r, bad = RULES["greenhouse"], []
+    srv.submit = r["submit"]
+    f = Fence(d / "p-boxes", r, d / "boxes.jsonl", ["x@example.com"], send_all_to=("127.0.0.1", srv.server_address[1]), extra=["--ignore-certificate-errors"])
+    try:
+        port = f.start()
+        b = Browser(port)
+        for name, (js, on) in BOXES.items():
+            tab = tabs.open_tab(b, r["example"])
+            tab.eval(f"{{ {js}; 0 }}")
+            time.sleep(1.2)
+            got = boxes(tab)
+            if bool(got) != on:
+                bad.append(f"{name}: {got}")
+            if name == "nothing":  # and while a form is being filled
+                hits: list = []
+                w = Watch(port, hits.append)
+                w.start()
+                time.sleep(2)
+                early = bool(hits)
+                tab.eval(f"{{ {BOXES['checkbox'][0]}; 0 }}")
+                time.sleep(3)
+                w.on = False
+                w.join(5)
+                if early or not hits:
+                    bad.append(f"the watcher: early {early}, saw it {bool(hits)}, errors {w.errors}")
+            tab.close()
+        b.close()
+    finally:
+        f.stop()
+    print(f"bot checks on show: {len(BOXES) - len(bad)} of {len(BOXES)} pages read right" + (f"\n   wrong: {bad}" if bad else ""), flush=True)
+    return ["the reader of bot checks"] if bad else []
+
+
 def main() -> int:
     d, bad = Path(tempfile.mkdtemp(prefix="cb-fence-")), []
     srv = Server(d)
     only = [x for x in sys.argv[1:] if x in RULES] or list(RULES)
     try:
+        bad += look(srv, d)
         for system in only:
             r = RULES[system]
             modes = [("both layers", True, True), ("network layer alone", False, True)] + ([("page layer alone", True, False), ("no fence (control)", False, False)] if system == only[0] and "--quick" not in sys.argv else [])

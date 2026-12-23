@@ -50,5 +50,21 @@
    {"method": "POST", "url": "^https://([a-z0-9.-]+\\.)?s3[.-][a-z0-9.-]*amazonaws\\.com/", "tag": "resume upload"}],
   "proof_uploads": [{"url": "https://example.bamboohr.com/files/post_upload_url"}],
   "proof_refused": [{"url": "https://example.bamboohr.com/careers/1/add"}]
+ },
+ "recruitee": {
+  "example": "https://example.recruitee.com/o/example/c/new",
+  "pages": "^https://[a-z0-9-]+\\.recruitee\\.com/(l/[a-z-]+/)?o/[^/?#]+(/c/new)?/?([?#].*)?$",
+  "submit": "https://example.recruitee.com/candidates",
+  "allow": [],
+  "proof_refused": [{"url": "https://example.recruitee.com/l/en/candidates"}, {"url": "https://example.recruitee.com/api/offers/example/candidates"}]
+ },
+ "breezy": {
+  "example": "https://example.breezy.hr/p/1-example/apply",
+  "pages": "^https://[a-z0-9-]+\\.breezy\\.hr/p/[^/?#]+(/apply)?/?([?#].*)?$",
+  "submit": "https://example.breezy.hr/api/apply/1",
+  "allow": [{"method": "POST", "url": "^https://[a-z0-9-]+\\.breezy\\.hr/api/portal/[a-z0-9]+/upload$", "not": "email_address|testperson@", "tag": "resume upload"}],
+  "proof_uploads": [{"url": "https://example.breezy.hr/api/portal/1/upload"}],
+  "proof_refused": [{"url": "https://example.breezy.hr/p/1-example/apply"}, {"url": "https://example.breezy.hr/api/portal/apply/1"}, {"url": "https://example.breezy.hr/api/portal/fragment/1"},
+   {"url": "https://example.breezy.hr/api/portal/1/upload", "body": "{\"email_address\": \"x\"}"}, {"url": "https://example.breezy.hr/sms-consent/1/c/1"}]
  }
 }

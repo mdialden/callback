@@ -7,7 +7,7 @@ form.json, kept outside the repo (it names an employer): {"system": "ashby", "ur
 
 What runs is `callback apply` itself, in a temporary home with a temporary me/. The browser is started here, behind fence.py, in the
 profile where Callback looks for it. "record" is what the AI in the session would answer, "person" what the person would say.
-Run prove.py first. Read systems.json: a form system without rules that were proved there is not used.
+A visible bot check ends the run at once (boxes.py). Run look.py and prove.py first. Read systems.json: a form system without rules that were proved there is not used.
 """
 from __future__ import annotations
 
@@ -73,26 +73,44 @@ def setup(home: Path, form: dict) -> Path:
     return me
 
 
+RUNNING: list[subprocess.Popen] = []
+
+
 def callback(*args) -> dict:
-    p = subprocess.run([sys.executable, "-m", "callback", "apply", *args, "--headless", "--yes", "--no-live", "--json"], cwd=ROOT, text=True, capture_output=True, timeout=900)
+    p = subprocess.Popen([sys.executable, "-m", "callback", "apply", *args, "--headless", "--yes", "--no-live", "--json"], cwd=ROOT, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    RUNNING[:] = [p]
+    out, err = p.communicate(timeout=900)
     try:
-        return json.loads(p.stdout)
+        return json.loads(out)
     except ValueError:
-        return {"not_json": p.stdout[-2000:], "stderr": p.stderr[-2000:]}
+        return {"not_json": out[-2000:], "stderr": err[-2000:]}
+
+
+def stop_filling(found: list[str]) -> None:
+    """A bot check is on show: the filler ends now, and nothing more is done on this form."""
+    print("BOT CHECK ON SHOW, stopped:", found, flush=True)
+    for p in RUNNING:
+        p.kill()
 
 
 def read_back(port: int, out: Path, name: str) -> None:
     from callback.fill import tabs
-    from callback.fill.cdp import Browser
+    from callback.fill.cdp import Browser, CDPError
     b = Browser(port)
     for t in tabs.default_pages(b):
         if not t["url"].startswith("http"):
             continue
         tab = b.attach(t["id"])
-        got = [fr.eval(READ) for fr in tabs.frames(tab)]
+        got = []
+        for fr in tabs.frames(tab):
+            try:
+                got.append(fr.eval(READ, 5 if got else 30))
+            except CDPError as e:  # the frame of a bot check may not answer
+                got.append({"url": fr.url, "fields": [], "files_named_on_the_page": [], "buttons": [], "error": str(e)})
         (out / f"{name}.page.json").write_text(json.dumps(got, indent=1, ensure_ascii=False), encoding="utf-8")
         for i, fr in enumerate(tabs.frames(tab)):  # what the site itself says about the filled form
-            (out / f"{name}.frame{i}.html").write_text(fr.eval("document.documentElement.outerHTML") or "", encoding="utf-8")
+            if not got[i].get("error"):
+                (out / f"{name}.frame{i}.html").write_text(fr.eval("document.documentElement.outerHTML") or "", encoding="utf-8")
         h = int(tab.call("Page.getLayoutMetrics")["cssContentSize"]["height"])
         tab.call("Emulation.setDeviceMetricsOverride", {"width": 1000, "height": min(h, 7000), "deviceScaleFactor": 1, "mobile": False})
         time.sleep(1)
@@ -102,6 +120,7 @@ def read_back(port: int, out: Path, name: str) -> None:
 
 
 def main() -> int:
+    from boxes import Watch
     from fence import Fence
     form, out = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8")), Path(sys.argv[2]).resolve()
     out.mkdir(parents=True)
@@ -122,11 +141,15 @@ def main() -> int:
         me = setup(home, form)
         fence = Fence(me / "browser-profile", rules, out / "network.jsonl", MARKERS)
         port = fence.start()
+        watch = Watch(port, stop_filling)
+        watch.start()
         rep = callback("1")
         (out / "1-first.json").write_text(json.dumps(rep, indent=1, ensure_ascii=False), encoding="utf-8")
         read_back(port, out, "1-first")
         for n in (2, 3):  # an answer can open another question
             ans = []
+            if watch.found:
+                break
             for q in rep.get("questions") or []:
                 for who in ("record", "person"):
                     hit = next((x for x in form.get(who) or [] if re.search(x["question"], q["question"], re.I)), None)
@@ -142,7 +165,8 @@ def main() -> int:
             shutil.copy(f, out)
         shutil.copy(me / "apply" / "state.json", out)
         sent = [r for r in fence.seen if r["kind"] == "page" and r["how"] != "opened the form"]
-        print(json.dumps({"say": rep.get("say"), "verdict": [r["status"] for r in rep.get("roles") or []], "tried_to_send": sent, "let_through": [[r["tag"], r["method"], r["url"][:120], r["bytes"]] for r in fence.seen if r["kind"] == "let through"],
+        watch.on = False
+        print(json.dumps({"bot_check": watch.found, "looked_for_one": watch.looks, "did_not_load": [r["url"][:120] for r in fence.seen if r["kind"] in ("did not load", "no connection")], "say": rep.get("say"), "verdict": [r["status"] for r in rep.get("roles") or []], "tried_to_send": sent, "let_through": [[r["tag"], r["method"], r["url"][:120], r["bytes"]] for r in fence.seen if r["kind"] == "let through"],
                           "refused_on_the_form_system": [[r["tag"], r["method"], r["url"][:120]] for r in fence.seen if r["kind"] == "refused" and re.search(rules["pages"].split("|")[0].split("/", 3)[2].strip("^"), r["url"])]}, indent=1))
     finally:
         if fence:

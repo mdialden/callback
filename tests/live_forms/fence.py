@@ -34,7 +34,8 @@ from callback.build import Tied, find_chrome  # noqa: E402  (starting Chrome so 
 from callback.fill.cdp import WebSocket  # noqa: E402  (the wire only; no guard, no filler)
 
 CHROMES_OWN = re.compile(r"(^|\.)(clients\d?|clients[a-z0-9]+|update|safebrowsing|optimizationguide-pa|content-autofill|accounts)\.google(apis)?\.com$|^android\.clients\.google\.com$")
-BOT_WIDGET = r"^https://(www\.)?(recaptcha\.net|google\.com)/recaptcha/"  # its passive frame may load; nothing here touches it
+# A bot check's own frame may load, so that one on show is seen (boxes.py stops the test then); nothing here touches it.
+BOT_WIDGET = r"^https://((www\.)?(recaptcha\.net|google\.com)/recaptcha/|([a-z0-9-]+\.)?hcaptcha\.com/|challenges\.cloudflare\.com/|captcha-assets\.recruiteecdn\.com/)"
 READS = {"GET", "HEAD", "OPTIONS"}
 PAGE_JS = r"""
 (() => { if (window.__fence) return; const say = (how, what) => { try { __fenceSaw(JSON.stringify({how, what: String(what || '').slice(0, 120), url: location.href.slice(0, 200)})); } catch (e) {} };
@@ -61,7 +62,7 @@ class Proxy(threading.Thread):
     def __init__(self, send_all_to: tuple[str, int] | None = None):
         super().__init__(daemon=True)
         self.to, self.s = send_all_to, socket.create_server(("127.0.0.1", 0))
-        self.port, self.hosts, self.alive = self.s.getsockname()[1], {}, True
+        self.port, self.hosts, self.alive, self.say = self.s.getsockname()[1], {}, True, lambda **k: None
 
     def run(self):
         while self.alive:
@@ -72,7 +73,7 @@ class Proxy(threading.Thread):
             threading.Thread(target=self._one, args=(c,), daemon=True).start()
 
     def _one(self, c):
-        up = None
+        up, host = None, ""
         try:
             c.settimeout(60)
             head = b""
@@ -100,8 +101,9 @@ class Proxy(threading.Thread):
                     if not data:
                         return
                     (up if s is c else c).sendall(data)
-        except (OSError, ValueError):
-            pass
+        except (OSError, ValueError) as e:
+            if host and not up and self.alive:  # the site got no connection: a broken page is then not the filler's doing
+                self.say(kind="no connection", url=host, why=str(e)[:120])
         finally:
             c.close()
             up and up.close()
@@ -117,8 +119,10 @@ class Fence:
         self.profile, self.rules, self.log, self.markers = Path(profile), rules, Path(log), [m.lower() for m in markers]
         self.page_layer, self.network_layer, self.extra = page_layer, network_layer, extra or []
         self.proxy = Proxy(send_all_to)
+        self.proxy.say = self.write
         self.n, self.lock, self.ready, self.alive, self.sessions, self.failed, self.waiting = 0, threading.Lock(), threading.Event(), True, {}, [], {}
         self.seen: list[dict] = []
+        self.loads: dict = {}
 
     # ---- life
     def start(self) -> int:
@@ -197,6 +201,10 @@ class Fence:
             self._cover(p["sessionId"], p["targetInfo"])
         elif m["method"] == "Fetch.requestPaused":
             self._paused(s, p)
+        elif m["method"] == "Network.requestWillBeSent" and p.get("type") in ("Script", "Stylesheet"):
+            self.loads[p["requestId"]] = p["request"]["url"]
+        elif m["method"] == "Network.loadingFailed" and p.get("type") in ("Script", "Stylesheet"):  # a page without its own scripts cannot be filled by anyone
+            self.write(kind="did not load", type=p["type"], url=self.loads.get(p["requestId"], "")[:200], why=p.get("errorText"))
         elif m["method"] == "Runtime.bindingCalled" and p.get("name") == "__fenceSaw":
             self.write(kind="page", **json.loads(p["payload"]))
 
@@ -221,6 +229,8 @@ class Fence:
             self.send("Runtime.evaluate", {"expression": js}, sid)
         if not doc:
             self.send("Runtime.evaluate", {"expression": "self.WebSocket = undefined"}, sid)
+        if doc:
+            self.send("Network.enable", {"maxPostDataSize": 0}, sid)
         if self.network_layer:
             self.send("Fetch.enable", {"patterns": [{"urlPattern": "*"}]}, sid, go)
         else:
